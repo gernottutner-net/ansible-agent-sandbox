@@ -65,7 +65,7 @@ guest over SSH, in this order, from the playbook `sandbox`.
 | `virtualbox_vm` | The VM from Debian's checksum-verified cloud image: a NAT and a host-only NIC with pinned MACs, a cloud-init seed with an `ansible` account and your key, headless start; snapshots with one rolling slot plus a baseline; teardown. Details in [docs/virtualbox.md](docs/virtualbox.md). |
 | `podman` | Podman with crun and pasta; a sudo-less user `agent` with a pinned subuid range, lingering, and delegated cgroup v2 limits. Asserts no sudo rights and no overlapping ranges. |
 | `egress_proxy` | Squid with a default-deny allowlist, and an nftables rule on `agent`'s uid that makes Squid the only way out. Probes an allowed host, a denied one and a bypass on every run. |
-| `agentbox` | The image (Debian, Node, a pinned Claude Code), Claude Code's managed settings, and the launcher `/usr/local/bin/agentbox`, the only supported way to start a session. With the playbook `git_token`, it also hands a project its [repository tokens](#repository-tokens). With links in the inventory, it also sets up the [Agent Intercom](#agent-intercom), so sessions can talk to each other. Once you accept Microsoft's licence, it adds [the editor](#the-editor): VS Code in your browser, beside each session. |
+| `agentbox` | The image (Debian, Node, a pinned Claude Code), Claude Code's managed settings, and the launcher `/usr/local/bin/agentbox`, the only supported way to start a session. With the playbook `git_token`, it also hands a project its [repository tokens](#repository-tokens). With links in the inventory, it also sets up the [Agent Intercom](#agent-intercom), so sessions can talk to each other. Once you accept Microsoft's licence, it adds [the editor](#the-editor): VS Code in your browser, beside each session, in English only. |
 
 Every role checks what it set up before it finishes, so a run that passes
 has been observed denying, not only configured to. The layers they build,
@@ -588,6 +588,20 @@ from `agent`'s own shell.
 
 ### The editor
 
+> **The editor works in English only. Set it to English before anything
+> else.** In a browser whose language is not English, the editor is
+> unusable: its menus and texts come out garbled, because the browser
+> fetches translations from Microsoft that do not match the server build.
+> Fix it once, the first time you open it: `F1` (or `Ctrl+Shift+P`) opens
+> the command palette; type *Configure Display Language*, choose
+> **English**, and reload when it asks. The browser keeps the choice in a
+> cookie for `127.0.0.1`, and loses it with the cookies, in a private
+> window, in another browser or on `localhost`. It holds for good in a
+> browser profile of its own for the editor, with English first in its
+> languages: the server falls back to the browser's language when there is
+> no cookie. That profile also keeps the editor's URLs, with their tokens,
+> out of your everyday one.
+
 VS Code in your browser, for the project of a running session: Microsoft's
 VS Code Server, in a container of its own beside the session, on the same
 `/work`. Off until you accept
@@ -638,11 +652,10 @@ already open. `Ctrl-C` ends the tunnel, not the editor.
   root in the image; and a VSIX uploaded from the browser, which would go
   past Squid, is refused: "not in the allowed list", by machine settings
   the editor can read but not change.
-- **The display language.** With a browser in another language than
-  English, the editor's text can come out garbled: the browser fetches
-  translations that do not match the build. Choose English once, with
-  *Configure Display Language* in the command palette; the browser keeps
-  it.
+- **The display language:** English only, see the note at the top of
+  this section. The server takes the language from a cookie, then from
+  the browser's `Accept-Language`, and has no option for it; the role
+  leaves Microsoft's build unmodified.
 - **Two writers on `/work`.** Files are fine, but git in the editor and in
   the session at the same moment can collide on `.git/index.lock`. Commit
   in one place at a time.
