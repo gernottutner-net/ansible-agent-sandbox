@@ -1328,6 +1328,14 @@ message appears.
   [release test of v0.7.0](release-tests.md#sessions-under-tmux-from-the-controller)
   eight new sessions survived their first disconnect, and one survived
   four more.
+- **A VSIX from the browser no longer reached the allowed-list check** in
+  the [release test of v0.7.1](release-tests.md#the-release-test-of-v071):
+  nothing was installed, but the refusal did not appear either. In
+  Chromium "Install from VSIX" failed with `ENOPRO` for the local file;
+  installing a VSIX put into `/work` from the Explorer did nothing
+  visible. In the release test of `v0.7.0` the same build refused it as
+  not in the allowed list. Not explained; the read-only extensions
+  directory, the second barrier, held.
 ---
 
 ## Core and extensions

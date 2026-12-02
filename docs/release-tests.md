@@ -4,7 +4,8 @@ What is tested before a release, what the runs before `v0.1.0` covered
 and found, the first install of that release from GitHub, and the release
 tests of `v0.2.0` and `v0.3.0`, the tests of Claude Code 2.1.323
 before `v0.4.0`, the release test of `v0.4.0`, the shortened release
-tests of `v0.5.0` and `v0.6.0`, and the release test of `v0.7.0`. The [README](../README.md) says how to use the collection,
+tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, and the
+shortened release test of `v0.7.1`. The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
 
@@ -53,6 +54,7 @@ led to.
   - [The known-unknowns session](#the-known-unknowns-session)
   - [Upgrade from v0.6.0](#upgrade-from-v060)
   - [Findings and observations](#findings-and-observations)
+- [The release test of v0.7.1](#the-release-test-of-v071)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -825,6 +827,54 @@ Worth knowing:
    and ends with `update_check` again; issue #17 for a playbook that
    stops the VM.
 
+## The release test of v0.7.1
+
+On 2026-12-02, before `v0.7.1` was tagged, on `sandbox-vm`, on `90f50dc`,
+the fix of the editor's machine settings, with Claude
+Code 2.1.323 in the image and VS Code 1.146.0 (`6904719`) in the editor's.
+**Shortened, by decision**, as for `v0.5.0`: the only change to the roles
+since `v0.7.0` is one value in the editor's machine settings, and the host
+had too little free memory for a second VM beside `sandbox-vm`. The full
+run of steps 1 to 9 on a new VM did not run, nor the editor checks other
+than the two below; no known-unknowns session, since Claude Code, the
+managed settings and the launcher did not change.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was `90f50dc` with the entry for
+0.7.1 in `meta/updates.yml` and, in the installed copy only, `galaxy.yml`
+at 0.7.1, installed with `-p` into a scratch directory named by
+`ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks, `meta/` and `examples/`
+were identical to that tree's.
+
+**Upgrade from `v0.7.0`**, on `sandbox-vm` with its own pin
+`sandbox_image_tag: "0.4.0-cc2.1.323"`, the editor installed and a session
+with an editor running in one project:
+
+| Step | Result |
+|---|---|
+| `sandbox --tags agentbox`, the installed `v0.7.0` | `changed=1`: the machine settings back to `"extensions.autoUpdate": false`, the stamp at 0.7.0. The VM had run the fix from the working tree before |
+| `update_check`, the release's tree | the entry for 0.7.1: run `sandbox --tags agentbox`, no variables, no image line; `agentbox-remote` on the controller current |
+| `sandbox --check --diff` | `changed=2`: the machine settings, `false` to `"off"`, and the stamp from 0.7.0 to 0.7.1. Nothing else |
+| `sandbox` | `changed=2`; both images "match the recipe" |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+
+The snapshot that `update_check`'s "To apply" names was not taken: one
+file changed, on a VM in use.
+
+**The editor**, in a new session in that project, by a person in the
+browser:
+
+| Check | Result |
+|---|---|
+| Opening the editor, then a reload | no `settings.json` tab, no `EROFS`, in Firefox. Before the fix, with `false`, VS Code opened the machine settings in a tab on every start and failed to save them |
+| A VSIX, the do-nothing extension built locally | nothing installed: the extensions directory still held only the empty `extensions.json`, and no `data/CachedExtensionVSIXs/`. The refusal "not in the allowed list" did not appear either. In Chromium, "Install from VSIX" with "Show Local" failed with `ENOPRO: No file system provider found for resource 'file:///noop-0.0.1.vsix'`; with the file put into `/work` from the VM, *Install Extension VSIX* in the Explorer did nothing visible, with no notification and nothing in the *Window* output. In Firefox, "Show Local" opened the file in a tab, and dragging it onto the Explorer started an upload that did not finish. In the release test of `v0.7.0` the same route in Chromium uploaded the file and gave the refusal |
+
+Not covered: why the VSIX did not reach the allowed-list check, see "Not
+covered yet". The editor's server logged bursts of "RequestStore#acceptReply
+was called without receiving a matching request" around the attempts in
+the Explorer; what they mean is not known.
+
 ## Not covered yet
 
 - Heavier work in two concurrent sessions, and whether Claude Code
@@ -848,7 +898,11 @@ Worth knowing:
   nothing behind in the editor's tests, which twelve disconnects in the
   [release test of v0.7.0](#sessions-under-tmux-from-the-controller) did
   not reproduce ([docs/design.md, "What is open"](design.md#what-is-open-1));
-  a browser other than Chromium.
+  why a VSIX no longer reached the allowed-list check in the
+  [release test of v0.7.1](#the-release-test-of-v071), in Chromium or
+  from the Explorer, where it had been refused in that of `v0.7.0`;
+  a browser other than Chromium: in Firefox, in the same run, "Show
+  Local" opened a VSIX in a tab and an upload by dragging did not finish.
 - `update_check`'s line on the variables `examples/` sets, on a real
   inventory: every inventory tested so far set them all. A VM without a
   stamp and an upgrade with a role change were tested in the
