@@ -848,7 +848,6 @@ Worth knowing:
   nothing behind in the editor's tests, which twelve disconnects in the
   [release test of v0.7.0](#sessions-under-tmux-from-the-controller) did
   not reproduce ([docs/design.md, "What is open"](design.md#what-is-open-1));
-  why VS Code tries to write the read-only machine settings when it opens;
   a browser other than Chromium.
 - `update_check`'s line on the variables `examples/` sets, on a real
   inventory: every inventory tested so far set them all. A VM without a

@@ -654,14 +654,9 @@ already open. `Ctrl-C` ends the tunnel, not the editor.
   root in the image; and a VSIX uploaded from the browser, which would go
   past Squid, is refused: "not in the allowed list", by machine settings
   the editor can read but not change.
-- **"Failed to save 'settings.json'" right after opening.** VS Code may
-  try to write those machine settings by itself, open them in a tab and
-  report `EROFS: read-only file system`, then "Unable to write into remote
-  user settings because the file has unsaved changes". Both are harmless:
-  the file is read-only on purpose. Close the tab with *Don't Save*, or the
-  second message comes back. The *Remote* tab of the Settings UI is the
-  same file and cannot be changed either; your own settings go under
-  *User*, kept in the browser, or *Workspace*, in `/work/.vscode`.
+- **Your own settings** go under *User*, kept in the browser, or
+  *Workspace*, in `/work/.vscode`. The *Remote* tab of the Settings UI is
+  those machine settings and cannot be changed.
 - **The display language:** English only, see the note at the top of
   this section. The server takes the language from a cookie, then from
   the browser's `Accept-Language`, and has no option for it; the role

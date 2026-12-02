@@ -1239,7 +1239,10 @@ design; Open VSX has had incidents of its own.
 - **Machine settings,** from the role, owned by root:
   `extensions.allowed: {"*": false}`, no automatic extension updates or
   update checks, `update.mode: none`, telemetry off. The user's own
-  settings rank below them.
+  settings rank below them. Every value must be one the pinned build
+  takes as it is: VS Code migrates outdated values on start and writes
+  the result back to the file they came from, which fails on this one
+  (see below).
 
 ### What it keeps out
 
@@ -1301,6 +1304,17 @@ uses: the inventory's `ansible_become: true` outranks a task's
 `become: false`. The task now sets `ansible_become: false` as a task
 variable.
 
+After the release of `v0.7.0`, opening the editor with no setting changed
+brought up `data/Machine/settings.json` in a tab, with `EROFS` on saving
+it, then "Unable to write into remote user settings because the file has
+unsaved changes". The read-only mount held. The template wrote
+`"extensions.autoUpdate": false`; in the pinned build the setting takes
+`"on"` or `"off"`, a migration turns `false` into `"off"`, and the
+workbench writes migrated values back to the settings they came from,
+here the remote machine settings. With `"off"` in the template, deployed
+on `sandbox-vm` on 2026-12-02 and opened in a new session, neither
+message appears.
+
 ### What is open
 
 - **Two projects with editors under load:** language servers and builds
@@ -1314,17 +1328,6 @@ variable.
   [release test of v0.7.0](release-tests.md#sessions-under-tmux-from-the-controller)
   eight new sessions survived their first disconnect, and one survived
   four more.
-- **VS Code writing the machine settings on its own.** Opening the
-  editor after the release, with no setting changed, VS Code opened
-  `data/Machine/settings.json` in a tab and reported `EROFS` on saving it,
-  then "Unable to write into remote user settings because the file has
-  unsaved changes". The read-only mount held. The unsaved tab differed
-  from the role's file in one value: `"extensions.autoUpdate": "off"`
-  where the template writes `false`. Most likely VS Code migrates the old
-  boolean to the new value on start and tries to save the result. Not yet
-  confirmed: the template with `"off"` should open without the tab. The
-  README says how to dismiss it.
-
 ---
 
 ## Core and extensions
