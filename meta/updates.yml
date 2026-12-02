@@ -14,6 +14,21 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.7.1"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          writes the editor's machine settings with extensions.autoUpdate
+          "off"; an editor already running keeps the old file until its
+          session is started again
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Stops VS Code from trying to write the read-only machine settings when
+      the editor opens.
+
   - version: "0.7.0"
     run:
       - playbook: sandbox

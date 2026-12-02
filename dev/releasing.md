@@ -27,7 +27,7 @@ maintainer signed it, and it can be pinned.
   getting exactly that code, and a signature over a moved tag would vouch
   for something else. A broken release is fixed by a new tag, never by
   moving the old one. Before the push, a tag may still be redone.
-- **Signed from the release after `v0.7.0` on.** The tags `v0.1.0` to `v0.7.0` are annotated
+- **Signed from `v0.7.1` on.** The tags `v0.1.0` to `v0.7.0` are annotated
   but unsigned, and stay so: signing them now would mean replacing pushed
   tags.
 - **Not every commit on `main` is tagged.** `main` is what comes next.

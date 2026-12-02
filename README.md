@@ -103,12 +103,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.0
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.1
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
-from the release after `v0.7.0` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.7.0`, you get `main`: what comes next, not tested as a
+from `v0.7.1` on, it is signed
+([Verifying a release](#verifying-a-release)). Without `,v0.7.1`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -126,7 +126,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.7.0
+    version: v0.7.1
 ```
 
 ## Updating the collection
@@ -147,7 +147,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.0
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.1
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -1051,8 +1051,8 @@ Not yet tested, and not claimed:
 
 ## Verifying a release
 
-Release tags are annotated and signed with an SSH key, from the release
-after `v0.7.0` on; `v0.1.0` to `v0.7.0` are unsigned. To verify one, in a
+Release tags are annotated and signed with an SSH key, from `v0.7.1`
+on; `v0.1.0` to `v0.7.0` are unsigned. To verify one, in a
 clone of the repository:
 
 ```bash

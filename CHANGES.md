@@ -5,14 +5,18 @@ level.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-02 — VS Code extensions.autoUpdate patch
+
 ### 2026-12-02
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.7.1, for `update_check`: `sandbox --tags agentbox`, no image change, no new variables or scripts; an editor already running keeps the old machine settings until its session is started again.
 - Signed release tags, from the release after `v0.7.0` on. `allowed_signers`, committed: the maintainer's noreply address and the public release-signing key, the same key GitHub lists as the account's SSH signing key. README: new section "Verifying a release", in the table of contents: `git verify-tag` with `allowed_signers`, comparing the key with GitHub's list first, and that `ansible-galaxy` does not check the signature; "Install" says tags are signed from then on. `v0.1.0` to `v0.7.0` stay unsigned, since pushed tags are never replaced.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.7.1`. README, "Install" and "Verifying a release", and `dev/releasing.md`, "What a tag means": tags are signed from `v0.7.1` on.
 - `docs/release-tests.md`: the shortened release test of `v0.7.1`, in the table of contents. The upgrade from `v0.7.0` on the working VM changed only the machine settings and the stamp, then `changed=0`; the editor opened without the `settings.json` tab. A VSIX from the browser was not installed, but did not reach the allowed-list check either: `ENOPRO` for the local file in Chromium, nothing visible from the Explorer, and in Firefox the file opened in a tab and an upload that did not finish. "Not covered yet" and the editor's "What is open" in `docs/design.md` name it.
 - The editor's machine settings: `"extensions.autoUpdate": "off"` instead of `false`. VS Code takes `"on"` or `"off"` there now, migrates the old boolean on start and writes the result back to the read-only file: that was the tab with "Failed to save 'settings.json'" right after opening. With `"off"`, tested on a new session, neither message appears. `docs/design.md`: the editor's open point closed, the cause and the test under "What was tested", and the machine settings say every value must be one the pinned build takes as it is. README: the bullet on dismissing the tab removed; where your own settings go, and that the *Remote* tab can't be changed, kept as a bullet of its own. `docs/release-tests.md`: the point gone from "Not covered yet". **Action needed on an existing install:** `sandbox --tags agentbox`, then a new session; no image change.
 - `.claude/CLAUDE.md`: content for an ask goes in the message itself, not only in a dialog preview, which the maintainer can't see.
