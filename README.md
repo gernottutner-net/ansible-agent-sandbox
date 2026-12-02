@@ -50,6 +50,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Updating Claude Code](#updating-claude-code)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
+- [Verifying a release](#verifying-a-release)
 - [Licence](#licence)
 
 ---
@@ -105,8 +106,9 @@ its tag:
 ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.0
 ```
 
-A tag is the commit that passed the release tests, and is never moved.
-Without `,v0.7.0`, you get `main`: what comes next, not tested as a
+A tag is the commit that passed the release tests, and is never moved;
+from the release after `v0.7.0` on, it is signed
+([Verifying a release](#verifying-a-release)). Without `,v0.7.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -1051,6 +1053,26 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
+
+## Verifying a release
+
+Release tags are annotated and signed with an SSH key, from the release
+after `v0.7.0` on; `v0.1.0` to `v0.7.0` are unsigned. To verify one, in a
+clone of the repository:
+
+```bash
+git config gpg.ssh.allowedSignersFile allowed_signers
+git verify-tag vX.Y.Z
+```
+
+A file in the repository cannot vouch for itself: before trusting the
+result, compare the key in `allowed_signers` with the signing key GitHub
+lists for the maintainer at
+https://api.github.com/users/gtutner/ssh_signing_keys.
+
+`ansible-galaxy collection install` does not check the signature; verify
+the tag in a clone, then install that tag. How releases are made, and the
+maintainer's key setup, are in [dev/releasing.md](dev/releasing.md).
 
 ## Licence
 

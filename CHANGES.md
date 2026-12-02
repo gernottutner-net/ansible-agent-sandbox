@@ -5,6 +5,17 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-02
+
+#### Added
+
+- Signed release tags, from the release after `v0.7.0` on. `allowed_signers`, committed: the maintainer's noreply address and the public release-signing key, the same key GitHub lists as the account's SSH signing key. README: new section "Verifying a release", in the table of contents: `git verify-tag` with `allowed_signers`, comparing the key with GitHub's list first, and that `ansible-galaxy` does not check the signature; "Install" says tags are signed from then on. `v0.1.0` to `v0.7.0` stay unsigned, since pushed tags are never replaced.
+
+#### Changed
+
+- `dev/releasing.md`: the maintainer signs the tag by hand (`git tag -s`, then `git verify-tag`), never through an agent; `main` and the tag are pushed together with `git push origin main vX.Y.Z`; a new step uploads the banner again as the social preview when it changed. New section "The release-signing key", in the table of contents: one SSH key for the tags of all the maintainer's projects, set up once, then per clone the signing config and `allowed_signers`, and the key kept out of the ssh-agent. "What a tag means": signed, and the older tags unsigned. "Announcing": a post starts with "Release Announcement:", then the README's title, `tutner.agent_sandbox` with version and release name, and what changed; the same six hashtags on Mastodon and X, `#Sandbox` added; templates for both.
+- `.claude/CLAUDE.md`: release tags are signed by the maintainer; an agent never runs `git tag`, never handles the signing key, and pushes the release commit with its tag only after the maintainer reports it signed. New rules, taken from the maintainer's other projects: questions are answered first, at the top of the final message; nothing goes into the docs as fact before a test, a run or the maintainer confirms it, and open points go to "What is open" or "Not covered yet"; commands in the docs work in plain bash; GitHub releases get their own ask, and a yes to a commit includes staging the files shown; both linters run before a commit that touches roles, playbooks, examples or meta; CHANGES.md gets a `#### Removed` subsection after Changed, and records the project, not the workstation.
+
 ### 2026-12-01
 
 #### Changed

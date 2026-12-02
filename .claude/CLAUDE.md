@@ -17,22 +17,27 @@
 ## Public repository
 - Nothing private goes in: no private host names, inventory, IPs other than examples, private paths or private mail addresses. Commits are authored with the GitHub noreply address set in .git/config.
 - VirtualBox is the only supported platform.
-- Versions follow semver; stay below 1.0.0 until the extension points are stable. The version lives in galaxy.yml and in CHANGES.md; a release also gets an annotated tag `vX.Y.Z`.
+- Versions follow semver; stay below 1.0.0 until the extension points are stable. The version lives in galaxy.yml and in CHANGES.md; a release also gets a tag `vX.Y.Z`, annotated and signed by me.
+- I sign release tags myself, in my own terminal. Never run `git tag` in any form, never handle the signing key or its passphrase, never add it to an agent. Push the release commit and its tag together, only after I report the tag is signed.
 - The collection is installed from the Git URL only, never published to Galaxy.
 - Before a release, run the release tests in docs/release-tests.md and record the run there.
 - Releases, tags and GitHub releases follow dev/releasing.md.
 
 ## Rules
+- Answer my questions first, at the top of the final message. If one can't be answered yet, name it and say what it waits for.
+- Don't record something in the docs as fact until a test, a run or I have confirmed it. Open points go to "What is open" in docs/design.md or "Not covered yet" in docs/release-tests.md.
+- Commands in the docs are copy-pasteable and must work in plain bash. They must not depend on a particular user's shell or its configuration.
 - All doc files, except CHANGES.md, get a TOC.
-- Never automatically commit. Every `git commit`, every push, and every write to the remote issue tracker (issue bodies, comments, labels, state) gets its own explicit ask, with the content shown first — regardless of what was approved earlier in the same task. A "do it" for a task is not a yes for the recorded actions inside it.
+- Never automatically commit. Every `git commit`, every push, every GitHub release (create or edit), and every write to the remote issue tracker (issue bodies, comments, labels, state) gets its own explicit ask, with the content shown first — regardless of what was approved earlier in the same task. A "do it" for a task is not a yes for the recorded actions inside it. A yes to a commit includes staging the files shown.
 - Issues get a type (Feature, Bug or Task), not the labels `bug` or `enhancement`. Labels only for what a type cannot say.
 - Never install or pull external resources, like NPM packages, automatically.
-- Before every commit check the consistency of the doc files. Also check the correctness of their TOCs.
+- Before every commit check the consistency of the doc files. Also check the correctness of their TOCs. Also run both linters (dev/linting.md) when the commit touches roles, playbooks, examples or meta.
 - The doc files: directory docs/, directory dev/, README.md.
 - Before every commit update CHANGES.md. Create this file, if it doesn't exist.
 - Release proposals: every commit proposal also proposes the release, on the basis of dev/releasing.md, "Which version": whether `[Unreleased]` with this commit makes one due, and if so the version (patch or minor, with the reason), a short release name drawn from the change (a few words, the thing that changed, not a sentence) and the tag message `vX.Y.Z — <name>`. When none is due, such as for docs only, say so, with the reason. I accept, rename or decline. A proposal is not a cut: nothing is renamed in CHANGES.md and nothing is tagged until I say yes (see Versioning); declined, the entries stay under `[Unreleased]`.
-- CHANGES.md structure: newest first at every level. `## [Unreleased]` sits directly under the intro, above released versions, which run newest to oldest. Beneath a version heading, `### <YYYY-MM-DD>` date headings run newest to oldest. Beneath a date, `#### Added`, `#### Changed`, `#### Decisions`, `#### Notes` in that order — omit any that are empty. A new bullet is prepended to its subsection; bullets recorded in the same batch keep whatever order reads best.
+- CHANGES.md structure: newest first at every level. `## [Unreleased]` sits directly under the intro, above released versions, which run newest to oldest. Beneath a version heading, `### <YYYY-MM-DD>` date headings run newest to oldest. Beneath a date, `#### Added`, `#### Changed`, `#### Removed`, `#### Decisions`, `#### Notes` in that order — omit any that are empty. A new bullet is prepended to its subsection; bullets recorded in the same batch keep whatever order reads best.
 - CHANGES.md bullets carry no date prefix: the `###` heading is the date. Do not write `2026-08-23 — …` inside a bullet.
+- CHANGES.md records this project, not my workstation: no entries about a locked GPG key, an expired token or a 401. Those are fixed on the workstation and leave no trace here.
 - Versioning: keep new CHANGES.md entries under `## [Unreleased]` and do NOT bump the version per change. Bump only when I explicitly say to cut a release — then rename `[Unreleased]` to `## [x.y.z] - <date> — <Release name>`, leaving the date headings inside it untouched, open a fresh empty `## [Unreleased]` above it.
 - Release names: the one I accept or rename from a proposal, or give when asking for the release. If I decline a name, omit the ` — <Release name>` suffix and use the bare `## [x.y.z] - <date>`. Use the same name in the commit subject and in the annotated tag message, so CHANGES.md, `git log` and `git tag` agree.
 - Commit releases straight to `main` by default; no release branch is needed.

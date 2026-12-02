@@ -1,0 +1,2 @@
+# Release-signing keys for git verify-tag; see README.md, "Verifying a release".
+11791507+gtutner@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA3VqIjQ4LjYrmlDI/gdPF6OBdiythzsNIEI9W/5Sacu

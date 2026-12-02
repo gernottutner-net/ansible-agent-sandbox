@@ -1,7 +1,7 @@
 # Releasing
 
 When this collection gets a new version, which number it gets, and how a
-release is made: the tag, the push, the GitHub release and the
+release is made: the signed tag, the push, the GitHub release and the
 announcement. Users install from Git and pin a tag, so the tag is the
 release.
 
@@ -12,6 +12,7 @@ release.
 - [What a tag means](#what-a-tag-means)
 - [Which version](#which-version)
 - [How to release](#how-to-release)
+- [The release-signing key](#the-release-signing-key)
 - [GitHub releases](#github-releases)
 - [Announcing](#announcing)
 
@@ -19,12 +20,16 @@ release.
 
 ## What a tag means
 
-A tag `vX.Y.Z` is a promise: this commit passed the release tests, and it
-can be pinned.
+A tag `vX.Y.Z` is a promise: this commit passed the release tests, the
+maintainer signed it, and it can be pinned.
 
 - **A pushed tag is never moved or deleted.** Whoever pinned it must keep
-  getting exactly that code. A broken release is fixed by a new tag, never
-  by moving the old one. Before the push, a tag may still be moved.
+  getting exactly that code, and a signature over a moved tag would vouch
+  for something else. A broken release is fixed by a new tag, never by
+  moving the old one. Before the push, a tag may still be redone.
+- **Signed from the release after `v0.7.0` on.** The tags `v0.1.0` to `v0.7.0` are annotated
+  but unsigned, and stay so: signing them now would mean replacing pushed
+  tags.
 - **Not every commit on `main` is tagged.** `main` is what comes next.
   Changes collect under `[Unreleased]` in CHANGES.md until a release is due.
 
@@ -66,13 +71,66 @@ or insecure are released at once.
    the command under "Updating the collection".
 5. CHANGES.md: `[Unreleased]` becomes `## [x.y.z] - <date> — <name>`, under
    a fresh empty `[Unreleased]`.
-6. One commit on `main`, subject `Release vX.Y.Z — <name>`, and an annotated
-   tag `vX.Y.Z` with the message `vX.Y.Z — <name>`. Without a name, the
-   bare version in all three places.
-7. `main` and the tag pushed.
-8. The GitHub release created from the tag the same day (below).
-9. The release announced on Mastodon and X, by hand, once the GitHub
-   release is up ([Announcing](#announcing)).
+6. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
+   name, the bare version in the heading, the subject and the tag message.
+7. The maintainer signs the tag, by hand in their own terminal, never
+   through an agent ([the key](#the-release-signing-key)):
+   ```bash
+   git tag -s vX.Y.Z -m "vX.Y.Z — <name>"
+   git verify-tag vX.Y.Z
+   ```
+8. `main` and the tag pushed together: `git push origin main vX.Y.Z`.
+9. The GitHub release created from the tag the same day (below).
+10. If `docs/images/README_banner.png` changed, it is uploaded again under
+    Settings → General → Social preview.
+11. The release announced on Mastodon and X, by hand, once the GitHub
+    release is up ([Announcing](#announcing)).
+
+## The release-signing key
+
+One personal SSH key signs the release tags of all the maintainer's
+projects. It is separate from the login key, and it signs tags only, not
+commits. Set up once, in your own terminal, because the passphrase is
+typed there:
+
+```bash
+# The key's file: any path you choose, the same for all your projects.
+key=~/.ssh/id_ed25519_release_signing
+
+# 1. The key, once for all projects. -C is a label, public once the key is
+#    in allowed_signers (without it ssh-keygen writes user@host); -a 100
+#    makes every guess at the passphrase costlier.
+ssh-keygen -t ed25519 -a 100 -C "release signing" -f "${key:?}"
+
+# 2. Register the .pub file on GitHub as a Signing Key, once:
+#    Settings → SSH and GPG keys → New SSH key → Key type: Signing Key.
+#    Its fingerprint is then public outside this repository.
+cat "${key:?}.pub"
+```
+
+Then in each clone of the repository, also once:
+
+```bash
+key=~/.ssh/id_ed25519_release_signing
+
+# 3. Signing format and key, for tags only. No commit.gpgsign, no
+#    tag.gpgsign: each release is signed explicitly.
+git config gpg.format ssh
+git config user.signingkey "${key:?}.pub"
+
+# 4. allowed_signers, committed: the commit address, namespaces="git" and
+#    the public key, one line. It is in the repository already; a new key
+#    adds a line, and a retired key's line stays, so old tags still verify.
+printf '%s namespaces="git" %s\n' "$(git config user.email)" "$(cat "${key:?}.pub")" >> allowed_signers
+git config gpg.ssh.allowedSignersFile allowed_signers
+```
+
+Keep the key out of the ssh-agent, or add it only briefly
+(`ssh-add -t 300 "${key:?}"`, with `key` set as above), so agent sessions
+cannot sign.
+
+How users verify a tag is in the README,
+["Verifying a release"](../README.md#verifying-a-release).
 
 ## GitHub releases
 
@@ -96,39 +154,56 @@ or insecure are released at once.
 
 - **By hand, from the template below.** At a release every few weeks a
   post takes two minutes and can say what is interesting about this one;
-  an automated "vX.Y.Z released" cannot. Automation waits until there is a
-  reason for it.
-- **What changed first, the version second.** One or two concrete points a
-  user would care about, from the release notes.
+  an automated "vX.Y.Z released" cannot. An agent may draft it; the
+  maintainer posts it.
+- **"Release Announcement:" first**, alone on its line and followed by an
+  empty line, so the post says at once what it is.
+- **Then the title, the name and the version, and what changed.** The
+  README's title "sacVB: a sandbox for agentic coding on VirtualBox", then
+  `tutner.agent_sandbox` with the version and the release name, then one
+  or two concrete points a user would care about, from the release notes.
 - **Link the repository, not the release page.** The repository page
   carries the social preview banner as its `og:image`, from which X and
   Mastodon build the link card; a release page always carries GitHub's
   generated release card instead (checked with `v0.3.0`). The version is in
-  the post's first line, and the README's install line is pinned to the
+  the post's first lines, and the README's install line is pinned to the
   tag.
-- **Mastodon: hashtags.** With no algorithm, they are how a post is found.
-  CamelCase, so screen readers say them right.
+- **Hashtags, the same set on both:**
+  `#Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding #Sandbox`.
+  On Mastodon, with no algorithm, they are how a post is found. CamelCase
+  for words joined together, so screen readers say them right.
 - **X: the link in the first reply**, not in the post, which is widely
   reported to get less reach with an outside link.
-- **X: 280 characters**, a link counts as 23. The release name alone can
-  take 50, so on X the points become short sentences instead of bullets.
-- **X: two or three hashtags**, such as
-  `#Ansible #VirtualBox #ClaudeCode`; more look like spam there. Mastodon
-  gets the full set.
+- **X: 280 characters**, a link counts as 23. On X the points shrink to
+  one short sentence, so the full set of hashtags fits.
 - **The banner as an image, with alt text**, only where a post has no
   link card: `docs/images/README_banner.png`, and its alt text from the
   README.
 
+Mastodon:
+
 ```text
-sacVB vX.Y.Z — <name>: <the headline change, in one line>.
+Release Announcement:
+
+sacVB: a sandbox for agentic coding on VirtualBox — tutner.agent_sandbox vX.Y.Z, <name>. <the headline change, in one line>.
 
 - <point 1>
 - <point 2>
 
 https://github.com/gernottutner-net/ansible-agent-sandbox
 
-#Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding
+#Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding #Sandbox
 ```
 
-Without a release name, `sacVB vX.Y.Z:`. On X the URL line moves to the
-first reply, and the hashtags shrink to two or three.
+X, and the link as the first reply:
+
+```text
+Release Announcement:
+
+sacVB: a sandbox for agentic coding on VirtualBox — tutner.agent_sandbox vX.Y.Z, <name>. <one short sentence>.
+
+#Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding #Sandbox
+```
+
+Without a release name, `tutner.agent_sandbox vX.Y.Z.` ends the title
+line.
