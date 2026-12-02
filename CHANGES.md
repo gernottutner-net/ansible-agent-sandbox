@@ -9,6 +9,8 @@ level.
 
 #### Changed
 
+- README, "The editor": a bullet on "Failed to save 'settings.json'" right after opening. VS Code tries by itself to write the read-only machine settings, opens them in a tab, and reports `EROFS` and then that the file has unsaved changes; harmless, close the tab with *Don't Save*. The *Remote* settings are that file; your own settings go under *User* or *Workspace*. Seen when opening the editor after the release, with no setting changed; what makes VS Code write is not known.
+
 - README, "The editor": the display language moved from a bullet near the end to a note at the top of the section. In a browser that isn't English, the editor is unusable until it is set to English, so the note says so first and gives the fix: *Configure Display Language* from the command palette (`F1`), English, reload, confirmed in a German browser. The choice is a cookie for `127.0.0.1` and goes with the cookies, so the note recommends a browser profile of its own for the editor, with English first in its languages, which the server falls back to. The bullet now points to the note and keeps why there is no option for it. "What you get" says the editor is English only.
 
 ## [0.7.0] - 2026-11-26 — The Editor
