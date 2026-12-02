@@ -74,11 +74,19 @@ or insecure are released at once.
 6. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
    name, the bare version in the heading, the subject and the tag message.
 7. The maintainer signs the tag, by hand in their own terminal, never
-   through an agent ([the key](#the-release-signing-key)):
+   through an agent ([the key](#the-release-signing-key)). Copy the key's
+   passphrase first, so it is at hand when the prompt asks for it.
+   `SSH_AUTH_SOCK=` leaves the ssh-agent out, so the passphrase is asked
+   in the terminal, not in a window of the agent's:
    ```bash
-   git tag -s vX.Y.Z -m "vX.Y.Z — <name>"
+   SSH_AUTH_SOCK= git tag -s vX.Y.Z -m "vX.Y.Z — <name>"
    git verify-tag vX.Y.Z
    ```
+   Paste the first command on its own: lines pasted after it could land
+   in the passphrase prompt.
+   A cancelled passphrase prompt still leaves the tag behind, unsigned,
+   and a second `git tag -s` then fails with "already exists". Delete it
+   with `git tag -d vX.Y.Z` and sign again; never push an unsigned tag.
 8. `main` and the tag pushed together: `git push origin main vX.Y.Z`.
 9. The GitHub release created from the tag the same day (below).
 10. If `docs/images/README_banner.png` changed, it is uploaded again under
@@ -127,7 +135,10 @@ git config gpg.ssh.allowedSignersFile allowed_signers
 
 Keep the key out of the ssh-agent, or add it only briefly
 (`ssh-add -t 300 "${key:?}"`, with `key` set as above), so agent sessions
-cannot sign.
+cannot sign. Signing does not need the agent: with `SSH_AUTH_SOCK` empty,
+as in step 7, `ssh-keygen` reads the key file and asks for its
+passphrase in the terminal. A desktop's agent, such as GNOME Keyring's,
+asks in a window of its own instead.
 
 How users verify a tag is in the README,
 ["Verifying a release"](../README.md#verifying-a-release).

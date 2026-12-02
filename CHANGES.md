@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-02
+
+#### Changed
+
+- `dev/releasing.md`, step 7: copy the signing key's passphrase before signing, and sign with `SSH_AUTH_SOCK= git tag -s …`, which leaves the ssh-agent out and asks for the passphrase in the terminal, not in a window of the agent's; the command pasted on its own, so later lines cannot land in the prompt. A cancelled passphrase prompt still leaves an unsigned tag, and a second `git tag -s` fails with "already exists": delete it with `git tag -d` and sign again, and never push an unsigned tag. "The release-signing key": signing does not need the agent, and a desktop's agent such as GNOME Keyring's asks in a window of its own.
+
 ## [0.7.1] - 2026-12-02 — VS Code extensions.autoUpdate patch
 
 ### 2026-12-02
