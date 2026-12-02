@@ -29,6 +29,7 @@
 - Commands in the docs are copy-pasteable and must work in plain bash. They must not depend on a particular user's shell or its configuration.
 - All doc files, except CHANGES.md, get a TOC.
 - Never automatically commit. Every `git commit`, every push, every GitHub release (create or edit), and every write to the remote issue tracker (issue bodies, comments, labels, state) gets its own explicit ask, with the content shown first — regardless of what was approved earlier in the same task. A "do it" for a task is not a yes for the recorded actions inside it. A yes to a commit includes staging the files shown.
+- Show that content in the message itself, not only in a dialog preview, which I can't see.
 - Issues get a type (Feature, Bug or Task), not the labels `bug` or `enhancement`. Labels only for what a type cannot say.
 - Never install or pull external resources, like NPM packages, automatically.
 - Before every commit check the consistency of the doc files. Also check the correctness of their TOCs. Also run both linters (dev/linting.md) when the commit touches roles, playbooks, examples or meta.
