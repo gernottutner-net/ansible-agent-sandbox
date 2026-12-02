@@ -1314,6 +1314,16 @@ variable.
   [release test of v0.7.0](release-tests.md#sessions-under-tmux-from-the-controller)
   eight new sessions survived their first disconnect, and one survived
   four more.
+- **VS Code writing the machine settings on its own.** Opening the
+  editor after the release, with no setting changed, VS Code opened
+  `data/Machine/settings.json` in a tab and reported `EROFS` on saving it,
+  then "Unable to write into remote user settings because the file has
+  unsaved changes". The read-only mount held. The unsaved tab differed
+  from the role's file in one value: `"extensions.autoUpdate": "off"`
+  where the template writes `false`. Most likely VS Code migrates the old
+  boolean to the new value on start and tries to save the result. Not yet
+  confirmed: the template with `"off"` should open without the tab. The
+  README says how to dismiss it.
 
 ---
 
