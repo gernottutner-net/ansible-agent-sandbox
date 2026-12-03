@@ -1335,7 +1335,7 @@ message appears.
   installing a VSIX put into `/work` from the Explorer did nothing
   visible. In the release test of `v0.7.0` the same build refused it as
   not in the allowed list. Not explained; the read-only extensions
-  directory, the second barrier, held.
+  directory, the second barrier, held. Issue #19.
 ---
 
 ## Core and extensions

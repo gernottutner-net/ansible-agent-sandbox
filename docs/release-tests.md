@@ -900,7 +900,8 @@ the Explorer; what they mean is not known.
   not reproduce ([docs/design.md, "What is open"](design.md#what-is-open-1));
   why a VSIX no longer reached the allowed-list check in the
   [release test of v0.7.1](#the-release-test-of-v071), in Chromium or
-  from the Explorer, where it had been refused in that of `v0.7.0`;
+  from the Explorer, where it had been refused in that of `v0.7.0`
+  (issue #19);
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
 - `update_check`'s line on the variables `examples/` sets, on a real

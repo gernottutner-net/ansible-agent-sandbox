@@ -5,6 +5,13 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-03
+
+#### Changed
+
+- `docs/design.md`, the editor's "What is open", and `docs/release-tests.md`, "Not covered yet": the VSIX that no longer reached the allowed-list check points to issue #19.
+- `.claude/CLAUDE.md`: open points stay in the docs; an issue is opened only for one that calls for work, linked from the doc item, and when it closes the item changes to its result in the commit that closes it.
+
 ### 2026-12-02
 
 #### Changed
