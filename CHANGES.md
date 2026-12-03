@@ -9,6 +9,8 @@ level.
 
 #### Changed
 
+- README, "The editor": the refusal of a VSIX from the browser, "not in the allowed list", is now dated to the release test of `v0.7.0`; in that of `v0.7.1` a VSIX did not get that far and was not installed either, issue #19.
+- README, "The editor": a bullet on ending it, in the order browser tab, tunnel, session: ended the other way round, the next editor reopened a tab that had been closed; in this order it did not. A bullet for an update from `v0.7.0`: an unsaved `settings.json` tab from before may come back once from the browser's storage and fail to save with `EROFS`; close it with *Don't Save*.
 - `docs/design.md`, the editor's "What is open", and `docs/release-tests.md`, "Not covered yet": the VSIX that no longer reached the allowed-list check points to issue #19.
 - `.claude/CLAUDE.md`: open points stay in the docs; an issue is opened only for one that calls for work, linked from the doc item, and when it closes the item changes to its result in the commit that closes it.
 

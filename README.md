@@ -644,6 +644,10 @@ already open. `Ctrl-C` ends the tunnel, not the editor.
   terminal. `--no-editor` leaves it out for one session, `--editor` starts
   one anyway; with `agentbox_editor: false`, only `--editor` does. It
   stops when the session ends, and `--list` shows it as `editor`.
+- **Ending it:** close the editor's tab in the browser first, then the
+  tunnel with `Ctrl-C`, then the session. Ended the other way round, with
+  the browser tab still open, the next editor may reopen tabs you had
+  closed.
 - **What it gets.** `/work`, and its own settings and state in
   `~/.agentbox-editor/<project>`. No repository tokens, no API key, no
   Claude login: push from the session. Limits of its own,
@@ -652,11 +656,16 @@ already open. `Ctrl-C` ends the tunnel, not the editor.
 - **No extensions but VS Code's built-in ones, and none can be added.** The
   Marketplace is not on the allowlist; the extensions directory belongs to
   root in the image; and a VSIX uploaded from the browser, which would go
-  past Squid, is refused: "not in the allowed list", by machine settings
-  the editor can read but not change.
+  past Squid, is to be refused by machine settings the editor can read
+  but not change. In the release test of `v0.7.0` it was: "not in the
+  allowed list". In that of `v0.7.1` a VSIX did not get that far and was
+  not installed either; why is open, issue #19.
 - **Your own settings** go under *User*, kept in the browser, or
   *Workspace*, in `/work/.vscode`. The *Remote* tab of the Settings UI is
   those machine settings and cannot be changed.
+- **After an update from `v0.7.0`,** an unsaved `settings.json` tab from
+  before may come back once from the browser's storage, and saving it
+  fails with `EROFS: read-only file system`. Close it with *Don't Save*.
 - **The display language:** English only, see the note at the top of
   this section. The server takes the language from a cookie, then from
   the browser's `Accept-Language`, and has no option for it; the role
