@@ -5,6 +5,20 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-04
+
+#### Changed
+
+- Claude Code 2.1.336 in the image, up from 2.1.323, and the default `sandbox_image_tag` `0.8.0`, up from `0.4.0`, following the collection version of the release that changes the image: `roles/agentbox/defaults/main.yml`, `examples/group_vars/agent_sandbox.yml`, `docs/design.md` (the intro, "`agentbox`: image, managed settings and launcher" and "The policy surface") and `docs/images/claude-code-image.svg`, regenerated from its source, where the old image in storage is now `0.4.0`. The README's update example becomes `0.8.0-cc2.x.y`, and "Agent Intercom" says channels were tested with 2.1.323, not yet with 2.1.336. **Action needed on an existing install:** none beyond the playbook run; the new tag is built beside the old one.
+- `docs/design.md`, "Known unknowns": 2 and 4 repeated with 2.1.336 in `--auto`, with the same answers; a new item 5, open, for what 2.1.324 to 2.1.336 added: Artifacts, Dynamic workflows, `RemoteTrigger`, and Code Mode, which is off. "How they were tested", step 6: the second turn resumes the first by its session ID, since `--continue` ran under a new one.
+- `docs/design.md`, "Possible features": Claude Code's temp directory in `/work`, issue #22, with the TOC.
+- `docs/release-tests.md`: new section "Claude Code 2.1.336", listed in the intro and the table of contents. "Not covered yet": a bullet for what that run left out.
+
+#### Notes
+
+- Claude Code's release notes from 2.1.324 to 2.1.336 read for what touches the collection; there is no 2.1.324. The managed settings already set what changed defaults ask for: `sandbox.autoAllowBashIfSandboxed`, `permissions.defaultMode` and `sandbox.failIfUnavailable`.
+- Tested on `sandbox-vm` with the working tree, the version and tag as extra vars: the image build; manual mode in a plain session; `--auto` with Bash, `npm install` and git, Claude Code refusing extra hosts through the Bash tool's `allowed_domains`; the mod test; Squid's log. Linked sessions, `--tmux`, the editor and known unknowns 1 and 3 not repeated.
+
 ### 2026-12-03
 
 #### Changed

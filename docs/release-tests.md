@@ -4,8 +4,9 @@ What is tested before a release, what the runs before `v0.1.0` covered
 and found, the first install of that release from GitHub, and the release
 tests of `v0.2.0` and `v0.3.0`, the tests of Claude Code 2.1.323
 before `v0.4.0`, the release test of `v0.4.0`, the shortened release
-tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, and the
-shortened release test of `v0.7.1`. The [README](../README.md) says how to use the collection,
+tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
+shortened release test of `v0.7.1`, and the tests of Claude Code 2.1.336.
+The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
 
@@ -55,6 +56,7 @@ led to.
   - [Upgrade from v0.6.0](#upgrade-from-v060)
   - [Findings and observations](#findings-and-observations)
 - [The release test of v0.7.1](#the-release-test-of-v071)
+- [Claude Code 2.1.336](#claude-code-21336)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -875,7 +877,42 @@ covered yet". The editor's server logged bursts of "RequestStore#acceptReply
 was called without receiving a matching request" around the attempts in
 the Explorer; what they mean is not known.
 
+## Claude Code 2.1.336
+
+On 2026-12-04, on the VM `sandbox-vm` (4 GB, running the installed
+`v0.7.1`), with the working tree at `dc6cd5e`, installed into a scratch
+directory with `ansible-galaxy collection install` and
+`ANSIBLE_COLLECTIONS_PATH`. Not a release test: no new VM, no steps 1 to
+9, no snapshot, since `take` would have ended a running session. The
+version and the tag `0.4.0-cc2.1.336` came as extra vars, so the inventory
+stayed unchanged. A login in a scratch project `probe`; the other tests
+were `--auto` runs there. Claude Code's release notes from 2.1.324 to
+2.1.336 were read first for what touches the collection.
+
+| Test | Result |
+|---|---|
+| `sandbox --tags agentbox` | `changed=3`, the image built beside the old ones, `2.1.336 (Claude Code), uid 1000, credential helper agentbox`; a session already running kept 2.1.323 |
+| A plain session after the login | manual mode; `/config` shows "Default permission mode: Manual" as set by managed settings, and no Code Mode row |
+| `--auto -p`, a Bash call | passes, in bypass mode; no `REPL` tool, so no Code Mode |
+| `npm install` in the inner sandbox | passes. Claude first asked for `registry.npmjs.org` through the Bash tool's `allowed_domains`, and Claude Code refused it: the managed allowlist is the whole allowlist |
+| git: a repository in `/work`, a clone into a subfolder, a commit in each | passes; the same refusal of `allowed_domains` for `github.com` first |
+| [Known unknowns](design.md#known-unknowns) 4, a mod Claude writes, in `--auto` | not loaded, the file not written, with the turn after resumed by session ID; `--continue` ran under a new session ID |
+| Squid's log over the runs | only allowed hosts, and the known denials of `downloads.claude.ai` and, from the editor of a running session, `main.vscode-cdn.net` |
+| `CLAUDE_CODE_TMPDIR` in the image | in 2.1.336 and in 2.1.323 (issue #22) |
+
+Also seen: in the inner sandbox, `git status` in `/work` lists dotfiles
+such as `.bashrc`, `.gitconfig` and `.mcp.json` as untracked. They are
+the sandbox's placeholders and not in the project on the VM afterwards.
+Afterwards the scratch project's files and the mod's `dev-mods/` folder
+were removed; `probe` and its login stay for issue #22.
+
 ## Not covered yet
+
+- Claude Code 2.1.336 with linked sessions, under `--tmux`, with the
+  editor, and the known-unknowns session's items 1 and 3; and what 2.1.324
+  to 2.1.336 added: Artifacts, Dynamic workflows, `RemoteTrigger`, and
+  Code Mode turned on by a project
+  ([docs/design.md, "Known unknowns"](design.md#known-unknowns) 5).
 
 - Heavier work in two concurrent sessions, and whether Claude Code
   withholds `ANTHROPIC_API_KEY` from its commands by name; see the

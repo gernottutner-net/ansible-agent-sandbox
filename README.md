@@ -908,8 +908,8 @@ the other wakes up by itself.
   do not work without it. Squid still denies the telemetry host it was
   seen trying; what goes to `api.anthropic.com` cannot be told.
 - **Channels are a research preview,** so an update of Claude Code may
-  break this. It was tested with Claude Code 2.1.323, the version in the
-  example policy.
+  break this. It was tested with Claude Code 2.1.323, not yet with
+  2.1.336, the version in the example policy.
 - **A project's own `.mcp.json` is off** in a linked session.
 
 Worth knowing:
@@ -964,7 +964,7 @@ The image holds a pinned Claude Code and never updates itself. Change both
 values in `group_vars/agent_sandbox.yml`:
 
 ```yaml
-sandbox_image_tag: "0.4.0-cc2.x.y"         # a new tag, never reuse one
+sandbox_image_tag: "0.8.0-cc2.x.y"         # a new tag, never reuse one
 agentbox_claude_code_version: "2.x.y"
 ```
 
@@ -995,7 +995,7 @@ Code version is recommended:
 - It cannot be confused with a later default of the collection, which
   names its own tags `X.Y.Z`.
 - After a collection upgrade that changes the image, move the prefix
-  along, as in `0.4.0-cc2.x.y`.
+  along, as in `0.8.0-cc2.x.y`.
 - Use `-`, not semver's `+`: image tags do not allow `+`.
 
 A [diagram](docs/images/claude-code-image.svg) shows how Claude Code gets

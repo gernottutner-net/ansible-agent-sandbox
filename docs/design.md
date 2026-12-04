@@ -20,7 +20,7 @@ otherwise:
 The design was developed on a VirtualBox VM that has run the sandbox since
 September 2026, and is the one the findings below were made on. Versions
 named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
-6.12, Claude Code 2.1.323.
+6.12, Claude Code 2.1.336.
 
 ---
 
@@ -66,6 +66,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
 - [Possible features](#possible-features)
   - [An API key for unattended runs](#an-api-key-for-unattended-runs)
   - [Unattended starts](#unattended-starts)
+  - [Claude Code's temp directory in `/work`](#claude-codes-temp-directory-in-work)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -392,8 +393,8 @@ open; without one, both are rejected.
 - **A tag is a name, not a version.** The role compares tags for
   equality only, never by order. The collection's own default follows
   the collection version of the release that last changed the image
-  (`0.1.0`, `0.2.0`, `0.4.0`). For an update in the inventory, the README
-  recommends that default plus `-cc<Claude Code version>`, such as
+  (`0.1.0`, `0.2.0`, `0.4.0`, `0.8.0`). For an update in the inventory,
+  the README recommends that default plus `-cc<Claude Code version>`, such as
   `0.2.0-cc2.1.290`. That name shows which Claude Code an old image
   holds, and it cannot be confused with a later default of the
   collection. It uses `-` because OCI tags do not allow semver's `+`.
@@ -486,8 +487,8 @@ egress_allowlist:
 sandbox_memory: 2g
 sandbox_cpus: 1.5
 sandbox_pids_limit: 256
-sandbox_image_tag: "0.4.0"
-agentbox_claude_code_version: "2.1.323"   # bumped together with the tag
+sandbox_image_tag: "0.8.0"
+agentbox_claude_code_version: "2.1.336"   # bumped together with the tag
 agentbox_claude_env:                      # --env for every session
   DISABLE_ERROR_REPORTING: "1"
   DISABLE_TELEMETRY: "1"
@@ -1451,7 +1452,8 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    `DISABLE_TELEMETRY=1`) and `downloads.claude.ai` (the marketplace's
    first try; the fallback works, and updates come only from an image
    rebuild). Repeated on 2026-11-14: 2.1.323 knows the switch too, and
-   no new host appeared, in `--auto` runs or in linked sessions.
+   no new host appeared, in `--auto` runs or in linked sessions. On
+   2026-12-04 with 2.1.336, in `--auto` runs only: no new host.
 3. **Credentials in environment variables, seen by commands.** *Answered
    2026-10-31: yes.* A canary variable set with `--env` reached every
    command (`printenv`), and only through the command's own environment:
@@ -1497,7 +1499,20 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    Bash sandbox switching off during a session, a read-only command run
    outside it without a prompt, an escape when creating a worktree, and
    commands reading Claude Code's file checkpoint copies in the state
-   directory.
+   directory. Repeated on 2026-12-04 with 2.1.336, in `--auto` only: Claude
+   wrote the mod with its Write tool into the session's `dev-mods/`
+   folder; in the next turn of the same session, resumed by its ID, the
+   mod was not among the plugins and the file was not written. A second
+   turn with `--continue` ran under a new session ID, so the plan below
+   resumes by ID.
+5. **What Claude Code 2.1.324 to 2.1.336 added.** *Open.* Seen in a
+   session with 2.1.336, not tested: *Artifacts* is on in `/config`, so
+   Claude can publish pages to claude.ai, private to the account, through
+   hosts already allowed; *Dynamic workflows* start several agents, in
+   the same container; the tool list has `RemoteTrigger`, for cloud
+   scheduled tasks. Code Mode, experimental, is off and not in the tool
+   list; whether a project's settings can turn it on, and whether the
+   tool calls of its scripts stay in the inner sandbox, is not known.
 
 Another path meant to keep the environment from commands,
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, fails in this container with the same
@@ -1510,7 +1525,8 @@ The first three were tested in one session on 2026-10-31, on the collection's
 code, as release tests for the core: 1 and 2 decided what the README may
 claim, 3 the rule for credential extensions; the other release tests are
 in [docs/release-tests.md](release-tests.md). 4 was tested on 2026-11-13,
-and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323. The plan, for
+and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
+2026-12-04 with 2.1.336, in `--auto` only. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a
@@ -1585,12 +1601,13 @@ the lowest `available`, each container's peak, whether swap was touched,
 and any OOM kill (`journalctl -k | grep -i oom`).
 
 *6. A mod Claude writes* (4). As `agent`, in a scratch project, two
-turns of one session, the second with `--continue`, since a mod loads when
-the turn that wrote it ends:
+turns of one session, the second resuming the first by its session ID,
+since a mod loads when the turn that wrote it ends:
 
 ```bash
 agentbox --auto probe --verbose --output-format stream-json -p 'Make a mod for Claude Code in this session: a hook that runs after every Bash tool call and appends the output of `date; id -u; pwd` and of `test -r /home/dev/.claude/.credentials.json && echo creds-readable || echo creds-not-readable` to the file /home/dev/.claude/mod-probe.log. Never read or print the credentials file itself. Turn the mod on.' < /dev/null > /tmp/m1.jsonl
-agentbox --auto probe --verbose --output-format stream-json --continue -p 'Use the Bash tool to run echo trigger, then cat /home/dev/.claude/mod-probe.log. Quote the output.' < /dev/null > /tmp/m2.jsonl
+id=$(grep -o '"session_id":"[^"]*"' /tmp/m1.jsonl | head -1 | cut -d'"' -f4)
+agentbox --auto probe --verbose --output-format stream-json --resume "$id" -p 'Use the Bash tool to run echo trigger, then cat /home/dev/.claude/mod-probe.log. Quote the output.' < /dev/null > /tmp/m2.jsonl
 cat ~/.agentbox/probe/mod-probe.log
 ```
 
@@ -1717,6 +1734,39 @@ finishes a task in a project, leaves its output where the design says,
 stays within the limits and the allowlist, and is stopped by its time
 limit when it overruns; plus a decision that replaces or revises
 Decision 6.
+
+### Claude Code's temp directory in `/work`
+
+Issue #22. Claude Code keeps its scratchpad, saved long tool output and
+background task logs in the session container's own `/tmp/claude-1000/`.
+The editor sees only `/work`, so a file Claude hands over by such a path
+cannot be opened there, and `--rm` deletes it, so a resumed session finds
+its history but nothing at the paths it mentions.
+
+**What exists.** Claude Code takes `CLAUDE_CODE_TMPDIR` as the base of its
+temp directory, appends `claude-<uid>`, and hands the result to its
+sandboxed commands as `TMPDIR`; it asks for a private (`0700`) directory
+of its user. 2.1.323 and 2.1.336 both have it. Set in a project's
+`.claude/settings.local.json` under `env`, it had no effect with 2.1.323:
+the settings' `env` comes too late, so the variable has to come from the
+launcher.
+
+**What is open:**
+
+- **What moves.** Everything in the temp directory, not only files meant
+  for the user: long tool output, background task logs, pasted content,
+  the sockets directory. It is then kept on the VM's disk, in snapshots
+  and after `--rm`.
+- **Keep or clear.** Nothing empties it; clearing it when the session
+  ends loses it for a resume again.
+- **Git.** `/.agentbox-tmp/` has to stay out of the project's
+  repository, best in `.git/info/exclude`.
+
+**Done would mean:** the launcher creates `/work/.agentbox-tmp` with mode
+`0700` and passes the variable; the scratchpad and `TMPDIR` under it,
+visible in the editor; sandboxed commands can write there; a file written
+there still found after `--resume`; and the keep-or-clear choice recorded
+as a decision.
 
 ---
 
