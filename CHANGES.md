@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- `dev/releasing.md`, "GitHub releases": pre-releases for work released in steps are open and need the collection to compare its versions as SemVer first, issue #18.
 - Claude Code 2.1.336 in the image, up from 2.1.323, and the default `sandbox_image_tag` `0.8.0`, up from `0.4.0`, following the collection version of the release that changes the image: `roles/agentbox/defaults/main.yml`, `examples/group_vars/agent_sandbox.yml`, `docs/design.md` (the intro, "`agentbox`: image, managed settings and launcher" and "The policy surface") and `docs/images/claude-code-image.svg`, regenerated from its source, where the old image in storage is now `0.4.0`. The README's update example becomes `0.8.0-cc2.x.y`, and "Agent Intercom" says channels were tested with 2.1.323, not yet with 2.1.336. **Action needed on an existing install:** none beyond the playbook run; the new tag is built beside the old one.
 - `docs/design.md`, "Known unknowns": 2 and 4 repeated with 2.1.336 in `--auto`, with the same answers; a new item 5, open, for what 2.1.324 to 2.1.336 added: Artifacts, Dynamic workflows, `RemoteTrigger`, and Code Mode, which is off. "How they were tested", step 6: the second turn resumes the first by its session ID, since `--continue` ran under a new one.
 - `docs/design.md`, "Possible features": Claude Code's temp directory in `/work`, issue #22, with the TOC.

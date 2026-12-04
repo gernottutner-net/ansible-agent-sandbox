@@ -156,7 +156,9 @@ How users verify a tag is in the README,
 - **0.x releases are not marked as pre-release.** Semver below 1.0 already
   says the interface may change, and on GitHub a pre-release is never the
   latest. Pre-release is for a real release candidate only, such as
-  `v0.2.0-rc.1`, tested by others before the release.
+  `v0.2.0-rc.1`, tested by others before the release. Pre-releases for
+  work released in steps are open, and need the collection to compare
+  its versions as SemVer first: issue #18.
 - **"Set as the latest release"** for every regular release.
 - **No build artefacts attached.** The collection is installed from Git; a
   `tar.gz` would be a second way in that nobody uses.
