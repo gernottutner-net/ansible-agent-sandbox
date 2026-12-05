@@ -168,8 +168,11 @@ How users verify a tag is in the README,
   post takes two minutes and can say what is interesting about this one;
   an automated "vX.Y.Z released" cannot. An agent may draft it; the
   maintainer posts it.
-- **"Release Announcement:" first**, alone on its line and followed by an
-  empty line, so the post says at once what it is.
+- **"Release Announcement:" or "Bug Fix:" first**, alone on its line and
+  followed by an empty line, so the post says at once what it is. "Bug
+  Fix:" for a release that only fixes something broken, a patch by
+  [Which version](#which-version), such as `v0.9.1`; "Release
+  Announcement:" for every other.
 - **Then the title, the name and the version, and what changed.** The
   README's title "sacVB: a sandbox for agentic coding on VirtualBox", then
   `tutner.agent_sandbox` with the version and the release name, then one
@@ -217,5 +220,6 @@ sacVB: a sandbox for agentic coding on VirtualBox — tutner.agent_sandbox vX.Y.
 #Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding #Sandbox
 ```
 
-Without a release name, `tutner.agent_sandbox vX.Y.Z.` ends the title
-line.
+For a bug-fix release, `Bug Fix:` replaces `Release Announcement:` in
+both. Without a release name, `tutner.agent_sandbox vX.Y.Z.` ends the
+title line.

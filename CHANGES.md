@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- `dev/releasing.md`, "Announcing": a post for a release that only fixes something broken starts with "Bug Fix:" instead of "Release Announcement:".
+
 ## [0.9.1] - 2026-12-05 — Temp directory ignored by git
 
 ### 2026-12-05
