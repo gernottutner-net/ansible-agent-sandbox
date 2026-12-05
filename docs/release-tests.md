@@ -6,8 +6,8 @@ tests of `v0.2.0` and `v0.3.0`, the tests of Claude Code 2.1.323
 before `v0.4.0`, the release test of `v0.4.0`, the shortened release
 tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
 shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
-the release test of `v0.8.0`, and the test of Claude Code's temp
-directory in `/work`.
+the release test of `v0.8.0`, the test of Claude Code's temp
+directory in `/work`, and the shortened release test of `v0.9.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -66,6 +66,7 @@ led to.
   - [Linked sessions, tmux and the editor, short](#linked-sessions-tmux-and-the-editor-short)
   - [Findings and observations of v0.8.0](#findings-and-observations-of-v080)
 - [Claude Code's temp directory in /work](#claude-codes-temp-directory-in-work)
+- [The release test of v0.9.0](#the-release-test-of-v090)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1100,8 +1101,65 @@ interactive session named one, under the same directory.
 Afterwards the script's result files in `/tmp` and the file in
 `.agentbox-tmp` were removed.
 
+## The release test of v0.9.0
+
+On 2026-12-05, before `v0.9.0` was tagged, on `sandbox-vm`, on `415ea14`
+with the release's own changes (`galaxy.yml` at 0.9.0, the entry for
+0.9.0 in `meta/updates.yml`), with Claude Code 2.1.336 in the image
+(`0.4.0-cc2.1.336`, the VM's own pin) and VS Code 1.146.0 in the editor's.
+**Shortened, by decision**, as for `v0.5.0` and `v0.7.1`: the only change
+to the roles since `v0.8.0` is the launcher's temp directory, and the host
+had too little free memory for a second VM beside `sandbox-vm`. The full
+run of steps 1 to 9 on a new VM did not run, nor the known-unknowns
+session; the temp directory itself was tested in the
+[run before](#claude-codes-temp-directory-in-work).
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The release's tree and `v0.8.0`, from a local clone with
+`git+file://…`, were each installed with `-p` into a scratch directory
+named by `ANSIBLE_COLLECTIONS_PATH`; the first one's roles, playbooks,
+`meta/` and `examples/` were identical to the tree's. A session with an
+editor ran in `probe` throughout and was left alone.
+
+**Upgrade from `v0.8.0`:**
+
+| Step | Result |
+|---|---|
+| `sandbox`, the installed `v0.8.0`, `--check --diff` first | `changed=2`: the launcher back to `v0.8.0`'s, and the stamp. Then `changed=2`, and `changed=0` |
+| `update_check`, the release's tree | the entry for 0.9.0: run `sandbox --tags agentbox`, the new variable `agentbox_work_tmpdir` "not set: the role default applies", the note on clearing by hand; no image line; `agentbox-remote` on the controller current |
+| `sandbox --check --diff` | `changed=2`: the launcher and the stamp. Nothing else |
+| `sandbox`, then again | `changed=2`, then `changed=0` |
+| `update_check` afterwards | "Up to date: nothing to run." |
+
+**Sessions under tmux and the editor**, from the controller with
+`examples/agentbox-remote`, in scratch projects; a dummy file as the
+`session` token, as in the [release test of v0.7.0](#sessions-under-tmux-from-the-controller):
+
+| Check | Result |
+|---|---|
+| `--tmux rt22 bash` | starts; the editor's line and the token's in the pane; `--list` shows `rt22  running editor tmux`; `/work/.agentbox-tmp` created, `CLAUDE_CODE_TMPDIR` set in the container |
+| Twice `kill -9` on the `ssh` client, each followed by a reattach | the session and its editor held |
+| A detach | the local client ends, the tmux session stays |
+| Refusals while the tmux session runs | `--tmux` with a command, `--tmux --auto`, `--tmux --no-editor` and a plain start: each refused |
+| Refusals the other way round | a plain session running, then `--tmux`: refused, "outside tmux". `--tmux` without a terminal: refused, through `agentbox-remote` and on the VM |
+| `my.app` | its own tmux session, `agentbox-my+app` |
+| An argument with `'`, `"`, double spaces, `$HOME`, backticks and `\`, through `--tmux` to a command in the container | arrived byte for byte. A command's argument, not an `--auto -p` task: the only project with a login was in use |
+| `agentbox-remote --open-editor rt22` | a 48-digit token; with `curl`, no token or a wrong one 403, the token 302, then 200, the workbench naming `/work` |
+| `tmux kill-session` | both containers, the editor's socket directory and token, and the session token gone |
+| `--no-editor` and a run with `-p` among its arguments, on a terminal | no editor |
+| The session's end, `SIGTERM` to the launcher | each stopped the editor and removed its socket directory and token |
+
+Not repeated: `loginctl terminate-user` for the account Ansible uses,
+which would have ended the session in `probe`; two projects with editors
+at once; the VSIX refusal; the licence set back to `false`. Afterwards the
+scratch projects, their state and their editor state were removed.
+
 ## Not covered yet
 
+- The launcher of `v0.9.0` on a new VM, in steps 1 to 9, and in the
+  known-unknowns session; `loginctl terminate-user` with it under
+  `--tmux`: the [shortened release test](#the-release-test-of-v090) left
+  them out.
 - What is left of what Claude Code 2.1.324 to 2.1.336 added
   ([docs/design.md, "Known unknowns"](design.md#known-unknowns) 5):
   creating a cloud scheduled task with `RemoteTrigger`; Dynamic workflows,

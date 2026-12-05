@@ -14,6 +14,24 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.9.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          installs the launcher that puts Claude Code's temp directory in
+          /work/.agentbox-tmp; a session already running keeps the old one
+    image: false
+    variables:
+      - name: agentbox_work_tmpdir
+        about: >-
+          Claude Code's temp directory in /work/.agentbox-tmp, kept between
+          sessions; on by default, false leaves it in the container's /tmp
+    scripts: []
+    note: >-
+      Nothing empties /work/.agentbox-tmp; clear it by hand while no
+      session runs in the project.
+
   - version: "0.8.0"
     run:
       - playbook: sandbox

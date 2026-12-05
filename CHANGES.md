@@ -5,15 +5,20 @@ level.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05 — Temp directory in /work
+
 ### 2026-12-05
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.9.0, for `update_check`: `sandbox --tags agentbox`, which installs the new launcher; no image change; the new variable `agentbox_work_tmpdir`.
 - Claude Code's temp directory in `/work`, issue #22: the launcher creates `/work/.agentbox-tmp` (mode `0700`), passes `CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp`, and adds `/.agentbox-tmp/` to `.git/info/exclude` when `/work` is a git repository, not through a symlink. The scratchpad, saved tool output and task logs are then visible in the editor and still there for `--resume`. Kept between sessions; nothing empties it. New variable `agentbox_work_tmpdir`, default `true`; `false` keeps the old behaviour. **Action needed on an existing install:** `sandbox --tags agentbox`, which changes only the launcher.
+- `docs/release-tests.md`: the shortened release test of `v0.9.0` on `sandbox-vm`: the upgrade from `v0.8.0` (the launcher and the stamp, then `changed=0` and "Up to date"), the checks of sessions under tmux and of the editor; no new VM and no known-unknowns session, by decision, named in "Not covered yet". Both listed in the intro and the table of contents.
 - `docs/release-tests.md`: the test of the temp directory in `/work` on `sandbox-vm`, listed in the intro and the table of contents.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.9.0`.
 - `docs/design.md`: "The launcher contract" describes the temp directory and the `--env` line; "The policy surface" names `agentbox_work_tmpdir`; the item in "Possible features" and its TOC entry are gone, its result in a new Decision 25: kept, never emptied by the launcher, on by default.
 - README, "The launcher": where the temp directory is, how to clear it, and the switch; "What it protects, and what not": it is kept on the VM's disk, in snapshots, and readable by the editor.
 - `dev/releasing.md`, step 7: no longer says to copy the signing key's passphrase first; with `SSH_AUTH_SOCK=` the prompt is in the terminal.
