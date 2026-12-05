@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- README "Updating the collection", step 6, and `docs/design.md`, Decision 23: `update_check` still lists a release after the `--tags agentbox` run its entry asks for, since only the selected roles are stamped; a run without `--tags` stamps all. Issue #26.
 - `docs/release-tests.md`, "Not covered yet": the item on repository tokens with `scope: repository` no longer links issue #25, which closes with `v0.10.0`; what it lists stays open.
 
 ## [0.10.0] - 2026-12-05 — A token for each repository

@@ -176,7 +176,11 @@ A new release is installed the same way, over the old one:
    changes nothing. "Up to date: nothing to run." means there is nothing to
    apply.
 
-6. Check: `update_check` now reports "Up to date" for the VM. A controller
+6. Check: `update_check` now reports "Up to date" for the VM. After a run
+   with `--tags`, as the report's own lines suggest since 0.9.0, it still
+   lists the release, since only the selected roles are stamped (Issue #26):
+   run `sandbox` once without `--tags`, which changes nothing but the
+   stamp. A controller
    script it reports as different, such as `agentbox-remote`, stays so
    until `update_check -e install_scripts=true` replaces it, with a backup
    of your copy.
