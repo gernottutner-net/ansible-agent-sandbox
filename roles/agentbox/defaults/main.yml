@@ -64,9 +64,13 @@ agentbox_auto_claude_env: {}
 # Claude Code's temp directory (scratchpad, saved tool output, task logs) in
 # /work/.agentbox-tmp instead of the container's /tmp: the editor can open
 # what is there, and a resumed session still finds it. Kept between sessions,
-# never emptied by the launcher; kept out of git through .git/info/exclude.
-# false leaves it in the container's /tmp, which --rm deletes.
+# never emptied by the launcher. Kept out of git by core.excludesFile, set in
+# the session's and the editor's environment to agentbox_work_gitignore_path,
+# mounted read-only at agentbox_work_gitignore_target. false leaves it in the
+# container's /tmp, which --rm deletes, and removes the file.
 agentbox_work_tmpdir: true
+agentbox_work_gitignore_path: /etc/agentbox/gitignore
+agentbox_work_gitignore_target: /etc/agentbox/gitignore
 
 # Paths Claude Code's sandbox may write besides /work and its temp directory.
 # They live in the container's own layer and go with --rm.

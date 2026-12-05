@@ -537,9 +537,9 @@ Run as
 `agent` (for example `sudo -iu agent agentbox <project>`), the launcher
 checks that `<project>` is a single plain name (letters, digits, `.`, `_`,
 `-`, starting with a letter or digit) and that the image and the managed
-settings exist, creates `~/projects/<project>`, `~/.agentbox/<project>`
-and `~/projects/<project>/.agentbox-tmp` (both mode `0700`) if needed, and
-runs, with the example policy:
+settings exist, and, with `agentbox_work_tmpdir`, the git ignore file,
+creates `~/projects/<project>` and `~/.agentbox/<project>` (mode `0700`)
+if needed, and runs, with the example policy:
 
 ```bash
 podman run --rm --interactive [--tty] \
@@ -555,8 +555,12 @@ podman run --rm --interactive [--tty] \
   --volume "/home/agent/projects/$project:/work" --workdir /work \
   --volume "/home/agent/.agentbox/$project:/home/dev/.claude" \
   --volume /etc/agentbox/managed-settings.json:/etc/claude-code/managed-settings.json:ro \
+  --volume=/etc/agentbox/gitignore:/etc/agentbox/gitignore:ro \
   --env CLAUDE_CONFIG_DIR=/home/dev/.claude \
   --env CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp \
+  --env GIT_CONFIG_COUNT=1 \
+  --env GIT_CONFIG_KEY_0=core.excludesFile \
+  --env GIT_CONFIG_VALUE_0=/etc/agentbox/gitignore \
   --env DISABLE_ERROR_REPORTING=1 \
   --env DISABLE_TELEMETRY=1 \
   [--env=ENABLE_CLAUDEAI_MCP_SERVERS=false] \
@@ -608,16 +612,26 @@ resumed session still finds them. Its sockets directory `cc-socks` and a
 `claude-host-1000` land in `/work/.agentbox-tmp` too. The variable comes
 from the launcher: set in a project's `.claude/settings.local.json` under
 `env`, it had no effect, because the settings' `env` is applied after the
-temp directory is chosen. Nothing empties the directory. If `/work` is a
-git repository, the launcher adds `/.agentbox-tmp/` to
-`.git/info/exclude`, once, at the start of a session; not when `.git`,
-`.git/info` or the file is a symlink, which a project could plant to make
-the launcher append to a file outside it. A repository created during a
-session gets the line at the next start; until then `git add -A` stages
-the directory. And since the launcher creates the directory before the
-session starts, `/work` is never empty, and `git clone <url> .` in a new
-project fails. Both are issue #24. `agentbox_work_tmpdir: false`
-leaves all of it out, and the temp directory in the container's `/tmp`.
+temp directory is chosen. Nothing empties the directory. The launcher
+does not create it: Claude Code does, mode `0700`, when it is missing, so
+a new project's `/work` stays empty for `git clone <url> .`. Git keeps
+it out of every repository in `/work`: the role writes
+`/etc/agentbox/gitignore` (`agentbox_work_gitignore_path`) with the line
+`/.agentbox-tmp/`, and the launcher mounts it read-only into the session
+and the editor and sets `core.excludesFile` to it through
+`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`. That
+covers a repository created during a session, and the launcher writes
+nothing into a project's `.git`. The cost: the variables override a
+`core.excludesFile` from `~/.gitconfig` or a repository's `.git/config`,
+and the default `~/.config/git/ignore`; in the containers these do not
+survive `--rm`, and the images set none. A variable of the same names in
+`agentbox_claude_env` overrides them in turn. A committed `.gitignore`
+with `!.agentbox-tmp/` still un-ignores the directory. In v0.9.0 the
+launcher created the directory and wrote the line into
+`.git/info/exclude` at each start, which broke the clone into `.` and
+missed a repository created during the session: issue #24.
+`agentbox_work_tmpdir: false` leaves all of it out, removes the file, and
+leaves the temp directory in the container's `/tmp`.
 
 **Repository tokens** are mounted read-only if the project has any: a
 `permanent` token directory as it is, a `session` one renamed for this run
@@ -1243,8 +1257,11 @@ design; Open VSX has had incidents of its own.
   these mounts only: `/work`; `~/.agentbox-editor/<project>` as the
   server's data directory, so settings and state survive `--rm`; the
   machine settings, read-only, over the data directory's
-  `data/Machine/settings.json`; the project's socket directory; and the
-  token, read-only. No repository tokens, no API key, no Claude Code state,
+  `data/Machine/settings.json`; the project's socket directory; the
+  token, read-only; and, with `agentbox_work_tmpdir`, the git ignore file
+  of [The launcher contract](#the-launcher-contract), read-only, with
+  `core.excludesFile` set to it in the environment, so that git there
+  leaves out the temp directory too. No repository tokens, no API key, no Claude Code state,
   no peer socket. When the session ends, so does the editor.
 - **The socket, not a port.** A published port does not work: `pasta`
   forwards it as `agent`, and the nftables rule on `agent`'s uid rejects

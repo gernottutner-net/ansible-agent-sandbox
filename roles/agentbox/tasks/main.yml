@@ -87,6 +87,24 @@
     mode: "0644"
     validate: python3 -m json.tool %s
 
+# Mounted read-only into the session and the editor as git's core.excludesFile,
+# so the temp directory stays out of every repository in /work, one created
+# during a session too. Removed when the temp directory is in /tmp.
+- name: Write the git ignore file for the temp directory in /work
+  ansible.builtin.copy:
+    content: "/.agentbox-tmp/\n"
+    dest: "{{ agentbox_work_gitignore_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agentbox_work_tmpdir | bool
+
+- name: Remove the git ignore file while the temp directory is in /tmp
+  ansible.builtin.file:
+    path: "{{ agentbox_work_gitignore_path }}"
+    state: absent
+  when: not agentbox_work_tmpdir | bool
+
 # Two directories whose per-project subdirectories are mounted in, and
 # nothing else: the project itself, and Claude Code's login and settings for
 # it. Kept apart so credentials never land in a project's repository.

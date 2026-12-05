@@ -497,8 +497,9 @@ and `--editor` or `--no-editor` ([The editor](#the-editor)).
   content. The editor shows it, and a resumed session still finds the
   files it names. It is kept between sessions and nothing empties it:
   clear it by hand with `rm -rf ~/projects/<project>/.agentbox-tmp`, as
-  `agent`, while no session runs in the project. The launcher keeps it
-  out of git through `.git/info/exclude` if `/work` is a repository.
+  `agent`, while no session runs in the project. Git in the session and
+  in the editor ignores it in every repository, one created during the
+  session too, through `core.excludesFile` set in their environment.
   `agentbox_work_tmpdir: false` leaves it in the container's `/tmp`,
   which `--rm` deletes.
 - The run policy is rendered into the launcher, not read from the
@@ -765,17 +766,15 @@ exit
 agentbox myproj
 ```
 
-In v0.9.0 the clone into `.` fails, "destination path '.' already exists
-and is not an empty directory": the launcher creates `/work/.agentbox-tmp`
-first (issue #24). Until the fix, clone with that directory removed first,
-instead of the `bash` session above:
+With v0.9.0 the clone into `.` fails, "destination path '.' already
+exists and is not an empty directory", because its launcher creates
+`/work/.agentbox-tmp` first (issue #24, fixed after it). With v0.9.0,
+clone with that directory removed first, instead of the `bash` session
+above:
 
 ```bash
 agentbox myproj sh -c 'rmdir /work/.agentbox-tmp && git clone https://github.com/<owner>/<repo>.git .'
 ```
-
-Also, `.agentbox-tmp/` is not ignored in a repository created during a
-session, until the next start: check `git status` before `git add -A`.
 
 ### Repository tokens
 

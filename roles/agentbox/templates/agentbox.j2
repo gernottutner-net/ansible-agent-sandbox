@@ -224,17 +224,14 @@ mkdir -p -m 0700 "$statedir"
 
 # Claude Code's temp directory in /work: the scratchpad, saved tool output and
 # task logs, which the editor can then open and a resumed session still finds.
-# Claude Code appends claude-<uid> and wants it private. Kept: nothing here
-# empties it. Kept out of the project's repository through .git/info/exclude,
-# if /work is one; never through a symlink, which the project could have
-# planted to make this append to a file outside it.
-mkdir -p -m 0700 "$workdir/.agentbox-tmp"
-if [ -d "$workdir/.git" ] && [ ! -L "$workdir/.git" ] && [ ! -L "$workdir/.git/info" ] \
-    && [ ! -L "$workdir/.git/info/exclude" ]; then
-    mkdir -p "$workdir/.git/info"
-    grep -qxF /.agentbox-tmp/ "$workdir/.git/info/exclude" 2>/dev/null \
-        || printf '%s\n' /.agentbox-tmp/ >>"$workdir/.git/info/exclude"
-fi
+# Not created here: Claude Code creates it (mode 0700) when it needs it, so a
+# new project's /work stays empty for git clone <url> . Kept: nothing here
+# empties it. Kept out of every repository in the session and the editor by
+# git's core.excludesFile, from the environment, set to a file the role writes;
+# nothing here writes into the project's .git.
+[ -r {{ agentbox_work_gitignore_path | quote }} ] \
+    || die "{{ agentbox_work_gitignore_path }} is missing; run the sandbox playbook with --tags agentbox"
+gitignore={{ ('--volume=' ~ agentbox_work_gitignore_path ~ ':' ~ agentbox_work_gitignore_target ~ ':ro') | quote }}
 {% endif %}
 
 # Repository tokens, one file per host, answered by git-credential-agentbox in
@@ -323,6 +320,12 @@ if [ -n "$editor" ]; then
             --volume {{ (agentbox_editor_machine_settings_path ~ ':' ~ _agentbox_editor_data ~ '/data/Machine/settings.json:ro') | quote }} \
             --volume "$editor_sockdir:/run/agentbox/editor" \
             --volume "$editor_token:/run/agentbox/editor-token:ro" \
+{% if agentbox_work_tmpdir | bool %}
+            "$gitignore" \
+            --env GIT_CONFIG_COUNT=1 \
+            --env GIT_CONFIG_KEY_0=core.excludesFile \
+            --env GIT_CONFIG_VALUE_0={{ agentbox_work_gitignore_target | quote }} \
+{% endif %}
             {{ _agentbox_editor_image | quote }} \
             sh -c 'umask 007 && exec "$0" "$@"' \
             {{ (_agentbox_editor_server ~ '/bin/code-server') | quote }} \
@@ -408,7 +411,11 @@ podman run --rm --interactive ${tty:+"$tty"} \
 {% endif %}
     --env CLAUDE_CONFIG_DIR={{ agentbox_claude_config_dir | quote }} \
 {% if agentbox_work_tmpdir | bool %}
+    "$gitignore" \
     --env CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp \
+    --env GIT_CONFIG_COUNT=1 \
+    --env GIT_CONFIG_KEY_0=core.excludesFile \
+    --env GIT_CONFIG_VALUE_0={{ agentbox_work_gitignore_target | quote }} \
 {% endif %}
 {% for name, value in agentbox_claude_env | dictsort %}
 {%   if agentbox_peer_links and name in agentbox_peer_unset_env %}

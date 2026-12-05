@@ -67,6 +67,7 @@ led to.
   - [Findings and observations of v0.8.0](#findings-and-observations-of-v080)
 - [Claude Code's temp directory in /work](#claude-codes-temp-directory-in-work)
 - [The release test of v0.9.0](#the-release-test-of-v090)
+- [The temp directory without mkdir, issue #24](#the-temp-directory-without-mkdir-issue-24)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1153,12 +1154,50 @@ Found after the release: the launcher creates `/work/.agentbox-tmp`
 before the session starts, so `git clone <url> .` in a new project, the
 README's way of getting a project in, fails with "destination path '.'
 already exists and is not an empty directory". The test cloned nothing
-into `/work`. Issue #24.
+into `/work`. Issue #24; the fix is tested in
+[The temp directory without mkdir](#the-temp-directory-without-mkdir-issue-24).
 
 Not repeated: `loginctl terminate-user` for the account Ansible uses,
 which would have ended the session in `probe`; two projects with editors
 at once; the VSIX refusal; the licence set back to `false`. Afterwards the
 scratch projects, their state and their editor state were removed.
+
+## The temp directory without mkdir, issue #24
+
+On 2026-12-05, after `v0.9.0`, for issue #24, on `sandbox-vm` with Claude
+Code 2.1.336 (image `0.4.0-cc2.1.336`) and the working tree, installed
+into a scratch directory with `ansible-galaxy collection install` and
+`ANSIBLE_COLLECTIONS_PATH`. Not a release test. `sandbox --tags agentbox`
+changed two things: the launcher and `/etc/agentbox/gitignore`
+(`/.agentbox-tmp/`, `root`, `0644`). Then, from a script, as `agent`: a
+shell session in the new project `rt24`, which cloned this repository
+into `.`; one in the new project `rt24b`, with `git init`; in each, a file
+put into `.agentbox-tmp/claude-1000/` by hand. Then an `--auto -p` run in
+`probe`, with its `.agentbox-tmp` moved aside first so that Claude Code
+had to create it, and a `--continue` of it. Then a session in `rt24` on a
+pseudo-terminal, with its editor, and `podman exec` into the editor.
+
+| Test | Result |
+|---|---|
+| `/work` in a new project, at the session's start | empty, no `.agentbox-tmp` |
+| The session's environment | `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=core.excludesFile`, `GIT_CONFIG_VALUE_0=/etc/agentbox/gitignore`; `git config --get core.excludesFile` gives the path |
+| `git clone <url> .` in `rt24` | cloned |
+| `git status --short --ignored`, then `git add -A`, after the clone | `!! .agentbox-tmp/`; nothing under it staged; no line in `.git/info/exclude` |
+| `git init` in `rt24b`, a file beside the directory | status `?? a.txt` and `!! .agentbox-tmp/`; `git add -A` staged `a.txt` only |
+| A committed `.gitignore` with `!.agentbox-tmp/` | the file under it untracked again, as with the `info/exclude` line |
+| `TMPDIR` in a Bash call of the `--auto -p` run, `id -u` | `/work/.agentbox-tmp/claude-1000`, uid 1000 |
+| The directory Claude Code created | `.agentbox-tmp` and `claude-1000` both `drwx------ agent`; beside it `cc-socks` and `claude-host-1000` |
+| The file written there, after `--continue` | found, by its full path, with its content |
+| The editor's environment, `git status --short --ignored` and `git check-ignore -v` in it | the same three variables; `!! .agentbox-tmp/`; matched by `/etc/agentbox/gitignore:1` |
+| The editor in a browser, in a project with a repository, checked by the maintainer | the Explorer shows `.agentbox-tmp` as ignored; `git status`, with `--ignored` too, does not list it: the directory held no regular file, only empty directories, which git does not list. The project also had the `info/exclude` line of `v0.9.0`, so this does not tell the two apart; `rt24` and `rt24b` above had none |
+| The same project with the `info/exclude` line removed, a file written to `.agentbox-tmp`, checked by the maintainer | `git status --short --ignored` lists `!! .agentbox-tmp/`; `git check-ignore -v` names `/etc/agentbox/gitignore:1` |
+
+Not covered: the editor's Source Control view. `--resume` by session ID,
+which the test of issue #22 covered; `--continue` was used here. A
+`core.excludesFile` set by a project in `.git/config`, which the
+environment overrides by design. Afterwards `rt24`, `rt24b`, their state
+and editor state and the script were removed, and `probe`'s own
+`.agentbox-tmp` was put back.
 
 ## Not covered yet
 

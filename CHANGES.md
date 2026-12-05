@@ -7,6 +7,12 @@ level.
 
 ### 2026-12-05
 
+#### Changed
+
+- The temp directory in `/work`, issue #24: the launcher no longer creates `/work/.agentbox-tmp`, which Claude Code creates itself (mode `0700`), so `git clone <url> .` works in a new project; and no longer writes `.git/info/exclude`. The role writes `/etc/agentbox/gitignore` (new variables `agentbox_work_gitignore_path` and `agentbox_work_gitignore_target`), and the launcher mounts it read-only into the session and the editor, with `core.excludesFile` set to it through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, so every repository in `/work` ignores the directory, one created during a session too. `agentbox_work_tmpdir: false` removes the file.
+- `docs/design.md`: "The launcher contract" and "The editor" describe the ignore file and the variables; the README's "Getting a project in" keeps the workaround for v0.9.0 only, and "The launcher" says how git ignores the directory.
+- `docs/release-tests.md`: "The temp directory without mkdir, issue #24", the test of the fix on `sandbox-vm`; the note on the release test of `v0.9.0` links it.
+
 #### Notes
 
 - Found after `v0.9.0`, issue #24: `git clone <url> .` fails in a new project, since the launcher creates `/work/.agentbox-tmp` first; and in a repository created during a session, `.agentbox-tmp/` is not ignored until the next start. Recorded in `docs/release-tests.md` (the release test of `v0.9.0`), `docs/design.md` ("The launcher contract") and the README ("Getting a project in", with the workaround).
