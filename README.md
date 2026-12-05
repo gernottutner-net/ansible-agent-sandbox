@@ -765,6 +765,18 @@ exit
 agentbox myproj
 ```
 
+In v0.9.0 the clone into `.` fails, "destination path '.' already exists
+and is not an empty directory": the launcher creates `/work/.agentbox-tmp`
+first (issue #24). Until the fix, clone with that directory removed first,
+instead of the `bash` session above:
+
+```bash
+agentbox myproj sh -c 'rmdir /work/.agentbox-tmp && git clone https://github.com/<owner>/<repo>.git .'
+```
+
+Also, `.agentbox-tmp/` is not ignored in a repository created during a
+session, until the next start: check `git status` before `git add -A`.
+
 ### Repository tokens
 
 A token lets git in a session clone a private repository, and push to any

@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Notes
+
+- Found after `v0.9.0`, issue #24: `git clone <url> .` fails in a new project, since the launcher creates `/work/.agentbox-tmp` first; and in a repository created during a session, `.agentbox-tmp/` is not ignored until the next start. Recorded in `docs/release-tests.md` (the release test of `v0.9.0`), `docs/design.md` ("The launcher contract") and the README ("Getting a project in", with the workaround).
+
 ## [0.9.0] - 2026-12-05 — Temp directory in /work
 
 ### 2026-12-05

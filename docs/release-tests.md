@@ -1149,6 +1149,12 @@ editor ran in `probe` throughout and was left alone.
 | `--no-editor` and a run with `-p` among its arguments, on a terminal | no editor |
 | The session's end, `SIGTERM` to the launcher | each stopped the editor and removed its socket directory and token |
 
+Found after the release: the launcher creates `/work/.agentbox-tmp`
+before the session starts, so `git clone <url> .` in a new project, the
+README's way of getting a project in, fails with "destination path '.'
+already exists and is not an empty directory". The test cloned nothing
+into `/work`. Issue #24.
+
 Not repeated: `loginctl terminate-user` for the account Ansible uses,
 which would have ended the session in `probe`; two projects with editors
 at once; the VSIX refusal; the licence set back to `false`. Afterwards the

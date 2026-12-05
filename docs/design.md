@@ -613,7 +613,10 @@ git repository, the launcher adds `/.agentbox-tmp/` to
 `.git/info/exclude`, once, at the start of a session; not when `.git`,
 `.git/info` or the file is a symlink, which a project could plant to make
 the launcher append to a file outside it. A repository created during a
-session gets the line at the next start. `agentbox_work_tmpdir: false`
+session gets the line at the next start; until then `git add -A` stages
+the directory. And since the launcher creates the directory before the
+session starts, `/work` is never empty, and `git clone <url> .` in a new
+project fails. Both are issue #24. `agentbox_work_tmpdir: false`
 leaves all of it out, and the temp directory in the container's `/tmp`.
 
 **Repository tokens** are mounted read-only if the project has any: a
