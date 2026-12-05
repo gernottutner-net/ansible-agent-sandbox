@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- `docs/release-tests.md`, "Not covered yet": the item on repository tokens with `scope: repository` no longer links issue #25, which closes with `v0.10.0`; what it lists stays open.
+
 ## [0.10.0] - 2026-12-05 — A token for each repository
 
 ### 2026-12-05

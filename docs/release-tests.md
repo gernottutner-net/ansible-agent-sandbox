@@ -1414,7 +1414,7 @@ which the release test of `v0.7.0` tested with a file put in its place.
   a self-hosted GitLab in a
   release test, tested only by hand
   ([docs/design.md, "What was tested"](design.md#what-was-tested)).
-- Repository tokens with `scope: repository` (Issue #25): one used by
+- Repository tokens with `scope: repository`, released in `v0.10.0`: one used by
   Claude rather than a shell, and a `permanent` one in a release test;
   `permanent` ones on a self-hosted GitLab with a subgroup in the path
   were used by the maintainer on `sandbox-vm`
