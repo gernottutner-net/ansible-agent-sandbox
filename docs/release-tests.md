@@ -10,7 +10,8 @@ the release test of `v0.8.0`, the test of Claude Code's temp
 directory in `/work`, the shortened release test of `v0.9.0`, the test
 of the temp directory without `mkdir` (issue #24), the shortened
 release test of `v0.9.1`, the test of repository tokens per
-repository (issue #25), and the release test of `v0.10.0`.
+repository (issue #25), and the release tests of `v0.10.0` and
+`v0.11.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -78,6 +79,11 @@ led to.
   - [Steps 1 to 9 on rt-vm, at 4 GB](#steps-1-to-9-on-rt-vm-at-4-gb)
   - [tmux and the editor, short](#tmux-and-the-editor-short)
   - [Observations of v0.10.0](#observations-of-v0100)
+- [The release test of v0.11.0](#the-release-test-of-v0110)
+  - [Upgrade from v0.10.0](#upgrade-from-v0100)
+  - [Extra packages on the upgraded VM](#extra-packages-on-the-upgraded-vm)
+  - [Steps 1 to 9 for v0.11.0](#steps-1-to-9-for-v0110)
+  - [Observations of v0.11.0](#observations-of-v0110)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1387,6 +1393,107 @@ which the release test of `v0.7.0` tested with a file put in its place.
    [test of issue #25](#repository-tokens-per-repository-issue-25) ran
    into it first.
 
+## The release test of v0.11.0
+
+On 2026-12-05, before `v0.11.0` was tagged, on `575a9ba` with the
+release's own changes: the entry for 0.11.0 in `meta/updates.yml`, and
+the README, the example group_vars and CHANGES.md corrected during the
+run ([observation 1](#observations-of-v0110)); the roles did not change
+during the run. Claude Code 2.1.336, as in `v0.10.0`. The full run and
+the upgrade test, since the image recipe changes; the launcher, the
+managed settings, the editor and Claude Code's version do not, so the
+known-unknowns session, `--tmux`, the editor and the linked sessions'
+table did not run.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was that tree with `galaxy.yml`
+at 0.11.0 in the installed copy only, installed with `-p` into a scratch
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the tree's. `sandbox-vm` was
+off, so each VM had 4 GB.
+
+Before the run, the rendered Containerfile was compared on the
+controller: with `agentbox_apt_packages_extra` unset, its SHA-256 was the
+one from before the variable existed; set to `python3`, `git`, `jq`, the
+install line read `… bubblewrap socat python3 jq`, without the second
+`git`.
+
+### Upgrade from v0.10.0
+
+On a new VM `rt-vm`: `examples/` from `v0.10.0`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and key, and
+`vm_memory_mb: 4096`; the collection installed at the tag from a local
+clone, its roles, playbooks and `meta/` identical to it. `provision`
+`changed=15`, `sandbox` `changed=34`, then `changed=0`: the image `0.10.0`
+with Claude Code 2.1.336. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.11.0: run `sandbox --tags agentbox`; the new variable `agentbox_apt_packages_extra`, "not set: the role default applies"; the note; no image line; `agentbox-remote` on the controller current |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff`, the inventory unchanged | `changed=1`: the stamp only. The Containerfile unchanged, and "localhost/agentbox:0.10.0 matches the recipe" |
+| `sandbox` | `changed=1`, the stamp |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+
+### Extra packages on the upgraded VM
+
+On the same VM, after the upgrade, as the README's "Software in the
+image" says:
+
+| Step | Result |
+|---|---|
+| `agentbox_apt_packages_extra: [python3, jq]`, `sandbox_image_tag` still `0.10.0`; `sandbox --check --diff` | fails, as meant: `localhost/agentbox:0.10.0` was built from a different recipe, bump `sandbox_image_tag` |
+| The same with the tag `0.10.0-cc2.1.336-py` | `changed=2`: the Containerfile's install line, `… socat python3 jq`, and the launcher with the new tag. The build not shown ([finding 3](#findings) of `v0.2.0`) |
+| `sandbox --tags agentbox` | `changed=3`, in 1 min 25 s: the Containerfile, the build, the launcher; "2.1.336 (Claude Code), uid 1000, credential helper agentbox, useHttpPath true". A full `sandbox` after it: `changed=0` |
+| In `agentbox --no-editor rt-x bash -c …` | `dev`; `jq-1.7` filtered JSON; Python 3.13.5; `apt-get install` refused: "Unable to acquire the dpkg frontend lock …, are you root?" |
+| `[python3-venv, jq]`, the tag `0.10.0-cc2.1.336-venv`, `sandbox --tags agentbox` | `changed=3`, in 1 min 23 s. In a session, in `/work`: `python3 -m venv .venv`, pip 25.1.1 in it, `pip install six` from PyPI through Squid, `import six` 1.17.0 |
+| Back to `v0.10.0`'s group_vars: no list, the tag `0.10.0` | `changed=2`: the Containerfile and the launcher; no build, "localhost/agentbox:0.10.0 matches the recipe"; then `changed=0` |
+
+Then `destroy`, `changed=5`, and the state file deleted by hand.
+
+### Steps 1 to 9 for v0.11.0
+
+A new `rt-vm`, set up as for the upgrade, from `examples/` of the
+release's tree, checked with `diff -r`, with `agentbox_git_tokens` for
+step 5: for `rt-s`, a `session` host token for github.com; for `rt-p`, a
+`permanent` one; both the same fine-grained token for one private test
+repository, from a `pass`-backed credential helper on the controller,
+named by `credential.passEntry` in `git_config`. Without a repository
+token: by the maintainer's decision, `scope: repository` and the
+submodule, unchanged since `v0.10.0`, did not run.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 11 s |
+| 2 | `sandbox`, first run | `changed=34`, in 3 min 48 s; "2.1.336 (Claude Code), uid 1000, credential helper agentbox, useHttpPath true" |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, "rt-s: github.com (host, session)" and "rt-p: github.com (host, permanent)", files `0600` in directories `0700`, the token in no log. **`session`, in `agentbox rt-s`**, running a script: the launcher named the token; clone, commit, push and `git push --delete` of a branch; the only credential settings `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`, a plain URL in the repository's config, no file in `/work` or the home directory with a token prefix; the token gone after the session. With a new `session` token, the session started behind `ssh -tt`: after `kill -9` on the `ssh` client, container and token gone at the first check, 0.32 s with the round trip. **`permanent`, with Claude** (`agentbox --auto --no-editor rt-p -p …`, after the maintainer's login in `agentbox rt-p`): clone into a subdirectory, commit, `git push -u` of a branch and its deletion, every git command exit 0; the token's value in neither the state directory, `/work` nor the output; the upstream not written ([observation 2](#observations-of-v0110)). `remove` gave `changed=0` for `rt-s`, whose tokens the sessions had used up, and `changed=1` for `rt-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty |
+| 6 | `snapshot` take `base` | `changed=5`, in 52 s; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each, in 57 s, 22 s and 20 s; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 9 s on the running VM with two snapshots, `base` and `pre-session`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays. The state file then deleted by hand |
+
+### Observations of v0.11.0
+
+1. **The image has Python 3 and Perl, as dependencies.** NodeSource's
+   `nodejs` depends on `python3`, and `git` on `perl`: the image `0.10.0`
+   has Python 3.13.5 and Perl, without pip or `venv` ("No module named
+   pip"; `venv` asks for `python3-venv`). The README had said "no
+   Python"; corrected during the run, and the example's list now starts
+   with `python3-venv`, which the test above confirmed.
+2. **`git push -u` from inside the repository could not write
+   `.git/config`.** Claude ran `cd /work/repo && … git push -u …`; the
+   push went through, then git reported "could not write config file
+   .git/config: Device or resource busy", so no upstream was recorded.
+   The clone, run from `/work`, wrote its config. The release test of
+   `v0.10.0` saw the upstream written, with the repository in a
+   subdirectory of the working directory. That Claude Code's sandbox
+   protects the working directory's `.git/config` is likely, not
+   confirmed. Not a change in the collection, whose launcher and managed
+   settings are as in `v0.10.0`.
+
 ## Not covered yet
 
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
@@ -1444,11 +1551,9 @@ which the release test of `v0.7.0` tested with a file put in its place.
 - Linked sessions: a broker restart with sessions open, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](design.md#what-is-open)).
-- `agentbox_apt_packages_extra` on a VM: an image built with extra
-  packages, and an upgrade with the list unset that keeps the tag. Only
-  the rendered Containerfile was checked: unset, its SHA-256 is the one
-  before the variable existed; set, the packages follow the image's own,
-  without duplicates.
+- Whether Claude Code's sandbox keeps a command from writing the
+  working directory's `.git/config`, and since which version
+  ([observation 2](#observations-of-v0110) of `v0.11.0`).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

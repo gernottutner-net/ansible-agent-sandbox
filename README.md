@@ -1054,8 +1054,10 @@ into the image and into a session, and how an update replaces it.
 
 The image is `debian:trixie-slim` with `ca-certificates`, `curl`, `git`,
 `ripgrep`, `bubblewrap` and `socat`, Node.js with npm, and Claude Code.
-Nothing else: no Python, no compiler, no `make`, no `jq`. A session cannot
-add any of it. It runs as `dev`, without root, so `apt-get install` and
+Two more come in as dependencies: Python 3, which NodeSource's Node.js
+needs, without pip or `venv`; and Perl, which git needs. Nothing else: no
+compiler, no `make`, no `jq`, no `less`, no `ps`. A session cannot add any
+of it. It runs as `dev`, without root, so `apt-get install` and
 `npm install -g` fail. Inside `/work`, a project's own `npm install` works,
 as long as its registry is on the allowlist.
 
@@ -1068,7 +1070,7 @@ too:
 ```yaml
 sandbox_image_tag: "0.10.0-cc2.1.336-py"   # a new tag, never reuse one
 agentbox_apt_packages_extra:
-  - python3
+  - python3-venv    # venv and, inside one, pip
   - jq
 ```
 

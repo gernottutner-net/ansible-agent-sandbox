@@ -14,6 +14,25 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.11.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          renders the Containerfile with agentbox_apt_packages_extra; unset,
+          it is the same as before, so the image stays
+    image: false
+    variables:
+      - name: agentbox_apt_packages_extra
+        about: >-
+          Debian packages added to the image's own, which stay as they are;
+          set, it changes the recipe and needs a new sandbox_image_tag
+    scripts: []
+    note: >-
+      A session has no root, so packages a project needs from Debian go
+      into agentbox_apt_packages_extra: see the README, "Software in the
+      image".
+
   - version: "0.10.0"
     run:
       - playbook: sandbox
