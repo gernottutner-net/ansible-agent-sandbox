@@ -9,8 +9,8 @@ shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
 the release test of `v0.8.0`, the test of Claude Code's temp
 directory in `/work`, the shortened release test of `v0.9.0`, the test
 of the temp directory without `mkdir` (issue #24), the shortened
-release test of `v0.9.1`, and the test of repository tokens per
-repository (issue #25).
+release test of `v0.9.1`, the test of repository tokens per
+repository (issue #25), and the release test of `v0.10.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -73,6 +73,11 @@ led to.
 - [The temp directory without mkdir, issue #24](#the-temp-directory-without-mkdir-issue-24)
 - [The release test of v0.9.1](#the-release-test-of-v091)
 - [Repository tokens per repository, issue #25](#repository-tokens-per-repository-issue-25)
+- [The release test of v0.10.0](#the-release-test-of-v0100)
+  - [Upgrade from v0.9.1](#upgrade-from-v091)
+  - [Steps 1 to 9 on rt-vm, at 4 GB](#steps-1-to-9-on-rt-vm-at-4-gb)
+  - [tmux and the editor, short](#tmux-and-the-editor-short)
+  - [Observations of v0.10.0](#observations-of-v0100)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1282,6 +1287,106 @@ Not covered: `permanent` repository tokens; a repository token on
 GitLab, with subgroups in its path; a session with Claude rather than a
 shell.
 
+## The release test of v0.10.0
+
+On 2026-12-05, before `v0.10.0` was tagged, on `28b1128` with the
+release's own changes: the entry for 0.10.0 in `meta/updates.yml`, and a
+comment in the launcher rewrapped during the run (only the comment
+changed; the run used the rewrapped launcher). Claude Code 2.1.336, as in
+`v0.9.1`. The full run and the upgrade test, since the image and the
+launcher change. The launcher changes only in how it names a token, and
+neither Claude Code's version, the managed settings nor the editor
+change: by the maintainer's decision, `--tmux` and the editor ran
+shortened, and the known-unknowns session and the linked sessions' table
+did not run.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was that tree with `galaxy.yml`
+at 0.10.0 in the installed copy only (its `MANIFEST.json`), installed
+with `-p` into a scratch directory named by `ANSIBLE_COLLECTIONS_PATH`;
+its roles, playbooks, `meta/` and `examples/` were identical to the
+tree's. `sandbox-vm` was off, so each VM had 4 GB, which the host could
+spare, rather than the default 6 GB.
+
+### Upgrade from v0.9.1
+
+On a new VM `rt-vm`: `examples/` from `v0.9.1`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and key, and
+`vm_memory_mb: 4096`; the collection installed at the tag from a local
+clone, its roles, playbooks and `meta/` identical to it. `provision`
+`changed=15`, `sandbox` `changed=34`, then `changed=0`: the image `0.8.0`
+with Claude Code 2.1.336. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.10.0: run `sandbox --tags agentbox`, the new image with `credential.useHttpPath`, the launcher; the note on `scope: repository`; the image line "set it to 0.10.0, or 0.10.0-cc<Claude Code version>", since `sandbox_image_tag` was still `0.8.0`; no variables; `agentbox-remote` on the controller current |
+| `snapshot` take `pre-update`, as "To apply" says | `changed=5` |
+| `sandbox --check --diff`, the inventory unchanged | fails, as meant: `localhost/agentbox:0.8.0` was built from a different recipe, bump `sandbox_image_tag` |
+| The same, with `sandbox_image_tag: "0.10.0"`, as the example sets it | `changed=4`: the Containerfile, with `credential.useHttpPath`; the credential helper; the launcher, `0.8.0` to `0.10.0` and the token names; the stamp. The image build not shown ([finding 3](#findings) of `v0.2.0`) |
+| `sandbox` | `changed=5`, in 38 s: the four and the image build; "2.1.336 (Claude Code), uid 1000, credential helper agentbox, useHttpPath true" |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The launcher | Claude Code 2.1.336, `credential.useHttpPath` `true`; the image `0.8.0` kept for going back |
+
+Then `destroy`, `changed=5`, and the state file deleted by hand.
+
+### Steps 1 to 9 on rt-vm, at 4 GB
+
+A new `rt-vm`, set up as for the upgrade, from `examples/` of the
+release's tree, checked with `diff -r`, with `agentbox_git_tokens` for
+step 5: for `rt-s`, a `session` host token for github.com and a
+`session` token with `scope: repository` for a second private test
+repository of the same owner, each a fine-grained token for its own
+repository only; for `rt-p`, a `permanent` host token. All from a
+`pass`-backed credential helper on the controller, named by
+`credential.passEntry` in `git_config`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 7 s |
+| 2 | `sandbox`, first run | `changed=34`, in 3 min 35 s; "2.1.336 (Claude Code), uid 1000, credential helper agentbox, useHttpPath true" |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` wrote `rt-s`'s two tokens, `changed=2`, files `0600` in directories `0700`, named `github.com` and `github.com%2F<owner>%2F<sub>`, and said `github.com (host, session)` and `github.com/<owner>/<sub> (repository, session)`; the token in no log. **`session`, in `agentbox rt-s`**, running a script: the launcher named both tokens; clone, commit and push of a branch; the second repository added as a submodule on a branch and pushed, cloned again with `--recurse-submodules`, and a branch pushed from inside the submodule, with its repository token; the only credential settings `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`, plain URLs in the repositories' and the submodule's config, no `~/.git-credentials`, no file in `/work` or the home directory with a token prefix; the tokens gone after the session. With new `session` tokens, the session started behind `ssh -tt` with `--no-editor`: the tokens on a read-only tmpfs, a write refused with `Read-only file system`, a second start in the project refused with the tokens kept, moved to the session's own directory; after `kill -9` on the `ssh` client, container and tokens gone at the first check, 0.24 s with the round trip. **`permanent`, with Claude** (`agentbox --auto rt-p -p …`, cloning into a subdirectory, after a login in `agentbox rt-p`): clone, commit and `git push -u` of a branch through Claude's sandbox, every git command exit 0; the token's value in neither the state directory, the transcript, `/work` nor the output; the upstream in `.git/config`, as in earlier release tests. All test branches deleted with `git push --delete` from a session; `remove` gave `changed=0` for `rt-s`, whose tokens the session had used up, and `changed=1` for `rt-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty |
+| 6 | `snapshot` take `base` | `changed=5`, in 51 s; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each, in 46 s, 20 s and 20 s; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 8 s on the running VM with two snapshots, `base` and `pre-tests`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays. The state file then deleted by hand |
+
+### tmux and the editor, short
+
+Between steps 8 and 9, from a snapshot `pre-tests`, with
+`agentbox_editor_accept_server_license: true`, and a `session` token from
+`git_token` for a project `rt-t`. From the controller, with
+`examples/agentbox-remote`, `AGENTBOX_HOST=rt-vm` and an `ssh` that read a
+scratch `ssh_config`:
+
+| Check | Result |
+|---|---|
+| `sandbox` with the licence | `changed=11`, in 1 min 39 s: the editor image and its files; then `changed=0` |
+| `--tmux rt-t bash` | starts, with the editor's line and the token's line in the pane; `--list` shows `rt-t  running editor tmux` |
+| Twice `kill -9` on the `ssh` client, then a reattach | the session, its editor and its token held each time |
+| `agentbox-remote --open-editor rt-t` | prints the URL with a 48-digit token. With `curl`: no token or a wrong one 403; the token 302 with a cookie, then 200, the workbench naming `/work` |
+| `tmux kill-session` | both containers stopped after 10.4 s; the `session` token deleted, the editor's socket directory gone |
+| `sandbox` with the licence back to `false` | `changed=3`: the editor's files and group removed, the launcher without the editor; then `changed=0`. The editor image stays in storage |
+
+This also covers a `session` token from `git_token` under `--tmux`,
+which the release test of `v0.7.0` tested with a file put in its place.
+
+### Observations of v0.10.0
+
+1. **`tmux kill-session` took 10.4 s**, where `v0.8.0` saw under 1 s.
+   The pane ran `bash`, not Claude Code: an interactive bash ignores
+   `SIGTERM`, so `podman stop` waited out its ten seconds before it
+   killed the container, as the launcher contract says. Not a
+   regression.
+2. **A test script's git identity does not carry over between
+   sessions**: `git config --global` writes to the container's home
+   directory, which a session does not keep. The scripts set
+   `GIT_AUTHOR_*` and `GIT_COMMITTER_*` instead; the
+   [test of issue #25](#repository-tokens-per-repository-issue-25) ran
+   into it first.
+
 ## Not covered yet
 
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
@@ -1304,16 +1409,22 @@ shell.
   ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)),
   while `SIGTERM` was tested in the
   [release test of v0.7.0](#the-editor); a `session` token from
-  `git_token` under `--tmux`: that release test used a file put in its
-  place;
+  `git_token` under `--tmux` with Claude Code in the pane, tested with
+  `bash` in the [release test of v0.10.0](#tmux-and-the-editor-short);
   a self-hosted GitLab in a
   release test, tested only by hand
   ([docs/design.md, "What was tested"](design.md#what-was-tested)).
-- Repository tokens with `scope: repository` (Issue #25): a `permanent`
-  one, one on GitLab with subgroups in its path, and one used by Claude
-  rather than a shell; the
-  [test of issue #25](#repository-tokens-per-repository-issue-25) covered
+- Repository tokens with `scope: repository` (Issue #25): one used by
+  Claude rather than a shell, and a `permanent` one in a release test;
+  `permanent` ones on a self-hosted GitLab with a subgroup in the path
+  were used by the maintainer on `sandbox-vm`
+  ([docs/design.md, "What was tested"](design.md#what-was-tested)); the
+  [test of issue #25](#repository-tokens-per-repository-issue-25) and the
+  [release test of v0.10.0](#steps-1-to-9-on-rt-vm-at-4-gb) covered
   `session` tokens on github.com in a shell session.
+- The known-unknowns session and the linked sessions' table with the
+  launcher of `v0.10.0`, left out by the maintainer's decision: the
+  launcher changed only in how it names a token.
 - The editor under load: two projects with language servers and builds;
   whether every built-in extension activates under
   `extensions.allowed: {"*": false}`; why one `--tmux` disconnect left

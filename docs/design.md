@@ -932,7 +932,10 @@ meant for.
   on `SIGHUP`, `SIGINT` and `SIGTERM` it stops the container first
   ([the launcher contract](#the-launcher-contract)). A token written while a session runs
   waits for the next one. A `permanent` token directory is mounted
-  read-only at `/run/agentbox/git/permanent/`. In keeping with the
+  read-only at `/run/agentbox/git/permanent/`, the directory itself, so
+  `git_token` rotating a `permanent` token reaches a running session at
+  its next git command; a project without one at the start has no mount
+  until the next session. In keeping with the
   visibility rule ([Extensions and the security boundary](#extensions-and-the-security-boundary)),
   the launcher prints each token's host, or host and repository, and its
   lifetime at the start, never its value.
@@ -1023,8 +1026,12 @@ refused for the second repository (403); with both, a clone with
 first, and a push of a branch from inside the submodule went through,
 and no credential was left in either repository's config. Details in
 [docs/release-tests.md](release-tests.md#repository-tokens-per-repository-issue-25).
-Not tested: a `permanent` repository token, one on GitLab, and one used
-by Claude rather than a shell.
+On the same day, on `sandbox-vm`, two `permanent` repository tokens for
+two repositories on a self-hosted GitLab, replacing a host token: the
+maintainer's session, started before `git_token` wrote them, used them
+without a restart, after the first pair had turned out to be expired at
+GitLab (401 from its API; the helper had answered with them). Not
+tested: a repository token used by Claude rather than a shell.
 
 ### Findings on the VM
 

@@ -5,15 +5,21 @@ level.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05 — A token for each repository
+
 ### 2026-12-05
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.10.0`: the upgrade from `v0.9.1` on `rt-vm` (an unchanged `0.8.0` tag refused, then the image `0.10.0` with `useHttpPath`, `changed=0` and "Up to date"); steps 1 to 9 on a new `rt-vm` at 4 GB, step 5 with a repository token for a submodule on the same host; `--tmux` and the editor, short, with a `session` token from `git_token` under `--tmux`; two observations. The known-unknowns session and the linked sessions' table left out by the maintainer's decision, listed under "Not covered yet". Listed in the intro and the table of contents.
+- `meta/updates.yml`: the entry for 0.10.0, for `update_check`: `sandbox --tags agentbox`, which builds the new image beside the old one and installs the new launcher; the image changed, default tag `0.10.0`; no new variables.
 - `docs/release-tests.md`: "Repository tokens per repository, issue #25", the test on `sandbox-vm`: an inventory's own unchanged tag refused, then the image `0.10.0-cc2.1.336` with `useHttpPath`; a `session` host token and a `session` repository token for a second repository of the same owner; the host token alone refused for it (403); a clone with `--recurse-submodules` and a push from inside the submodule; no credential left behind. Listed in the intro and the table of contents; "Not covered yet" keeps a `permanent` repository token, GitLab and a session with Claude. `docs/design.md`, "What was tested" under "Repository tokens", sums it up.
 - Repository tokens per repository, Issue #25: an entry in `agentbox_git_tokens` takes `scope: repository` (default `host`, as before), so a token is for the one repository its URL names and wins over the host's token there. A host has at most one host token and any number of repository tokens, so a submodule on the same host, from another owner or outside a fine-grained token, gets a token of its own. `git_token` checks the scope, refuses two tokens for one host or one repository, and names a repository token's file by host, `%2F` and the path without leading and trailing `/` and trailing `.git`, with `%` as `%25` and `/` as `%2F`, in the same flat directory per lifetime. `git-credential-agentbox` looks up the repository's file before the host's, `session` before `permanent` in each; the image sets `credential.useHttpPath` so that git sends the path; the role's check of the image asserts it; the launcher prints a repository token as `host/path`. README "Repository tokens", `docs/design.md` "Repository tokens", the role's defaults and `examples/host_vars/sandbox-vm.yml` describe `scope`; `docs/release-tests.md`, "Not covered yet": the test on the VM, submodules included.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.10.0`.
+- README "Configure" and "Repository tokens", `docs/design.md` "In the session": a running session sees rotated `permanent` tokens at its next git command, if the project had one when it started, since the launcher mounts their directory; only a `session` token needs a new session. Seen on `sandbox-vm` with two `permanent` repository tokens on a self-hosted GitLab, recorded in `docs/design.md`, "What was tested"; "Not covered yet" narrowed. The README says `scope` needs v0.10.0 or later.
 - The image changes, so the default `sandbox_image_tag` is now `0.10.0`, up from `0.8.0`, following the collection version of the release that changes the image: `roles/agentbox/defaults/main.yml`, `examples/group_vars/agent_sandbox.yml`, `docs/design.md` ("A tag is a name, not a version" and "The policy surface"), the README's update example (`0.10.0-cc2.x.y`) and `docs/images/claude-code-image.svg`, regenerated from its source, where the old image in storage is now `0.8.0`. **Action needed on an existing install:** none beyond the playbook run; the new tag is built beside the old one. An inventory that sets its own tag must bump it, since the role refuses to rebuild a tag from a changed recipe.
 - `dev/releasing.md`, "Announcing": a post for a release that only fixes something broken starts with "Bug Fix:" instead of "Release Announcement:".
 

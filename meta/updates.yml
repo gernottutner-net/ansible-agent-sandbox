@@ -14,6 +14,23 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.10.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          builds the new image beside the old one, with git's
+          credential.useHttpPath, and installs the launcher that names
+          repository tokens by host and repository
+    image: true
+    default_tag: "0.10.0"
+    variables: []
+    scripts: []
+    note: >-
+      Repository tokens per repository: scope repository on an entry in
+      agentbox_git_tokens. An inventory that sets sandbox_image_tag bumps it,
+      keeping its Claude Code version, as in 0.10.0-cc2.1.336.
+
   - version: "0.9.1"
     run:
       - playbook: sandbox

@@ -103,12 +103,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.9.1
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.10.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.9.1`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.10.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -126,7 +126,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.9.1
+    version: v0.10.0
 ```
 
 ## Updating the collection
@@ -147,7 +147,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.9.1
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.10.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -261,7 +261,7 @@ session that is running keeps what it started with:
 
 | You changed | Run | Then |
 |---|---|---|
-| `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | start the project's session again |
+| `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
 | anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
@@ -845,6 +845,11 @@ ansible-playbook tutner.agent_sandbox.git_token -e project=myproj -e git_token_a
 ```
 
 Writing replaces what the project had, and is also how a token is rotated.
+A running session sees new `permanent` tokens at its next git command, if
+the project had one when it started, since the launcher mounts their
+directory; a new `session` token waits for the next session. `scope`
+needs v0.10.0 or later: v0.9.1 refuses two entries for one host, with
+"more than one token for one host".
 The `sandbox` playbook never touches tokens. In the session, git finds
 them on its own, through a credential helper in the image, so the token
 never ends up in `.git/config` or a remote URL; the launcher names each

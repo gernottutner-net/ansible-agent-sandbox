@@ -235,10 +235,11 @@ gitignore={{ ('--volume=' ~ agentbox_work_gitignore_path ~ ':' ~ agentbox_work_g
 {% endif %}
 
 # Repository tokens, one file per host or repository, answered by
-# git-credential-agentbox in the image. A permanent token stays; a session token is taken for this run,
-# renamed so that one written meanwhile waits for the next session, and
-# deleted when the container exits, on a signal too. tmpfs, so a reboot
-# clears it as well. Named here by host and lifetime, never by value.
+# git-credential-agentbox in the image. A permanent token stays; a session
+# token is taken for this run, renamed so that one written meanwhile waits
+# for the next session, and deleted when the container exits, on a signal
+# too. tmpfs, so a reboot clears it as well. Named here by host or
+# repository and lifetime, never by value.
 permdir={{ _agentbox_token_dir | quote }}/$project
 sessdir={{ _agentbox_session_token_dir | quote }}/$project
 rundir=
