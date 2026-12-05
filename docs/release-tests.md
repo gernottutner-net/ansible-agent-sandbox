@@ -8,8 +8,9 @@ tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
 shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
 the release test of `v0.8.0`, the test of Claude Code's temp
 directory in `/work`, the shortened release test of `v0.9.0`, the test
-of the temp directory without `mkdir` (issue #24), and the shortened
-release test of `v0.9.1`.
+of the temp directory without `mkdir` (issue #24), the shortened
+release test of `v0.9.1`, and the test of repository tokens per
+repository (issue #25).
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -71,6 +72,7 @@ led to.
 - [The release test of v0.9.0](#the-release-test-of-v090)
 - [The temp directory without mkdir, issue #24](#the-temp-directory-without-mkdir-issue-24)
 - [The release test of v0.9.1](#the-release-test-of-v091)
+- [Repository tokens per repository, issue #25](#repository-tokens-per-repository-issue-25)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1238,6 +1240,48 @@ run before, was removed, so that the VM was as `v0.9.0` leaves it.
 A session with an editor ran in `rh1-arge` throughout and was left alone.
 Afterwards `rt091`, its state and the script were removed.
 
+## Repository tokens per repository, issue #25
+
+On 2026-12-05, after `v0.9.1`, for issue #25, on `sandbox-vm` with Claude
+Code 2.1.336 and the working tree at `3fba7ce`, installed into a scratch
+directory with `ansible-galaxy collection install` and
+`ANSIBLE_COLLECTIONS_PATH`. Not a release test. Two private test
+repositories of one owner on github.com: the one kept for tests, called
+`main` here, and a new one, `sub`, empty at the start; two
+fine-grained tokens from a `pass`-backed credential helper on the
+controller, named by `credential.passEntry` in `git_config`, each for
+its own repository only. A new project `rt-sub` with a `session` host
+token for github.com, from the first token, and a `session` token with
+`scope: repository` for `sub`, from the second; written with
+`git_token` before each session. The sessions ran a script from `/work`,
+as `agent`, with `--no-editor`, over SSH without a terminal.
+
+| Test | Result |
+|---|---|
+| `sandbox --tags agentbox`, the inventory's own tag unchanged at `0.4.0-cc2.1.336` | refused, as meant: the tag was built from a different recipe, bump `sandbox_image_tag`. Only the Containerfile and the helper in the build directory had changed |
+| The same with `0.10.0-cc2.1.336` | the image built beside the old one, the launcher installed, `changed=2`; the role's check: `credential helper agentbox, useHttpPath true` |
+| `git_token -e project=rt-sub` | `changed=2`; said `github.com (host, session)` and `github.com/<owner>/<sub> (repository, session)`; the files `github.com` and `github.com%2F<owner>%2F<sub>`, `0600`; no token in the log |
+| The launcher's lines at the start | `repository token for github.com (session, …)` and `repository token for github.com/<owner>/<sub> (session, …)` |
+| git's credential settings in the session | `credential.helper agentbox` and `credential.usehttppath true`, both from `/etc/gitconfig` |
+| Control: `ls-remote` on `sub` with `-c credential.useHttpPath=false`, so with the host token only | 403, "Write access to repository not granted": the host token does not reach `sub` |
+| `ls-remote`, clone and a first commit pushed to the empty `sub`, with its repository token | all exit 0 |
+| `git submodule add` of `sub` in `main` on a branch `rt-submodule`, pushed | pushed |
+| In a fresh session, `git clone --recurse-submodules -b rt-submodule` of `main` | cloned, the submodule checked out at `main` |
+| A branch committed and pushed from inside the submodule | pushed, `rt-sub-push` on the remote |
+| Credentials left behind | none: `.git/config` and `.git/modules/sub/config` hold the plain URLs, no `credential` setting; no `~/.git-credentials`; no file in `/work` or the home directory with a token prefix |
+| After each session | the project's `session` token directory empty |
+| Clean up | both test branches deleted from the session; `remove` gave `changed=0`, the session had used the tokens up; the project's directories removed |
+
+The first try of the push from the submodule failed in the test script,
+not in the collection: an identity set with `git config --global` in one
+session is gone in the next, so the commit had no author. Set through
+`GIT_AUTHOR_*` and `GIT_COMMITTER_*`, it passed. `sub` keeps its first
+commit on its default branch, which the submodule points to.
+
+Not covered: `permanent` repository tokens; a repository token on
+GitLab, with subgroups in its path; a session with Claude rather than a
+shell.
+
 ## Not covered yet
 
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
@@ -1265,13 +1309,11 @@ Afterwards `rt091`, its state and the script were removed.
   a self-hosted GitLab in a
   release test, tested only by hand
   ([docs/design.md, "What was tested"](design.md#what-was-tested)).
-- Repository tokens with `scope: repository` (unreleased, Issue #25), on the VM: a
-  repository token beside a host token for the same host, each answering
-  for its own repositories; a clone with `--recurse-submodules` and a
-  push from inside a submodule, the submodule on the same host with a
-  token of its own; the launcher's line for a repository token; the image's
-  `credential.useHttpPath`. Only the helper's lookup and the playbook's
-  file names were checked, off the VM.
+- Repository tokens with `scope: repository` (Issue #25): a `permanent`
+  one, one on GitLab with subgroups in its path, and one used by Claude
+  rather than a shell; the
+  [test of issue #25](#repository-tokens-per-repository-issue-25) covered
+  `session` tokens on github.com in a shell session.
 - The editor under load: two projects with language servers and builds;
   whether every built-in extension activates under
   `extensions.allowed: {"*": false}`; why one `--tmux` disconnect left

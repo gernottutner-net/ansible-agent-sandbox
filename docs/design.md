@@ -1014,6 +1014,18 @@ collection; `SIGINT` and `SIGTERM` on the VM, only against the stand-in;
 that another project's session is not given the token, which follows from
 mounting the one project's directories, and was not tried separately.
 
+`scope: repository` was tested on 2026-12-05, issue #25, on `sandbox-vm`,
+with two private repositories of one owner on github.com, each with a
+fine-grained token for itself only: a `session` host token and a
+`session` repository token for the second. The host token alone was
+refused for the second repository (403); with both, a clone with
+`--recurse-submodules`, the second repository as a submodule of the
+first, and a push of a branch from inside the submodule went through,
+and no credential was left in either repository's config. Details in
+[docs/release-tests.md](release-tests.md#repository-tokens-per-repository-issue-25).
+Not tested: a `permanent` repository token, one on GitLab, and one used
+by Claude rather than a shell.
+
 ### Findings on the VM
 
 1. **The playbook tried `sudo` on the controller.** An inventory that sets
