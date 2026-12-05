@@ -103,12 +103,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.1
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.8.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.7.1`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.8.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -126,7 +126,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.7.1
+    version: v0.8.0
 ```
 
 ## Updating the collection
@@ -147,7 +147,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.7.1
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.8.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -485,7 +485,8 @@ and `--editor` or `--no-editor` ([The editor](#the-editor)).
   `agentbox-<project>`, and a second one is refused. Sessions in different
   projects run side by side; two at once, each cloning a repository and
   running `npm install`, peaked at about 310 MB each of their 2 GiB, on a
-  6 GB VM; about 240 MB each with Claude Code 2.1.323, on a 4 GB VM.
+  6 GB VM; about 240 MB each with Claude Code 2.1.323, on a 4 GB VM, and
+  about 230 MB each with 2.1.336, on a 6 GB VM.
 - Everything outside `/work` and Claude Code's state is gone when the
   session ends (`--rm`). A lost terminal ends the session too: on a
   dropped SSH connection the launcher stops the container. For a session
@@ -908,8 +909,8 @@ the other wakes up by itself.
   do not work without it. Squid still denies the telemetry host it was
   seen trying; what goes to `api.anthropic.com` cannot be told.
 - **Channels are a research preview,** so an update of Claude Code may
-  break this. It was tested with Claude Code 2.1.323, not yet with
-  2.1.336, the version in the example policy.
+  break this. It was tested with Claude Code 2.1.336, the version in the
+  example policy.
 - **A project's own `.mcp.json` is off** in a linked session.
 
 Worth knowing:

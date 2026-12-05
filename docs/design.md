@@ -1087,10 +1087,12 @@ directions.
 
 ### What was tested
 
-On a VM on 2026-11-13, with Claude Code 2.1.323, the version of the
-example policy, and a Pro login, through the launcher, with
-`agentbox_peer_budget: 6`; the same table passed on 2026-11-05 with
-2.1.317. `dev/test-peer-broker.py` covers the broker alone.
+On a VM on 2026-11-13, with Claude Code 2.1.323, and a Pro login,
+through the launcher, with `agentbox_peer_budget: 6`; the same table
+passed on 2026-11-05 with 2.1.317, and on 2026-12-05 with 2.1.336, the
+version of the example policy, in the
+[release test of v0.8.0](release-tests.md#linked-sessions-tmux-and-the-editor-short),
+where `--auto` and the connectors were not tried with a link. `dev/test-peer-broker.py` covers the broker alone.
 
 | Question | Result |
 |---|---|
@@ -1436,7 +1438,9 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    answer feeds the concurrency question of
    [Unattended starts](#unattended-starts). Repeated on 2026-11-14 with
    Claude Code 2.1.323, on a VM with 4 GB: about 240 MB each, and
-   `available` not below 2965 MB of 3921; no swap, no OOM kill.
+   `available` not below 2965 MB of 3921; no swap, no OOM kill. On
+   2026-12-05 with 2.1.336, on 6 GB: about 230 MB each, `available` not
+   below 4984 MB of 5931.
 2. **Error reporting's network endpoint.** *Closed 2026-10-31.* Its host
    was never seen in the Squid log, because no error was reported. Claude
    Code in the image (2.1.284) knows `DISABLE_ERROR_REPORTING`, and the
@@ -1453,7 +1457,9 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    first try; the fallback works, and updates come only from an image
    rebuild). Repeated on 2026-11-14: 2.1.323 knows the switch too, and
    no new host appeared, in `--auto` runs or in linked sessions. On
-   2026-12-04 with 2.1.336, in `--auto` runs only: no new host.
+   2026-12-04 with 2.1.336, in `--auto` runs only: no new host. On
+   2026-12-05, in runs and linked sessions: no new host, and
+   `downloads.claude.ai` no longer attempted.
 3. **Credentials in environment variables, seen by commands.** *Answered
    2026-10-31: yes.* A canary variable set with `--env` reached every
    command (`printenv`), and only through the command's own environment:
@@ -1472,7 +1478,8 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    by name, which the canary, having a name of its own, could not show.
    A dummy `ANTHROPIC_API_KEY` is no way to test it: Claude Code would use
    it in place of the login, and the session could not reach the model.
-   Repeated on 2026-11-14 with 2.1.323: the same answers.
+   Repeated on 2026-11-14 with 2.1.323, and on 2026-12-05 with 2.1.336:
+   the same answers.
 4. **Mods Claude writes.** *Answered 2026-11-13: they turned on without
    asking, and ran outside the inner sandbox; closed by
    [Decisions](#decisions) 20.* Claude Code's release notes for 2.1.321
@@ -1504,15 +1511,25 @@ are under [What re-enabling it needs](#what-re-enabling-it-needs).
    folder; in the next turn of the same session, resumed by its ID, the
    mod was not among the plugins and the file was not written. A second
    turn with `--continue` ran under a new session ID, so the plan below
-   resumes by ID.
-5. **What Claude Code 2.1.324 to 2.1.336 added.** *Open.* Seen in a
-   session with 2.1.336, not tested: *Artifacts* is on in `/config`, so
-   Claude can publish pages to claude.ai, private to the account, through
-   hosts already allowed; *Dynamic workflows* start several agents, in
-   the same container; the tool list has `RemoteTrigger`, for cloud
-   scheduled tasks. Code Mode, experimental, is off and not in the tool
-   list; whether a project's settings can turn it on, and whether the
-   tool calls of its scripts stay in the inner sandbox, is not known.
+   resumes by ID. On 2026-12-05 also in auto mode, the same.
+5. **What Claude Code 2.1.324 to 2.1.336 added.** *Partly answered
+   2026-12-05, with 2.1.336.* The `Artifact` tool is in a plain session,
+   not in `--auto`: in manual mode it published a page, private to the
+   account, without a prompt, through `api.anthropic.com`. `RemoteTrigger`
+   works in `--auto` too: it listed the account's cloud scheduled tasks
+   through the same host. So a session can reach the account's claude.ai
+   side through a host the allowlist has to allow; creating a scheduled
+   task, which would run in Anthropic's cloud and outside this sandbox,
+   was not tried; whether to deny both tools in the managed settings is
+   issue #23. Code Mode stayed off with
+   `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` in a project's
+   `.claude/settings.json` under `env`: no `REPL` tool, while another
+   variable from there reached the commands. *Dynamic workflows* had no
+   tool, in `--auto` or in a plain session; asked for one, Claude started
+   subagents, whose commands ran in the same container and in the inner
+   sandbox. Still open: a scheduled task created from a session, a
+   workflow, and Code Mode turned on another way, with whether its
+   scripts' tool calls stay in the inner sandbox.
 
 Another path meant to keep the environment from commands,
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, fails in this container with the same
@@ -1526,7 +1543,9 @@ code, as release tests for the core: 1 and 2 decided what the README may
 claim, 3 the rule for credential extensions; the other release tests are
 in [docs/release-tests.md](release-tests.md). 4 was tested on 2026-11-13,
 and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
-2026-12-04 with 2.1.336, in `--auto` only. The plan, for
+2026-12-04 with 2.1.336, in `--auto` only, and 1 to 5 on 2026-12-05 in
+the [release test of v0.8.0](release-tests.md#the-known-unknowns-session-with-21336),
+where 5 was tested as recorded there. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a

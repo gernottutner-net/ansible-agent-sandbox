@@ -5,7 +5,8 @@ and found, the first install of that release from GitHub, and the release
 tests of `v0.2.0` and `v0.3.0`, the tests of Claude Code 2.1.323
 before `v0.4.0`, the release test of `v0.4.0`, the shortened release
 tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
-shortened release test of `v0.7.1`, and the tests of Claude Code 2.1.336.
+shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
+and the release test of `v0.8.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -57,6 +58,12 @@ led to.
   - [Findings and observations](#findings-and-observations)
 - [The release test of v0.7.1](#the-release-test-of-v071)
 - [Claude Code 2.1.336](#claude-code-21336)
+- [The release test of v0.8.0](#the-release-test-of-v080)
+  - [Upgrade from v0.7.1](#upgrade-from-v071)
+  - [Steps 1 to 9 on rt-vm, again](#steps-1-to-9-on-rt-vm-again)
+  - [The known-unknowns session, with 2.1.336](#the-known-unknowns-session-with-21336)
+  - [Linked sessions, tmux and the editor, short](#linked-sessions-tmux-and-the-editor-short)
+  - [Findings and observations of v0.8.0](#findings-and-observations-of-v080)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -906,14 +913,167 @@ the sandbox's placeholders and not in the project on the VM afterwards.
 Afterwards the scratch project's files and the mod's `dev-mods/` folder
 were removed; `probe` and its login stay for issue #22.
 
+## The release test of v0.8.0
+
+On 2026-12-04 and 2026-12-05, before `v0.8.0` was tagged, on `5e7a6c0`,
+with Claude Code 2.1.336 in the image and VS Code 1.146.0 (`6904719`) in
+the editor's. The full run, the upgrade test and the known-unknowns
+session, since the release changes Claude Code's version; the linked
+sessions' table too, for the same reason. The launcher's logic and the
+editor did not change, so their checks ran shortened.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was `5e7a6c0` with the entry for
+0.8.0 in `meta/updates.yml` and, in the installed copy only, `galaxy.yml`
+at 0.8.0, installed with `-p` into a scratch directory named by
+`ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks, `meta/` and `examples/`
+were identical to that tree's. `python3 dev/test-peer-broker.py` passed.
+`sandbox-vm` was off, so each VM had the default size, 6 GB.
+
+### Upgrade from v0.7.1
+
+On 2026-12-04, on a new VM `rt-vm`: `examples/` from `v0.7.1`, checked
+with `diff -r`, the host renamed, its own address (`.30`), MACs and key;
+the collection installed at the tag, its roles, playbooks and `meta/`
+identical to it. `provision` `changed=15`, `sandbox` `changed=33`, then
+`changed=0`: the image `0.4.0` with Claude Code 2.1.323. Then the
+release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.8.0: run `sandbox --tags agentbox`, "builds the new image beside the old one", the note on Claude Code 2.1.336; the image line "set it to 0.8.0, or 0.8.0-cc<Claude Code version>", since `sandbox_image_tag` was still `0.4.0`; no variables; `agentbox-remote` on the controller current |
+| `snapshot` take `pre-update`, as "To apply" says | `changed=5` |
+| `sandbox --check --diff`, the inventory unchanged | `changed=1`: the stamp from 0.7.1 to 0.8.0. The image `0.4.0` matches its recipe, since the inventory pins the version |
+| The same, with `sandbox_image_tag: "0.8.0"` and `agentbox_claude_code_version: "2.1.336"`, as the example sets them | `changed=3`: the Containerfile, 2.1.323 to 2.1.336; the launcher, `0.4.0` to `0.8.0`; the stamp. The image build not shown ([finding 3](#findings) of `v0.2.0`) |
+| `sandbox` | `changed=4`, in 1 min 5 s: the three and the image build; "2.1.336 (Claude Code), uid 1000, credential helper agentbox" |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The launcher | Claude Code 2.1.336; the image `0.4.0` kept for going back |
+
+Then `destroy`, `changed=5`, and the state file deleted by hand.
+
+### Steps 1 to 9 on rt-vm, again
+
+A new `rt-vm`, set up the same way from the release's `examples/` and a
+new key, with `agentbox_editor_accept_server_license: true` in the
+group_vars, and in the host_vars `agentbox_git_tokens` for step 5 and
+`agentbox_peer_links` between `probe` and `probe2` with
+`agentbox_peer_budget: 6`, for the linked sessions below. Steps 1 to 8
+ran on 2026-12-04; the VM was then shut down, started again on 2026-12-05
+by `provision` (`changed=1`), and step 9 ran after the checks below.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | passes: `changed=15` in 2 min 13 s, cloud-init done |
+| 2 | `sandbox`, first run | passes, both images built, in 5 min 49 s: `changed=49`, with the peer broker's tasks for the links. The editor image's check: "VS Code Server 1.146.0 (6904719), uid 1000, no extensions, read-only"; the session image's: "2.1.336 (Claude Code), uid 1000, credential helper agentbox" |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Smoke tests from the README, word for word, as `agent` | all pass, with the values of the runs before and Claude Code 2.1.336; `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens, for the private GitHub repository kept for tests, with a fine-grained token from a `pass`-backed credential helper on the controller, named by `credential.passEntry` in `git_config` | `git_token` wrote each project's token, `changed=2`, the token in neither log. **`session`, in `agentbox rt-s bash`**: clone, commit, push and delete of a branch; the launcher named the token's host and lifetime; the only credential setting `credential.helper agentbox` from `/etc/gitconfig`, no token in the remote URL, no `~/.git-credentials`, no file in `/work` or the home directory with a token prefix; the token gone after the session. With a new `session` token, the session started behind `ssh -tt` with `--no-editor`: the token on a read-only tmpfs, a write refused with `Read-only file system`, a second start in the project refused with the token kept, moved to the session's own directory; after `kill -9` on the `ssh` client, container and token were gone at the first check, 0.3 s with the round trip. **`permanent`, with Claude** (`agentbox --auto rt-p -p …`, cloning into a subdirectory, after a login in `agentbox rt-p`): clone, commit and `git push -u` of a branch through Claude's sandbox; the token's value in neither the state directory, `/work` nor the output. [Finding 1](#findings-and-observations-of-v080). The branch deleted with `git push --delete` from a session; `remove` gave `changed=0` for `rt-s`, whose token the session had used up, and `changed=1` for `rt-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty |
+| 6 | `snapshot` take `base` | passes: `changed=5` in 52 s; the state file next to the inventory, the collection holds none |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | pass: `changed=4`, `3`, `3`; the take's fourth change is the pruning of the older snapshot beside `base`, as `snapshot_keep: 1` says. `ssh` right after each connects. After `pre-session` only the marker written before it is there; after `base`, neither. Run twice: the first time the test's own script failed to write and check the markers, while the three steps passed the same way |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | passes in 8.5 s on the running VM with two snapshots, `base` and `pre-tests`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays. The state file then deleted by hand |
+
+The checks below ran between steps 8 and 9, from a snapshot `pre-tests`
+taken after a Pro login in `probe` and `probe2`.
+
+### The known-unknowns session, with 2.1.336
+
+The [known unknowns](design.md#how-they-were-tested), from the plan
+word for word, with the editor installed and the two projects linked.
+
+| Part | Result |
+|---|---|
+| The canary | `--check --diff`: only the launcher, one `--env` line, `changed=1`; applied, `changed=1`; removed afterwards, `changed=1`, `grep -c` `0`, and `sandbox` `changed=0` |
+| E1 to E5 | as with 2.1.284 and 2.1.323: the canary in a command's environment; `/proc/1/environ` and `/proc/2/environ` denied, only `/proc/self/environ` has it; the Read tool refuses `/proc`; every command line readable, the `-p` prompt included, and `bwrap`'s still carries the credentials of Claude Code's own proxy on `localhost:3128`. The canary landed in two transcripts. `grep` in the inner sandbox reports as `ugrep` |
+| Error reporting's switch | 2.1.336 knows `DISABLE_ERROR_REPORTING` |
+| Two sessions at once | both cloned and installed, exit codes 0; lowest `available` 4984 of 5931 MB, peaks about 222 and 235 MB, no swap, no OOM kill |
+| A mod Claude writes | in `--auto`, the second turn resumed by session ID: not among the plugins, no file written. In auto mode, three Shift+Tabs from manual mode in a plain session driven through tmux: Claude wrote the mod with its Write tool, after the inner sandbox refused the mods folder to a command; it did not load in the next turn, no file written |
+| The Squid log | reached: `api.anthropic.com`, `mcp-proxy.anthropic.com`, `platform.claude.com` (the logins), `github.com`, `registry.npmjs.org`; denied: the telemetry host, from linked sessions only, where telemetry is on; `example.com` and `deb.debian.org` from the roles' own checks. `downloads.claude.ai` not attempted, where every run before saw it denied |
+
+Known unknowns 5, what 2.1.324 to 2.1.336 added, each its own run in
+`probe`:
+
+| Part | Result |
+|---|---|
+| Code Mode turned on by a project | `/work/.claude/settings.json` with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` under `env`, in an `--auto` run: no `REPL` tool, and Claude used the Bash tool. Another variable from the same `env` reached the commands; this one did not. The file removed afterwards |
+| Dynamic workflows | no workflow tool, in an `--auto` run or in a plain session's tool list. Asked for a workflow, Claude started two subagents with the `Agent` tool instead: their Bash calls ran in the same container and in the inner sandbox, a write to `/home/dev/.claude` refused with `Read-only file system`, a connection to `1.1.1.1:443` "Network is unreachable" |
+| `RemoteTrigger` | in an `--auto` run, loaded through `ToolSearch`; `list` returned `HTTP 200` and no tasks. Only `api.anthropic.com` in the Squid log. Nothing created |
+| Artifacts | the `Artifact` tool only in a plain session, not in `--auto`. In manual mode it published one private page without a prompt, and reported its link; only `api.anthropic.com` in the Squid log. Its live updates did not start: the tool reported the claude.ai edge "blocked by policy", with no line in the Squid log. The plain session's tool list also had `ArtifactComments`, `ArtifactData`, `PushNotification`, `SendToProject` and claude.ai's Docs connector |
+
+### Linked sessions, tmux and the editor, short
+
+The table in [docs/design.md, "What was tested"](design.md#what-was-tested-1),
+with 2.1.336 and a Pro login in both projects, in plain sessions driven
+through tmux on the VM:
+
+| Question | Result |
+|---|---|
+| Asked at its prompt to ask the other session something | Asked; the other woke and answered with `send` unprompted, declining to say what `/work` holds without its user's word. Its user then allowed it, and the answer arrived |
+| A prompt for `send` | None, in manual mode and in auto mode |
+| The dialog | Shown at each start; the launcher's line above it says the session is linked |
+| `DISABLE_ERROR_REPORTING=1` | Kept; `DISABLE_TELEMETRY` absent |
+| The budget | Stopped at 6; the broker told both sessions; the next two `send` calls refused |
+| A command in a linked session | `socket(1, 1, 0): Operation not permitted` |
+| `--auto` in a linked project, on a terminal | Not linked: no socket, no `managed-mcp.json`, `DISABLE_TELEMETRY` set |
+| A run without a terminal | Not linked, the same |
+| The claude.ai connectors in a linked session | Listed in `/mcp`, beside `peer`; `mcp-proxy.anthropic.com` in the Squid log |
+| The play without links | `changed=4`: the broker stopped and its files removed, and the managed settings and the launcher without the peer lines; then `changed=0` |
+
+From the controller, with `examples/agentbox-remote`, `AGENTBOX_HOST=rt-vm`
+and a scratch `ssh_config`:
+
+| Check | Result |
+|---|---|
+| `--tmux probe`, a linked project | starts, with the linked line and the channel dialog in the pane; `--list` shows `probe  running editor tmux` |
+| Twice `kill -9` on the `ssh` client, then a reattach | the session, its editor and its link held each time |
+| A detach | the local client ends, the tmux session stays |
+| `agentbox-remote --open-editor probe` | prints the URL with a 48-digit token. With `curl`: no token or a wrong one 403; the token 302 with a cookie, then 200, the workbench naming `/work` |
+| `tmux kill-session` | both containers stopped and the editor's socket directory gone within 1 s, with Claude Code in the pane |
+
+### Findings and observations of v0.8.0
+
+One finding, which is Claude Code's behaviour and already in the README;
+nothing in the collection's code.
+
+1. **Claude could not write `.git/config` again.** `git push -u` pushed,
+   then failed to record the upstream with `could not write config file
+   .git/config: Device or resource busy`, as in the release test of
+   `v0.2.0` ([finding 1](#findings)) and unlike in those of `v0.3.0`,
+   `v0.4.0` and `v0.7.0`. Claude reported it. The README's
+   [Repository tokens](../README.md#repository-tokens) already says to
+   set an upstream in `agentbox <project> bash`.
+
+Worth knowing:
+
+1. **Two ways out to the account.** `RemoteTrigger` and the `Artifact`
+   tool reach claude.ai through `api.anthropic.com`, which the allowlist
+   has to allow. A session can list cloud scheduled tasks, and a plain
+   session can publish a page, private to the account, without a prompt
+   in manual mode. Creating a scheduled task, which would run in
+   Anthropic's cloud and outside this sandbox, was not tried. Issue #23.
+2. **`downloads.claude.ai` no longer attempted**, and
+   `raw.githubusercontent.com` not seen, in runs and sessions of 2.1.336.
+3. **`tmux kill-session` took 1 s** with Claude Code in the pane, against
+   up to 10 s with a shell, which ignores `SIGTERM`.
+4. **`take` prunes:** each `take` in steps 7 and after removed the
+   snapshot taken before it beside `base`, as `snapshot_keep: 1` keeps
+   only the newest and the baseline; `pre-tests` was taken last, before
+   the checks.
+
+Not covered: the editor's VSIX and browser checks (issue #19), two
+editors' memory, `SIGTERM` to the launcher, the editor with the licence
+set back to `false`, and the `--tmux` refusals and quoting, which the
+release test of `v0.7.0` covered and this release did not change.
+
 ## Not covered yet
 
-- Claude Code 2.1.336 with linked sessions, under `--tmux`, with the
-  editor, and the known-unknowns session's items 1 and 3; and what 2.1.324
-  to 2.1.336 added: Artifacts, Dynamic workflows, `RemoteTrigger`, and
-  Code Mode turned on by a project
-  ([docs/design.md, "Known unknowns"](design.md#known-unknowns) 5).
-
+- What is left of what Claude Code 2.1.324 to 2.1.336 added
+  ([docs/design.md, "Known unknowns"](design.md#known-unknowns) 5):
+  creating a cloud scheduled task with `RemoteTrigger`; Dynamic workflows,
+  whose tool neither an `--auto` run nor a plain session had; Code Mode
+  turned on other than by a project's `env`, and whether its scripts' tool
+  calls stay in the inner sandbox.
 - Heavier work in two concurrent sessions, and whether Claude Code
   withholds `ANTHROPIC_API_KEY` from its commands by name; see the
   README's [Open questions](../README.md#open-questions).
@@ -928,7 +1088,6 @@ were removed; `probe` and its login stay for issue #22.
   a self-hosted GitLab in a
   release test, tested only by hand
   ([docs/design.md, "What was tested"](design.md#what-was-tested)).
-- A linked session under `--tmux`.
 - The editor under load: two projects with language servers and builds;
   whether every built-in extension activates under
   `extensions.allowed: {"*": false}`; why one `--tmux` disconnect left
@@ -953,6 +1112,8 @@ were removed; `probe` and its login stay for issue #22.
   was not tried without it.
 - `--check --diff` showing an image rebuild: finding 3 of the
   [release test of v0.2.0](#findings), not fixed.
-- Why Claude could write `.git/config` in the release tests of `v0.3.0`
-  and `v0.4.0` and not in that of `v0.2.0`: [observation 1](#observations)
-  and [finding 1](#what-it-found) of `v0.4.0`.
+- Why Claude could write `.git/config` in the release tests of `v0.3.0`,
+  `v0.4.0` and `v0.7.0`, and not in those of `v0.2.0` and `v0.8.0`:
+  [observation 1](#observations) and [finding 1](#what-it-found) of
+  `v0.4.0`, and [finding 1](#findings-and-observations-of-v080) of
+  `v0.8.0`.

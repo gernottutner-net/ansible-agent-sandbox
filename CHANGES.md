@@ -5,6 +5,21 @@ level.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-05 — Claude Code 2.1.336
+
+### 2026-12-05
+
+#### Added
+
+- `meta/updates.yml`: the entry for 0.8.0, for `update_check`: `sandbox --tags agentbox`, which builds the new image beside the old one; `image: true` with the default tag `0.8.0`; no new variables or scripts.
+
+#### Changed
+
+- `galaxy.yml` and the README's pinned install examples at `v0.8.0`.
+- `docs/release-tests.md`: the release test of `v0.8.0`, in the intro and the table of contents: the upgrade from `v0.7.1` (the stamp alone with the old pins, the Containerfile, launcher and stamp with `0.8.0` and 2.1.336, then `changed=0` and "Up to date"); steps 1 to 9 on a new VM, all passing; the known-unknowns session and the linked sessions' table with 2.1.336, the same answers as with 2.1.323; short checks of `--tmux`, a linked session under it, and the editor's token. One finding, Claude Code's: Claude's `git push -u` could not record the upstream in `.git/config`, as in the release test of `v0.2.0`. "Not covered yet": the bullet on 2.1.336 now names only what is left of known unknowns 5; the linked session under `--tmux` is covered; the `.git/config` bullet names `v0.7.0` and `v0.8.0`.
+- `docs/design.md`, "Known unknowns": 1 to 4 repeated with 2.1.336, the same answers, and `downloads.claude.ai` no longer attempted; 5 partly answered: the `Artifact` tool, in plain sessions only, publishes a page private to the account without a prompt in manual mode, and `RemoteTrigger` lists the account's cloud scheduled tasks, both through `api.anthropic.com`; Code Mode stays off when a project's `env` sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`; no workflow tool, and subagents' commands run in the inner sandbox. Still open: creating a scheduled task, a workflow, and Code Mode turned on another way. Whether to deny both tools in the managed settings: issue #23. "How they were tested" and Agent Intercom's "What was tested" name the run with 2.1.336.
+- README: Agent Intercom tested with Claude Code 2.1.336; two concurrent sessions measured with 2.1.336 too.
+
 ### 2026-12-04
 
 #### Changed

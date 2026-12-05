@@ -14,6 +14,19 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.8.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: builds the new image beside the old one
+    image: true
+    default_tag: "0.8.0"
+    variables: []
+    scripts: []
+    note: >-
+      Claude Code 2.1.336. Bump sandbox_image_tag and
+      agentbox_claude_code_version together, as the example does.
+
   - version: "0.7.1"
     run:
       - playbook: sandbox
