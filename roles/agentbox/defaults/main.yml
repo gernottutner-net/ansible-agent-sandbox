@@ -61,6 +61,13 @@ agentbox_claude_env: {}
 # Added to agentbox_claude_env in --auto sessions only.
 agentbox_auto_claude_env: {}
 
+# Claude Code's temp directory (scratchpad, saved tool output, task logs) in
+# /work/.agentbox-tmp instead of the container's /tmp: the editor can open
+# what is there, and a resumed session still finds it. Kept between sessions,
+# never emptied by the launcher; kept out of git through .git/info/exclude.
+# false leaves it in the container's /tmp, which --rm deletes.
+agentbox_work_tmpdir: true
+
 # Paths Claude Code's sandbox may write besides /work and its temp directory.
 # They live in the container's own layer and go with --rm.
 agentbox_sandbox_allow_write: []

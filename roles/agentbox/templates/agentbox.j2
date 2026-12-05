@@ -16,6 +16,9 @@
 # project's repository; its managed settings come read-only from
 # {{ agentbox_managed_settings_path }}. The run policy is fixed here, not taken
 # from the environment or the command line, so no session can forget a limit.
+{% if agentbox_work_tmpdir | bool %}
+# Claude Code's temp directory is /work/.agentbox-tmp, kept between sessions.
+{% endif %}
 # Repository tokens the git_token playbook wrote for <project> are mounted
 # read-only; a session token is deleted when the session ends.
 # With --tmux, the session runs inside the tmux session agentbox-<project>,
@@ -217,6 +220,22 @@ workdir={{ _agentbox_projects_dir | quote }}/$project
 statedir={{ _agentbox_state_dir | quote }}/$project
 mkdir -p "$workdir"
 mkdir -p -m 0700 "$statedir"
+{% if agentbox_work_tmpdir | bool %}
+
+# Claude Code's temp directory in /work: the scratchpad, saved tool output and
+# task logs, which the editor can then open and a resumed session still finds.
+# Claude Code appends claude-<uid> and wants it private. Kept: nothing here
+# empties it. Kept out of the project's repository through .git/info/exclude,
+# if /work is one; never through a symlink, which the project could have
+# planted to make this append to a file outside it.
+mkdir -p -m 0700 "$workdir/.agentbox-tmp"
+if [ -d "$workdir/.git" ] && [ ! -L "$workdir/.git" ] && [ ! -L "$workdir/.git/info" ] \
+    && [ ! -L "$workdir/.git/info/exclude" ]; then
+    mkdir -p "$workdir/.git/info"
+    grep -qxF /.agentbox-tmp/ "$workdir/.git/info/exclude" 2>/dev/null \
+        || printf '%s\n' /.agentbox-tmp/ >>"$workdir/.git/info/exclude"
+fi
+{% endif %}
 
 # Repository tokens, one file per host, answered by git-credential-agentbox in
 # the image. A permanent token stays; a session token is taken for this run,
@@ -388,6 +407,9 @@ podman run --rm --interactive ${tty:+"$tty"} \
     ${peer_config:+"$peer_config"} \
 {% endif %}
     --env CLAUDE_CONFIG_DIR={{ agentbox_claude_config_dir | quote }} \
+{% if agentbox_work_tmpdir | bool %}
+    --env CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp \
+{% endif %}
 {% for name, value in agentbox_claude_env | dictsort %}
 {%   if agentbox_peer_links and name in agentbox_peer_unset_env %}
     ${unlinked:+{{ ('--env=' ~ name ~ '=' ~ value) | quote }}} \

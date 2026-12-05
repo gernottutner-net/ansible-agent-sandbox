@@ -492,6 +492,15 @@ and `--editor` or `--no-editor` ([The editor](#the-editor)).
   dropped SSH connection the launcher stops the container. For a session
   that should outlive the connection, use `--tmux`: see
   [Sessions that outlive the connection](#sessions-that-outlive-the-connection).
+- Claude Code's temp directory is in `/work/.agentbox-tmp`: its
+  scratchpad, saved long tool output, background task logs and pasted
+  content. The editor shows it, and a resumed session still finds the
+  files it names. It is kept between sessions and nothing empties it:
+  clear it by hand with `rm -rf ~/projects/<project>/.agentbox-tmp`, as
+  `agent`, while no session runs in the project. The launcher keeps it
+  out of git through `.git/info/exclude` if `/work` is a repository.
+  `agentbox_work_tmpdir: false` leaves it in the container's `/tmp`,
+  which `--rm` deletes.
 - The run policy is rendered into the launcher, not read from the
   environment or the command line: `--cap-drop=ALL`,
   `no-new-privileges`, the memory, CPU and process limits, no swap, the
@@ -1032,6 +1041,11 @@ from the container lands in a sudo-less account. It does not:
 - **keep the browser behind Squid.** The [editor](#the-editor)'s server
   runs in the sandbox; the browser on the controller that shows it does
   not, and talks to Microsoft's hosts directly.
+- **forget what a session handled.** Claude Code's temp directory, with
+  long tool output and pasted content, is kept in
+  `~/projects/<project>/.agentbox-tmp`, so it is on the VM's disk, in
+  its snapshots, and readable by the project's editor
+  ([The launcher](#the-launcher)).
 - **prevent leaks to allowed hosts.** The allowlist says which
   organisations the agent may talk to, not what it may say: a gist on
   github.com is as reachable as the rest of github.com.

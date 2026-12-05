@@ -66,7 +66,6 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
 - [Possible features](#possible-features)
   - [An API key for unattended runs](#an-api-key-for-unattended-runs)
   - [Unattended starts](#unattended-starts)
-  - [Claude Code's temp directory in `/work`](#claude-codes-temp-directory-in-work)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -503,6 +502,8 @@ Without `agentbox_peer_links`, nothing else is in play. With it,
 [Agent Intercom](#agent-intercom). With
 `agentbox_editor_accept_server_license: true`, the editor's
 `agentbox_editor_*` variables do; see [The editor](#the-editor).
+`agentbox_work_tmpdir`, on by default, puts Claude Code's temp directory
+in `/work`; see [The launcher contract](#the-launcher-contract).
 
 Notes on the allowlist:
 
@@ -536,8 +537,9 @@ Run as
 `agent` (for example `sudo -iu agent agentbox <project>`), the launcher
 checks that `<project>` is a single plain name (letters, digits, `.`, `_`,
 `-`, starting with a letter or digit) and that the image and the managed
-settings exist, creates `~/projects/<project>` and `~/.agentbox/<project>`
-(mode `0700`) if needed, and runs, with the example policy:
+settings exist, creates `~/projects/<project>`, `~/.agentbox/<project>`
+and `~/projects/<project>/.agentbox-tmp` (both mode `0700`) if needed, and
+runs, with the example policy:
 
 ```bash
 podman run --rm --interactive [--tty] \
@@ -554,6 +556,7 @@ podman run --rm --interactive [--tty] \
   --volume "/home/agent/.agentbox/$project:/home/dev/.claude" \
   --volume /etc/agentbox/managed-settings.json:/etc/claude-code/managed-settings.json:ro \
   --env CLAUDE_CONFIG_DIR=/home/dev/.claude \
+  --env CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp \
   --env DISABLE_ERROR_REPORTING=1 \
   --env DISABLE_TELEMETRY=1 \
   [--env=ENABLE_CLAUDEAI_MCP_SERVERS=false] \
@@ -594,6 +597,24 @@ transcripts survive `--rm`. One state directory per project, not one for
 all: a login per project is the price of no session seeing another
 project's transcripts. The state lives outside `/work`, so credentials
 never end up in a project's repository.
+
+**Claude Code's temp directory** is in `/work`, not in the container's
+`/tmp` ([Decisions](#decisions) 25). Claude Code takes
+`CLAUDE_CODE_TMPDIR` as the base of its temp directory and appends
+`claude-<uid>`; its sandboxed commands get that as `TMPDIR`. So the
+scratchpad, saved long tool output and background task logs are in
+`/work/.agentbox-tmp/claude-1000/`, where the editor sees them and a
+resumed session still finds them. Its sockets directory `cc-socks` and a
+`claude-host-1000` land in `/work/.agentbox-tmp` too. The variable comes
+from the launcher: set in a project's `.claude/settings.local.json` under
+`env`, it had no effect, because the settings' `env` is applied after the
+temp directory is chosen. Nothing empties the directory. If `/work` is a
+git repository, the launcher adds `/.agentbox-tmp/` to
+`.git/info/exclude`, once, at the start of a session; not when `.git`,
+`.git/info` or the file is a symlink, which a project could plant to make
+the launcher append to a file outside it. A repository created during a
+session gets the line at the next start. `agentbox_work_tmpdir: false`
+leaves all of it out, and the temp directory in the container's `/tmp`.
 
 **Repository tokens** are mounted read-only if the project has any: a
 `permanent` token directory as it is, a `session` one renamed for this run
@@ -669,7 +690,8 @@ Notes on the specifics:
   working on.
 - `--rm` makes every session a fresh container; anything worth keeping is
   written into `/work`. The one exception is Claude Code's own state,
-  which the login needs, in the project's state directory.
+  which the login needs, in the project's state directory. Claude Code's
+  temp directory is in `/work` for that reason.
 - `--read-only` with a tmpfs `/tmp` is deliberately *not* used yet. It
   breaks `npm install` and `apt` inside the container, which are exactly
   the operations the allowlist exists to permit. Worth revisiting once
@@ -1754,39 +1776,6 @@ stays within the limits and the allowlist, and is stopped by its time
 limit when it overruns; plus a decision that replaces or revises
 Decision 6.
 
-### Claude Code's temp directory in `/work`
-
-Issue #22. Claude Code keeps its scratchpad, saved long tool output and
-background task logs in the session container's own `/tmp/claude-1000/`.
-The editor sees only `/work`, so a file Claude hands over by such a path
-cannot be opened there, and `--rm` deletes it, so a resumed session finds
-its history but nothing at the paths it mentions.
-
-**What exists.** Claude Code takes `CLAUDE_CODE_TMPDIR` as the base of its
-temp directory, appends `claude-<uid>`, and hands the result to its
-sandboxed commands as `TMPDIR`; it asks for a private (`0700`) directory
-of its user. 2.1.323 and 2.1.336 both have it. Set in a project's
-`.claude/settings.local.json` under `env`, it had no effect with 2.1.323:
-the settings' `env` comes too late, so the variable has to come from the
-launcher.
-
-**What is open:**
-
-- **What moves.** Everything in the temp directory, not only files meant
-  for the user: long tool output, background task logs, pasted content,
-  the sockets directory. It is then kept on the VM's disk, in snapshots
-  and after `--rm`.
-- **Keep or clear.** Nothing empties it; clearing it when the session
-  ends loses it for a resume again.
-- **Git.** `/.agentbox-tmp/` has to stay out of the project's
-  repository, best in `.git/info/exclude`.
-
-**Done would mean:** the launcher creates `/work/.agentbox-tmp` with mode
-`0700` and passes the variable; the scratchpad and `TMPDIR` under it,
-visible in the editor; sandboxed commands can write there; a file written
-there still found after `--resume`; and the keep-or-clear choice recorded
-as a decision.
-
 ---
 
 ## Why not bare metal
@@ -2157,3 +2146,15 @@ decision that is revised keeps its number and says so.
     read-only and the machine settings refuse uploads. Core rather than an
     extension for the reason of Decisions 18 and 19: the extension points
     are not built. A candidate to move into an extension once they exist.
+25. **Claude Code's temp directory is in `/work`, and kept**
+    ([The launcher contract](#the-launcher-contract)). In the container's
+    `/tmp`, the editor could not open a file Claude handed over by its
+    path, and `--rm` deleted it, so a resumed session found its history
+    but nothing at the paths it named. The cost: everything there moves,
+    not only files meant for the user: long tool output, background task
+    logs, pasted content. It is kept on the VM's disk and in snapshots,
+    and the editor can read it. Nothing empties it, because clearing it
+    when a session ends, or at the next start, would lose it for a resume
+    again, and pruning by age would lose it for an older one; it is
+    cleared by hand. On by default, `agentbox_work_tmpdir: false` turns
+    it off. Issue #22.

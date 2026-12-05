@@ -6,7 +6,8 @@ tests of `v0.2.0` and `v0.3.0`, the tests of Claude Code 2.1.323
 before `v0.4.0`, the release test of `v0.4.0`, the shortened release
 tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
 shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
-and the release test of `v0.8.0`.
+the release test of `v0.8.0`, and the test of Claude Code's temp
+directory in `/work`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -64,6 +65,7 @@ led to.
   - [The known-unknowns session, with 2.1.336](#the-known-unknowns-session-with-21336)
   - [Linked sessions, tmux and the editor, short](#linked-sessions-tmux-and-the-editor-short)
   - [Findings and observations of v0.8.0](#findings-and-observations-of-v080)
+- [Claude Code's temp directory in /work](#claude-codes-temp-directory-in-work)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1065,6 +1067,38 @@ Not covered: the editor's VSIX and browser checks (issue #19), two
 editors' memory, `SIGTERM` to the launcher, the editor with the licence
 set back to `false`, and the `--tmux` refusals and quoting, which the
 release test of `v0.7.0` covered and this release did not change.
+
+## Claude Code's temp directory in /work
+
+On 2026-12-05, after `v0.8.0`, for issue #22, on `sandbox-vm` with Claude
+Code 2.1.336 (image `0.4.0-cc2.1.336`) and the working tree, installed
+into a scratch directory with `ansible-galaxy collection install` and
+`ANSIBLE_COLLECTIONS_PATH`. Not a release test. `sandbox --tags agentbox
+--check --diff` showed the launcher and the stamp changing and nothing
+else; the run without `--check` changed the same two. Then four
+launches in the scratch project `probe`, from a script, as `agent`: a
+`git init` in the container, since the VM has no git; an `--auto -p` run;
+its `--resume` by session ID; a `git status --short --ignored`. Then an
+interactive session in `probe`, with its editor.
+
+| Test | Result |
+|---|---|
+| `.agentbox-tmp` on the first launch, before `.git` existed | created, `drwx------ agent agent`; no exclude line, as intended |
+| `.git/info/exclude` on the later launches | `/.agentbox-tmp/` added by the second, still one line after the fourth |
+| `TMPDIR` in a Bash call, `id -u` | `/work/.agentbox-tmp/claude-1000`, uid 1000 |
+| A file written there through the Bash tool, in the inner sandbox | written, `claude-1000/probe22.txt` |
+| The temp directory | `claude-1000/` mode `0700`, owner `agent` on the VM, with `-work/<session-id>/tasks`, `bash-edit-diff` and `plugin-tool-staging`; beside it `cc-socks` and `claude-host-1000` |
+| The file after `--resume` | found, by its full path, with its content |
+| `git status --short --ignored` | `!! .agentbox-tmp/` |
+| An interactive session's scratchpad, as Claude named it | `/work/.agentbox-tmp/claude-1000/-work/<session-id>/scratchpad` |
+| The editor of that session, opened from the controller | shows `.agentbox-tmp/claude-1000/probe22.txt` in the Explorer and opens it |
+
+A first attempt ended with "OAuth session expired" in both `--auto`
+runs; after a new login in `probe` the script ran through. In the
+`--auto -p` run Claude saw no scratchpad named apart from `TMPDIR`; the
+interactive session named one, under the same directory.
+Afterwards the script's result files in `/tmp` and the file in
+`.agentbox-tmp` were removed.
 
 ## Not covered yet
 
