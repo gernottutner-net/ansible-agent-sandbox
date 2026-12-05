@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-05 — Extra packages in the image
+
 ### 2026-12-05
 
 #### Added
@@ -15,6 +17,7 @@ level.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.11.0`. README "Software in the image": `agentbox_apt_packages_extra` needs v0.11.0 or later.
 - README "Updating the collection", step 6, and `docs/design.md`, Decision 23: `update_check` still lists a release after the `--tags agentbox` run its entry asks for, since only the selected roles are stamped; a run without `--tags` stamps all. Issue #26.
 - `docs/release-tests.md`, "Not covered yet": the item on repository tokens with `scope: repository` no longer links issue #25, which closes with `v0.10.0`; what it lists stays open.
 
