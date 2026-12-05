@@ -14,6 +14,29 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.9.1"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          installs the launcher that leaves /work/.agentbox-tmp to Claude
+          Code and writes /etc/agentbox/gitignore; a session already
+          running keeps the old launcher
+    image: false
+    variables:
+      - name: agentbox_work_gitignore_path
+        about: >-
+          the git ignore file the role writes for the temp directory in
+          /work; /etc/agentbox/gitignore
+      - name: agentbox_work_gitignore_target
+        about: >-
+          where the launcher mounts it in the session and the editor, as
+          core.excludesFile; /etc/agentbox/gitignore
+    scripts: []
+    note: >-
+      The /.agentbox-tmp/ line v0.9.0 wrote into .git/info/exclude stays
+      and does no harm; remove it by hand if you like.
+
   - version: "0.9.0"
     run:
       - playbook: sandbox

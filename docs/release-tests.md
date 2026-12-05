@@ -7,7 +7,9 @@ before `v0.4.0`, the release test of `v0.4.0`, the shortened release
 tests of `v0.5.0` and `v0.6.0`, the release test of `v0.7.0`, the
 shortened release test of `v0.7.1`, the tests of Claude Code 2.1.336,
 the release test of `v0.8.0`, the test of Claude Code's temp
-directory in `/work`, and the shortened release test of `v0.9.0`.
+directory in `/work`, the shortened release test of `v0.9.0`, the test
+of the temp directory without `mkdir` (issue #24), and the shortened
+release test of `v0.9.1`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -68,6 +70,7 @@ led to.
 - [Claude Code's temp directory in /work](#claude-codes-temp-directory-in-work)
 - [The release test of v0.9.0](#the-release-test-of-v090)
 - [The temp directory without mkdir, issue #24](#the-temp-directory-without-mkdir-issue-24)
+- [The release test of v0.9.1](#the-release-test-of-v091)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1199,12 +1202,49 @@ environment overrides by design. Afterwards `rt24`, `rt24b`, their state
 and editor state and the script were removed, and `probe`'s own
 `.agentbox-tmp` was put back.
 
+## The release test of v0.9.1
+
+On 2026-12-05, before `v0.9.1` was tagged, on `sandbox-vm`, on `a4b5bde`
+with the release's own changes (`galaxy.yml` at 0.9.1, the entry for
+0.9.1 in `meta/updates.yml`), with Claude Code 2.1.336 in the image
+(`0.4.0-cc2.1.336`, the VM's own pin). **Shortened, by decision**, as for
+`v0.9.0`: the only change to the roles since `v0.9.0` is the launcher's
+temp directory and the ignore file, and the host had too little free
+memory for a second VM beside `sandbox-vm`. The full run of steps 1 to 9
+on a new VM did not run, nor the known-unknowns session; the sessions and
+the editor with the new launcher were tested in the
+[run before](#the-temp-directory-without-mkdir-issue-24), on the same
+role code.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The release's tree and `v0.9.0`, from a local clone with
+`git+file://…`, were each installed with `-p` into a scratch directory
+named by `ANSIBLE_COLLECTIONS_PATH`; the first one's roles, playbooks,
+`meta/` and `examples/` were identical to the tree's.
+
+**Upgrade from `v0.9.0`.** First `/etc/agentbox/gitignore`, left by the
+run before, was removed, so that the VM was as `v0.9.0` leaves it.
+
+| Step | Result |
+|---|---|
+| `sandbox`, the installed `v0.9.0`, `--check --diff` first | `changed=2`: the launcher back to `v0.9.0`'s, and the stamp. Then `changed=2`, and `changed=0` |
+| `update_check`, the release's tree | the entry for 0.9.1: run `sandbox --tags agentbox`, the new variables `agentbox_work_gitignore_path` and `agentbox_work_gitignore_target` "not set: the role default applies", the note on the old `info/exclude` line; no image line; `agentbox-remote` on the controller current |
+| `sandbox --check --diff` | `changed=3`: the ignore file, the launcher and the stamp. Nothing else |
+| `sandbox`, then again | `changed=3`, then `changed=0` |
+| `update_check` afterwards | "Up to date: nothing to run." |
+| `/etc/agentbox/gitignore` | `/.agentbox-tmp/`, `root`, `0644` |
+| A shell session in the new project `rt091`: `/work`, then `git clone <url> .`, a file put into `.agentbox-tmp` | `/work` empty; cloned; `!! .agentbox-tmp/`, matched by `/etc/agentbox/gitignore:1` |
+
+A session with an editor ran in `rh1-arge` throughout and was left alone.
+Afterwards `rt091`, its state and the script were removed.
+
 ## Not covered yet
 
-- The launcher of `v0.9.0` on a new VM, in steps 1 to 9, and in the
-  known-unknowns session; `loginctl terminate-user` with it under
-  `--tmux`: the [shortened release test](#the-release-test-of-v090) left
-  them out.
+- The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
+  and in the known-unknowns session; `loginctl terminate-user` with them
+  under `--tmux`: the shortened release tests of
+  [v0.9.0](#the-release-test-of-v090) and
+  [v0.9.1](#the-release-test-of-v091) left them out.
 - What is left of what Claude Code 2.1.324 to 2.1.336 added
   ([docs/design.md, "Known unknowns"](design.md#known-unknowns) 5):
   creating a cloud scheduled task with `RemoteTrigger`; Dynamic workflows,

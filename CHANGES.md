@@ -5,10 +5,18 @@ level.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-05 — Temp directory ignored by git
+
 ### 2026-12-05
+
+#### Added
+
+- `docs/release-tests.md`: the shortened release test of `v0.9.1` on `sandbox-vm`: the upgrade from `v0.9.0` (the ignore file, the launcher and the stamp, then `changed=0` and "Up to date"), and a clone into `.` in a new project; "Not covered yet" names the full run for `v0.9.1` too; the test of the fix and this one are listed in the intro and the table of contents.
+- `meta/updates.yml`: the entry for 0.9.1, for `update_check`: `sandbox --tags agentbox`, which installs the new launcher and writes `/etc/agentbox/gitignore`; no image change; the new variables `agentbox_work_gitignore_path` and `agentbox_work_gitignore_target`.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.9.1`.
 - The temp directory in `/work`, issue #24: the launcher no longer creates `/work/.agentbox-tmp`, which Claude Code creates itself (mode `0700`), so `git clone <url> .` works in a new project; and no longer writes `.git/info/exclude`. The role writes `/etc/agentbox/gitignore` (new variables `agentbox_work_gitignore_path` and `agentbox_work_gitignore_target`), and the launcher mounts it read-only into the session and the editor, with `core.excludesFile` set to it through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, so every repository in `/work` ignores the directory, one created during a session too. `agentbox_work_tmpdir: false` removes the file.
 - `docs/design.md`: "The launcher contract" and "The editor" describe the ignore file and the variables; the README's "Getting a project in" keeps the workaround for v0.9.0 only, and "The launcher" says how git ignores the directory.
 - `docs/release-tests.md`: "The temp directory without mkdir, issue #24", the test of the fix on `sandbox-vm`; the note on the release test of `v0.9.0` links it.
