@@ -1265,6 +1265,13 @@ Afterwards `rt091`, its state and the script were removed.
   a self-hosted GitLab in a
   release test, tested only by hand
   ([docs/design.md, "What was tested"](design.md#what-was-tested)).
+- Repository tokens with `scope: repository` (unreleased, Issue #25), on the VM: a
+  repository token beside a host token for the same host, each answering
+  for its own repositories; a clone with `--recurse-submodules` and a
+  push from inside a submodule, the submodule on the same host with a
+  token of its own; the launcher's line for a repository token; the image's
+  `credential.useHttpPath`. Only the helper's lookup and the playbook's
+  file names were checked, off the VM.
 - The editor under load: two projects with language servers and builds;
   whether every built-in extension activates under
   `extensions.allowed: {"*": false}`; why one `--tmux` disconnect left

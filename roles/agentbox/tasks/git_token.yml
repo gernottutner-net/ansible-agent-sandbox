@@ -66,41 +66,72 @@
       - item.url is defined
       - item.url is match('^https://[^/@\s]+/[^\s]+$')
       - item.lifetime | default('') in ['session', 'permanent']
+      - item.scope | default('host') in ['host', 'repository']
       - item.git_config | default({}) is mapping
     fail_msg: >-
       {{ project }}: every token needs url (https://<host>/<path>, no user in
-      it), lifetime (session or permanent) and optionally git_config, a
-      mapping of git -c options. Got: {{ item }}
+      it), lifetime (session or permanent), optionally scope (host, the
+      default, or repository) and optionally git_config, a mapping of git -c
+      options. Got: {{ item }}
     quiet: true
   loop: "{{ agentbox_git_tokens[project] }}"
   loop_control:
     label: "{{ item.url | default('(no url)') }}"
 
-- name: Record each token's host, path and lifetime
+# The file on the VM: a host token is named by the host; a repository token
+# by host and path, the path without its leading and trailing '/' and its
+# trailing .git, as git-credential-agentbox in the image looks it up, with '%'
+# written %25 and '/' %2F.
+- name: Record each token's host, path, scope, lifetime and file
+  vars:
+    _host: "{{ item.url | urlsplit('netloc') }}"
+    _repo: >-
+      {{ item.url | urlsplit('path') | regex_replace('^/+', '') | regex_replace('/+$', '')
+         | regex_replace('[.]git$', '') }}
+    _scope: "{{ item.scope | default('host') }}"
   ansible.builtin.set_fact:
     _agentbox_git_entries: >-
       {{ _agentbox_git_entries | default([]) + [{
            'url': item.url,
-           'host': item.url | urlsplit('netloc'),
+           'host': _host,
            'hostname': item.url | urlsplit('hostname'),
            'path': item.url | urlsplit('path') | regex_replace('^/', ''),
+           'repo': _repo,
+           'scope': _scope,
            'lifetime': item.lifetime,
            'git_config': item.git_config | default({}),
+           'file': _host if _scope == 'host'
+                   else _host ~ '%2F' ~ (_repo | replace('%', '%25') | replace('/', '%2F')),
+           'label': _host if _scope == 'host' else _host ~ '/' ~ _repo,
          }] }}
   loop: "{{ agentbox_git_tokens[project] }}"
   loop_control:
     label: "{{ item.url }}"
 
-# One file per host: two tokens for one host would overwrite each other. A
-# fine-grained token covers several repositories of one owner.
-- name: Check that every host has one token
+- name: Check that every repository token names a repository
+  ansible.builtin.assert:
+    that: item.repo | length > 0
+    fail_msg: >-
+      {{ project }}: {{ item.url }} has scope repository but no repository
+      in its path.
+    quiet: true
+  loop: "{{ _agentbox_git_entries | selectattr('scope', '==', 'repository') | list }}"
+  loop_control:
+    label: "{{ item.url }}"
+
+# One file per token: two tokens for one host, or for one repository, would
+# overwrite each other. A host has one host token, which a fine-grained token
+# can make cover several repositories of one owner, and any number of
+# repository tokens, which win over it for their repository.
+- name: Check that every host and every repository has one token
   ansible.builtin.assert:
     that:
-      - (_agentbox_git_entries | map(attribute='host') | unique | length)
+      - (_agentbox_git_entries | map(attribute='file') | unique | length)
         == (_agentbox_git_entries | length)
     fail_msg: >-
-      {{ project }} has more than one token for one host:
-      {{ _agentbox_git_entries | map(attribute='host') | list }}.
+      {{ project }} has more than one token for one host or one repository:
+      {{ _agentbox_git_entries | map(attribute='label') | list }}. Give a
+      repository a token of its own with scope repository.
     quiet: true
 
 # A token for a host the sandbox cannot reach is useless, and allowing the
@@ -177,7 +208,7 @@
       {%- for r in _agentbox_fill.results -%}
       {%- set u = (r.stdout | default('') | regex_search('(?m)^username=(.+)$', '\\1') or [''])[0] -%}
       {%- set p = (r.stdout | default('') | regex_search('(?m)^password=(.+)$', '\\1') or [''])[0] -%}
-      {%- set _ = out.append({'host': r.item.host, 'lifetime': r.item.lifetime,
+      {%- set _ = out.append({'file': r.item.file, 'lifetime': r.item.lifetime,
                               'content': 'username=' ~ u ~ '\n' ~ 'password=' ~ p ~ '\n'}) -%}
       {%- endfor -%}
       {{ out }}
@@ -210,7 +241,8 @@
     quiet: true
 
 # Replacing what was there: a lifetime the project no longer uses loses its
-# directory, and within one it uses, a host no longer listed loses its file.
+# directory, and within one it uses, a host or repository no longer listed
+# loses its file.
 - name: Remove the directories of lifetimes the project does not use
   ansible.builtin.file:
     path: "{{ _agentbox_token_dirs[item] }}"
@@ -242,7 +274,7 @@
     hidden: true
   register: _agentbox_existing_tokens
 
-- name: Remove token files for hosts no longer listed
+- name: Remove token files for hosts and repositories no longer listed
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
@@ -250,13 +282,13 @@
     {{ _agentbox_existing_tokens.files | map(attribute='path')
        | difference(_agentbox_git_files
                     | map(attribute='lifetime') | map('extract', _agentbox_token_dirs)
-                    | zip(_agentbox_git_files | map(attribute='host'))
+                    | zip(_agentbox_git_files | map(attribute='file'))
                     | map('join', '/')) }}
 
 - name: Write the tokens
   ansible.builtin.copy:
     content: "{{ item.content }}"
-    dest: "{{ _agentbox_token_dirs[item.lifetime] }}/{{ item.host }}"
+    dest: "{{ _agentbox_token_dirs[item.lifetime] }}/{{ item.file }}"
     owner: "{{ sandbox_user }}"
     group: "{{ sandbox_user }}"
     mode: "0600"
@@ -266,7 +298,7 @@
 
 - name: Say what was written
   ansible.builtin.debug:
-    msg: "{{ project }}: {{ item.host }} ({{ item.lifetime }})"
+    msg: "{{ project }}: {{ item.label }} ({{ item.scope }}, {{ item.lifetime }})"
   loop: "{{ _agentbox_git_entries }}"
   loop_control:
-    label: "{{ item.host }}"
+    label: "{{ item.label }}"

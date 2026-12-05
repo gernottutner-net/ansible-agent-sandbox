@@ -40,5 +40,6 @@ vm_hostonly_mac: "080027A9E520"
 #   myproj:
 #     - url: https://github.com/<owner>/<repo>
 #       lifetime: session                 # or: permanent
+#       scope: host                       # optional: host (default) or repository
 #       git_config:                       # optional: -c options for git credential fill
 #         credential.<setting>: <value>

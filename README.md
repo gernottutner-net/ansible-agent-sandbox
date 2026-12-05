@@ -779,8 +779,8 @@ agentbox myproj sh -c 'rmdir /work/.agentbox-tmp && git clone https://github.com
 ### Repository tokens
 
 A token lets git in a session clone a private repository, and push to any
-repository. A project gets its own tokens, one per host, and each has a
-lifetime:
+repository. A project gets its own tokens: one for a host, one for a
+single repository, or both. Each has a lifetime:
 
 - `session`: for the project's next session only. The launcher deletes it
   from the VM when that session ends. It is kept on tmpfs, so it never
@@ -820,6 +820,22 @@ from outside any repository; it prints the token, so not where others can
 see it. The host must be on `egress_allowlist`; a self-hosted GitLab is
 added there first.
 
+A token covers every repository on its host, unless its entry says
+`scope: repository`: then it is for that one repository only, and wins
+over the host's token there. A host has at most one host token, and any
+number of repository tokens. That is how a submodule elsewhere on the same
+host gets a token of its own, such as one from another owner:
+
+```yaml
+agentbox_git_tokens:
+  myproj:
+    - url: https://github.com/<owner>/<repo>          # every repository on github.com
+      lifetime: session
+    - url: https://github.com/<other-owner>/<submodule>
+      lifetime: session
+      scope: repository                               # this repository only
+```
+
 Write the project's tokens to the VM, a `session` token just before the
 session it is for, and remove them again:
 
@@ -832,7 +848,8 @@ Writing replaces what the project had, and is also how a token is rotated.
 The `sandbox` playbook never touches tokens. In the session, git finds
 them on its own, through a credential helper in the image, so the token
 never ends up in `.git/config` or a remote URL; the launcher names each
-token's host and lifetime as the session starts.
+token's host, or host and repository, and its lifetime as the session
+starts.
 
 Do not count on Claude Code's sandbox to keep the commands Claude runs
 from writing `.git/config`. In one release test `git push -u` recorded no
@@ -985,7 +1002,7 @@ The image holds a pinned Claude Code and never updates itself. Change both
 values in `group_vars/agent_sandbox.yml`:
 
 ```yaml
-sandbox_image_tag: "0.8.0-cc2.x.y"         # a new tag, never reuse one
+sandbox_image_tag: "0.10.0-cc2.x.y"         # a new tag, never reuse one
 agentbox_claude_code_version: "2.x.y"
 ```
 
@@ -1016,7 +1033,7 @@ Code version is recommended:
 - It cannot be confused with a later default of the collection, which
   names its own tags `X.Y.Z`.
 - After a collection upgrade that changes the image, move the prefix
-  along, as in `0.8.0-cc2.x.y`.
+  along, as in `0.10.0-cc2.x.y`.
 - Use `-`, not semver's `+`: image tags do not allow `+`.
 
 A [diagram](docs/images/claude-code-image.svg) shows how Claude Code gets

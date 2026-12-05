@@ -392,7 +392,7 @@ open; without one, both are rejected.
 - **A tag is a name, not a version.** The role compares tags for
   equality only, never by order. The collection's own default follows
   the collection version of the release that last changed the image
-  (`0.1.0`, `0.2.0`, `0.4.0`, `0.8.0`). For an update in the inventory,
+  (`0.1.0`, `0.2.0`, `0.4.0`, `0.8.0`, `0.10.0`). For an update in the inventory,
   the README recommends that default plus `-cc<Claude Code version>`, such as
   `0.2.0-cc2.1.290`. That name shows which Claude Code an old image
   holds, and it cannot be confused with a later default of the
@@ -486,7 +486,7 @@ egress_allowlist:
 sandbox_memory: 2g
 sandbox_cpus: 1.5
 sandbox_pids_limit: 256
-sandbox_image_tag: "0.8.0"
+sandbox_image_tag: "0.10.0"
 agentbox_claude_code_version: "2.1.336"   # bumped together with the tag
 agentbox_claude_env:                      # --env for every session
   DISABLE_ERROR_REPORTING: "1"
@@ -864,9 +864,16 @@ agentbox_git_tokens:
   myproj:
     - url: https://github.com/<owner>/<repo>
       lifetime: session                 # or: permanent
+      scope: host                       # optional: host (default) or repository
       git_config:                       # optional: -c options for git credential fill,
         credential.<setting>: <value>   #   e.g. the one a helper picks the token by
 ```
+
+`scope` says what the token is for: `host`, every repository on the
+URL's host, or `repository`, the one the URL names. A repository token
+wins over the host's for its repository, so a submodule on the same host,
+from another owner or outside a fine-grained token's scope, can have a
+token of its own.
 
 `git_config` exists because a helper may need to be told which token to
 return: a helper that picks a token by a per-repository setting finds no
@@ -886,8 +893,14 @@ How the token is fetched:
 - The token travels on stdin and stdout only, never as an argument, and
   every task that holds it has `no_log`. It is never handed back to git
   with `approve`, so no helper is asked to store it.
-- One token per host and project; the file on the VM is named by the
-  host. A fine-grained token covers several repositories of one owner.
+- Per project, one host token per host, and one repository token per
+  repository; two entries for the same host token or the same repository
+  fail the run. A fine-grained host token covers several repositories of
+  one owner. The file on the VM is named by the host, or for a repository
+  token by the host, `%2F` and the repository's path, without its leading
+  and trailing `/` and a trailing `.git`, with `%` written `%25` and `/`
+  `%2F`: one flat directory per lifetime, as before, and a host name never
+  contains `%`.
 - The host must be on `egress_allowlist`, exactly or under a leading dot;
   otherwise the run fails before it fetches anything. A self-hosted GitLab
   is added to the allowlist first, with what that means for exfiltration
@@ -921,11 +934,14 @@ meant for.
   waits for the next one. A `permanent` token directory is mounted
   read-only at `/run/agentbox/git/permanent/`. In keeping with the
   visibility rule ([Extensions and the security boundary](#extensions-and-the-security-boundary)),
-  the launcher prints each token's host and lifetime at the start, never
-  its value.
+  the launcher prints each token's host, or host and repository, and its
+  lifetime at the start, never its value.
 - **The image** gets a credential helper, `git-credential-agentbox`,
-  registered for every host in `/etc/gitconfig`. For `get` it returns the
-  file for the requested host, `session` before `permanent`; `store` and
+  registered for every host in `/etc/gitconfig`, with
+  `credential.useHttpPath` set there, so that git sends the repository's
+  path along with the host. For `get` it returns the file for the
+  requested repository, else the one for its host, `session` before
+  `permanent` in each; `store` and
   `erase` do nothing, which matters because git calls `store` after every
   successful authentication. The token therefore never lands in
   `/work/.git/config`, in a remote URL or in a `~/.git-credentials`.

@@ -7,8 +7,13 @@ level.
 
 ### 2026-12-05
 
+#### Added
+
+- Repository tokens per repository, Issue #25: an entry in `agentbox_git_tokens` takes `scope: repository` (default `host`, as before), so a token is for the one repository its URL names and wins over the host's token there. A host has at most one host token and any number of repository tokens, so a submodule on the same host, from another owner or outside a fine-grained token, gets a token of its own. `git_token` checks the scope, refuses two tokens for one host or one repository, and names a repository token's file by host, `%2F` and the path without leading and trailing `/` and trailing `.git`, with `%` as `%25` and `/` as `%2F`, in the same flat directory per lifetime. `git-credential-agentbox` looks up the repository's file before the host's, `session` before `permanent` in each; the image sets `credential.useHttpPath` so that git sends the path; the role's check of the image asserts it; the launcher prints a repository token as `host/path`. README "Repository tokens", `docs/design.md` "Repository tokens", the role's defaults and `examples/host_vars/sandbox-vm.yml` describe `scope`; `docs/release-tests.md`, "Not covered yet": the test on the VM, submodules included.
+
 #### Changed
 
+- The image changes, so the default `sandbox_image_tag` is now `0.10.0`, up from `0.8.0`, following the collection version of the release that changes the image: `roles/agentbox/defaults/main.yml`, `examples/group_vars/agent_sandbox.yml`, `docs/design.md` ("A tag is a name, not a version" and "The policy surface"), the README's update example (`0.10.0-cc2.x.y`) and `docs/images/claude-code-image.svg`, regenerated from its source, where the old image in storage is now `0.8.0`. **Action needed on an existing install:** none beyond the playbook run; the new tag is built beside the old one. An inventory that sets its own tag must bump it, since the role refuses to rebuild a tag from a changed recipe.
 - `dev/releasing.md`, "Announcing": a post for a release that only fixes something broken starts with "Bug Fix:" instead of "Release Announcement:".
 
 ## [0.9.1] - 2026-12-05 — Temp directory ignored by git

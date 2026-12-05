@@ -165,7 +165,7 @@
 
 # Runs the image the way the launcher does, minus the secret and the mount, so
 # it needs neither.
-- name: Ask the image for its Claude Code version, uid and git credential helper
+- name: Ask the image for its Claude Code version, uid and git credential settings
   ansible.builtin.command:
     argv:
       - podman
@@ -178,7 +178,9 @@
       - "{{ _agentbox_image }}"
       - sh
       - -c
-      - 'claude --version && id -u && git config --system --get credential.helper'
+      - >-
+        claude --version && id -u && git config --system --get credential.helper
+        && git config --system --get credential.useHttpPath
   become: true
   become_user: "{{ sandbox_user }}"
   environment:
@@ -190,15 +192,16 @@
 - name: Assert the image has the pinned Claude Code, the expected uid and the helper
   ansible.builtin.assert:
     that:
-      - _agentbox_probe.stdout_lines | length == 3
+      - _agentbox_probe.stdout_lines | length == 4
       - agentbox_claude_code_version in _agentbox_probe.stdout_lines[0]
       - _agentbox_probe.stdout_lines[1] == agentbox_image_uid | string
       - _agentbox_probe.stdout_lines[2] == 'agentbox'
+      - _agentbox_probe.stdout_lines[3] == 'true'
     fail_msg: >-
       Expected Claude Code {{ agentbox_claude_code_version }}, uid
-      {{ agentbox_image_uid }} and the credential helper agentbox, got:
+      {{ agentbox_image_uid }} and the credential helper agentbox with useHttpPath, got:
       {{ _agentbox_probe.stdout_lines }}
     success_msg: >-
       {{ _agentbox_probe.stdout_lines[0] }}, uid {{ _agentbox_probe.stdout_lines[1] }},
-      credential helper {{ _agentbox_probe.stdout_lines[2] }}
+      credential helper {{ _agentbox_probe.stdout_lines[2] }}, useHttpPath {{ _agentbox_probe.stdout_lines[3] }}
   when: _agentbox_probe.stdout is defined

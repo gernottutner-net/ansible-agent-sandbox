@@ -37,8 +37,11 @@ RUN groupadd --gid {{ agentbox_image_uid }} {{ agentbox_image_user }} \
 # The repository tokens' credential helper, for every host. It answers from
 # the files the launcher mounts under /run/agentbox/git/ and never stores
 # anything, so a token never lands in a repository's config or a remote URL.
+# useHttpPath: git sends the repository's path, so a repository can have a
+# token of its own.
 COPY --chmod=0755 git-credential-agentbox /usr/local/bin/git-credential-agentbox
-RUN git config --system credential.helper agentbox
+RUN git config --system credential.helper agentbox \
+ && git config --system credential.useHttpPath true
 
 USER {{ agentbox_image_user }}
 WORKDIR /work

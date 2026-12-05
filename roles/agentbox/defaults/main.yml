@@ -8,7 +8,7 @@ sandbox_user: agent
 
 # The image is tagged, never `latest`: a rebuild is a visible tag bump. The
 # role refuses to rebuild an existing tag from a changed Containerfile.
-sandbox_image_tag: "0.8.0"
+sandbox_image_tag: "0.10.0"
 
 # Run limits, baked into the launcher so no invocation can forget one.
 # --memory-swap is set to the same value, which disables swap.
@@ -96,12 +96,19 @@ agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 #     myproj:
 #       - url: https://github.com/<owner>/<repo>
 #         lifetime: session            # or: permanent
+#         scope: host                  # optional: host (default), every repository
+#                                      #   on the host; or repository, this one only
 #         git_config:                  # optional: -c options for git credential fill
 #           credential.<setting>: <value>
+#
+# One host token per host, and any number of repository tokens, which win
+# over it for their repository: a submodule elsewhere on the same host can
+# have its own.
 agentbox_git_tokens: {}
 
-# Permanent tokens: ~<sandbox_user>/<this>/<project>/<host>, on disk. Session
-# tokens are on tmpfs, under /run/user/<uid>/agentbox/tokens/session/.
+# Permanent tokens: ~<sandbox_user>/<this>/<project>/<file>, on disk, the file
+# named by the host, or by host and repository (see git-credential-agentbox).
+# Session tokens are on tmpfs, under /run/user/<uid>/agentbox/tokens/session/.
 agentbox_token_dir_name: .agentbox-tokens
 
 # Agent Intercom: sessions that talk to each other. Nothing is linked by
