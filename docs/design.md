@@ -368,7 +368,10 @@ open; without one, both are rejected.
   `/etc/agentbox/Containerfile`, owned by root: `agent` builds from it but
   cannot change it. `docker.io/library/debian:trixie-slim` pinned by tag;
   `ca-certificates`, `curl`, `git`, `ripgrep`, and `bubblewrap` and
-  `socat`, which Claude Code's own sandbox uses on Linux. Node from
+  `socat`, which Claude Code's own sandbox uses on Linux
+  (`agentbox_apt_packages`), then the inventory's
+  `agentbox_apt_packages_extra`, without duplicates. A session has no
+  root, so that list is the only way to add a package. Node from
   NodeSource, its key stored as `.asc` so the image needs no `gnupg`.
   Claude Code installed as root with npm at build time, pinned to
   `agentbox_claude_code_version`, with `DISABLE_AUTOUPDATER=1` so updates
@@ -504,6 +507,14 @@ Without `agentbox_peer_links`, nothing else is in play. With it,
 `agentbox_editor_*` variables do; see [The editor](#the-editor).
 `agentbox_work_tmpdir`, on by default, puts Claude Code's temp directory
 in `/work`; see [The launcher contract](#the-launcher-contract).
+`agentbox_apt_packages_extra`, commented out in the example, adds Debian
+packages to the image's own. Empty, it leaves the rendered Containerfile
+as it was, so the tag stays; set, it is part of the recipe and takes a new
+`sandbox_image_tag`. See the README, "Software in the image". It is the
+inventory's own list, a single value; the additive `__<ext>` variables
+planned for extensions ([Extension points](#extension-points) 1) are a
+different thing, and an extension that needs software builds an image of
+its own (point 3).
 
 Notes on the allowlist:
 

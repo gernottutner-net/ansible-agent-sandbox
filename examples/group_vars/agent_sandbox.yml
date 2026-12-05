@@ -44,6 +44,14 @@ sandbox_pids_limit: 256
 sandbox_image_tag: "0.10.0"
 agentbox_claude_code_version: "2.1.336"
 
+# Debian packages added to the image's own. A session has no root and cannot
+# install any, so whatever its projects need goes here. A changed list is a
+# changed recipe: bump sandbox_image_tag with it. The packages come through
+# Squid (.debian.org above).
+# agentbox_apt_packages_extra:
+#   - python3
+#   - jq
+
 # Claude Code's own switches, set in every session. Telemetry and error
 # reporting off: their hosts are not on the allowlist, and without the
 # attempts the TCP_DENIED lines show only hosts that matter.

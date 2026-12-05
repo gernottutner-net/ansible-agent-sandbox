@@ -1444,6 +1444,11 @@ which the release test of `v0.7.0` tested with a file put in its place.
 - Linked sessions: a broker restart with sessions open, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](design.md#what-is-open)).
+- `agentbox_apt_packages_extra` on a VM: an image built with extra
+  packages, and an upgrade with the list unset that keeps the tag. Only
+  the rendered Containerfile was checked: unset, its SHA-256 is the one
+  before the variable existed; set, the packages follow the image's own,
+  without duplicates.
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

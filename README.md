@@ -48,6 +48,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Agent Intercom](#agent-intercom)
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
+- [Software in the image](#software-in-the-image)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
 - [Verifying a release](#verifying-a-release)
@@ -252,7 +253,8 @@ playbooks of your own needed. Then adapt it:
   its SSH key, and optionally its size.
 - `group_vars/all.yml`: sudo for the `ansible` account cloud-init creates.
 - `group_vars/agent_sandbox.yml`: the policy: the allowlist, the limits
-  (memory, CPUs, processes), the image tag and Claude Code's version, and
+  (memory, CPUs, processes), the image tag and Claude Code's version, the
+  image's packages ([Software in the image](#software-in-the-image)), and
   environment for Claude Code, which every command Claude runs can read: no
   credentials there.
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
@@ -1047,6 +1049,37 @@ Code version is recommended:
 
 A [diagram](docs/images/claude-code-image.svg) shows how Claude Code gets
 into the image and into a session, and how an update replaces it.
+
+## Software in the image
+
+The image is `debian:trixie-slim` with `ca-certificates`, `curl`, `git`,
+`ripgrep`, `bubblewrap` and `socat`, Node.js with npm, and Claude Code.
+Nothing else: no Python, no compiler, no `make`, no `jq`. A session cannot
+add any of it. It runs as `dev`, without root, so `apt-get install` and
+`npm install -g` fail. Inside `/work`, a project's own `npm install` works,
+as long as its registry is on the allowlist.
+
+What your projects need from Debian goes into the image, through
+`agentbox_apt_packages_extra` in `group_vars/agent_sandbox.yml`. It adds to
+the image's own packages and leaves them as they are; one listed in both is
+installed once. A changed list is a changed recipe, so the tag needs bumping
+too:
+
+```yaml
+sandbox_image_tag: "0.10.0-cc2.1.336-py"   # a new tag, never reuse one
+agentbox_apt_packages_extra:
+  - python3
+  - jq
+```
+
+Without the list, or with it empty, the image is built from the same recipe
+as before, so the tag stays.
+
+Apply it as in [Updating Claude Code](#updating-claude-code), with
+`--tags agentbox`. The packages come from Debian, through Squid, so
+`.debian.org` has to stay on the allowlist. Every VM in the group gets the
+same image, and so does every project on it: whatever is in the image is
+available to every session.
 
 ## What it protects, and what not
 

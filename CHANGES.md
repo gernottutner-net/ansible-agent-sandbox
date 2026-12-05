@@ -7,6 +7,10 @@ level.
 
 ### 2026-12-05
 
+#### Added
+
+- `agentbox_apt_packages_extra`, default empty: Debian packages added to the image's own, which stay as they are; duplicates are dropped. A session has no root, so this is how a project gets Python, `jq` or a compiler. Empty, the rendered Containerfile is the same as before, so an existing tag stays; set, it needs a new `sandbox_image_tag`. README "Software in the image", new, says what the image holds and how to add to it, and "Configure" links it; `examples/group_vars/agent_sandbox.yml` has the list commented out; `docs/design.md`, the image bullet and "The policy surface", describe it beside the planned extension points. `docs/release-tests.md`, "Not covered yet": a build with extra packages on a VM.
+
 #### Changed
 
 - README "Updating the collection", step 6, and `docs/design.md`, Decision 23: `update_check` still lists a release after the `--tags agentbox` run its entry asks for, since only the selected roles are stamped; a run without `--tags` stamps all. Issue #26.

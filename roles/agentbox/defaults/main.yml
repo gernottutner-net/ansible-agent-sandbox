@@ -35,6 +35,12 @@ agentbox_apt_packages:
   - bubblewrap
   - socat
 
+# The inventory's additions to the list above, which stays as it is: a session
+# has no root, so what its projects need from Debian goes here. Duplicates are
+# dropped. Empty, the Containerfile renders as without it, so the tag stays;
+# a changed list is a changed recipe and needs a new sandbox_image_tag.
+agentbox_apt_packages_extra: []
+
 # The non-root user inside the image. The launcher maps the sandbox user onto
 # this uid (--userns=keep-id:uid=...,gid=...), so files it writes to /work
 # belong to the sandbox user on the host.
