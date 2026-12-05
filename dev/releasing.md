@@ -74,8 +74,7 @@ or insecure are released at once.
 6. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
    name, the bare version in the heading, the subject and the tag message.
 7. The maintainer signs the tag, by hand in their own terminal, never
-   through an agent ([the key](#the-release-signing-key)). Copy the key's
-   passphrase first, so it is at hand when the prompt asks for it.
+   through an agent ([the key](#the-release-signing-key)).
    `SSH_AUTH_SOCK=` leaves the ssh-agent out, so the passphrase is asked
    in the terminal, not in a window of the agent's:
    ```bash

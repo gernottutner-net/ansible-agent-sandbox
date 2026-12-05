@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- `dev/releasing.md`, step 7: no longer says to copy the signing key's passphrase first; with `SSH_AUTH_SOCK=` the prompt is in the terminal.
+
 ## [0.8.0] - 2026-12-05 — Claude Code 2.1.336
 
 ### 2026-12-05
