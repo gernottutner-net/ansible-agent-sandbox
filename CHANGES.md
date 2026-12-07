@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-07
+
+#### Changed
+
+- `docs/release-tests.md`, observation 2 of `v0.11.0`: the `.git/config` that Claude could not write is put beside the earlier release tests, as in `v0.2.0` and `v0.8.0` and unlike in `v0.3.0`, `v0.4.0`, `v0.7.0` and `v0.10.0`, with links; that the working directory decides it stays a guess. "Not covered yet" keeps one item on it, with `v0.10.0` and `v0.11.0` added, instead of a second one. README "Repository tokens" no longer counts the release tests, which its count had fallen behind; the advice to set git configuration in `agentbox <project> bash` stays.
+
 ## [0.11.0] - 2026-12-05 — Extra packages in the image
 
 ### 2026-12-05

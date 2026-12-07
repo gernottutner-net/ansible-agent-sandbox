@@ -1483,16 +1483,21 @@ submodule, unchanged since `v0.10.0`, did not run.
    pip"; `venv` asks for `python3-venv`). The README had said "no
    Python"; corrected during the run, and the example's list now starts
    with `python3-venv`, which the test above confirmed.
-2. **`git push -u` from inside the repository could not write
-   `.git/config`.** Claude ran `cd /work/repo && … git push -u …`; the
-   push went through, then git reported "could not write config file
-   .git/config: Device or resource busy", so no upstream was recorded.
-   The clone, run from `/work`, wrote its config. The release test of
-   `v0.10.0` saw the upstream written, with the repository in a
-   subdirectory of the working directory. That Claude Code's sandbox
-   protects the working directory's `.git/config` is likely, not
-   confirmed. Not a change in the collection, whose launcher and managed
-   settings are as in `v0.10.0`.
+2. **Claude could not write `.git/config` again.** `git push -u` pushed,
+   then failed to record the upstream with `could not write config file
+   .git/config: Device or resource busy`, still printed "set up to
+   track" and exited 0; Claude reported it. As in the release tests of
+   `v0.2.0` ([finding 1](#findings)) and `v0.8.0`
+   ([finding 1](#findings-and-observations-of-v080)), and unlike in
+   those of `v0.3.0`, `v0.4.0`, `v0.7.0` and
+   [`v0.10.0`](#steps-1-to-9-on-rt-vm-at-4-gb). Claude ran
+   `cd /work/repo && … git push -u …`, from inside the repository; the
+   clone, run from `/work`, wrote its config. Whether the working
+   directory decides it is a guess from this one run: how Claude ran git
+   in the earlier tests was not checked. The collection's launcher and
+   managed settings are as in `v0.10.0`; the README's
+   [Repository tokens](../README.md#repository-tokens) already says to
+   set an upstream in `agentbox <project> bash`.
 
 ## Not covered yet
 
@@ -1551,16 +1556,16 @@ submodule, unchanged since `v0.10.0`, did not run.
 - Linked sessions: a broker restart with sessions open, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](design.md#what-is-open)).
-- Whether Claude Code's sandbox keeps a command from writing the
-  working directory's `.git/config`, and since which version
-  ([observation 2](#observations-of-v0110) of `v0.11.0`).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.
 - `--check --diff` showing an image rebuild: finding 3 of the
   [release test of v0.2.0](#findings), not fixed.
 - Why Claude could write `.git/config` in the release tests of `v0.3.0`,
-  `v0.4.0` and `v0.7.0`, and not in those of `v0.2.0` and `v0.8.0`:
+  `v0.4.0`, `v0.7.0` and `v0.10.0`, and not in those of `v0.2.0`,
+  `v0.8.0` and `v0.11.0`:
   [observation 1](#observations) and [finding 1](#what-it-found) of
-  `v0.4.0`, and [finding 1](#findings-and-observations-of-v080) of
-  `v0.8.0`.
+  `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
+  `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
+  where Claude ran git from inside the repository. Whether its working
+  directory decides it is not known.

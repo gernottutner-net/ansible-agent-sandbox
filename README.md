@@ -862,11 +862,11 @@ never ends up in `.git/config` or a remote URL; the launcher names each
 token's host, or host and repository, and its lifetime as the session
 starts.
 
-Do not count on Claude Code's sandbox to keep the commands Claude runs
-from writing `.git/config`. In one release test `git push -u` recorded no
-upstream, though it said so and exited 0; in the two after it, with the
-same and a newer Claude Code, the upstream landed in `.git/config`. Why
-it differs is not known ([docs/release-tests.md](docs/release-tests.md#what-it-found)).
+Do not count on Claude Code's sandbox either to keep the commands Claude
+runs from writing `.git/config`, or to let them. In some release tests
+`git push -u` recorded no upstream, though it said so and exited 0; in
+others the upstream landed in `.git/config`. Why it differs is not known
+([docs/release-tests.md](docs/release-tests.md#not-covered-yet)).
 So `.git/config`, like the rest of `/work`, is what Claude may have
 written. Set up git configuration you want in `agentbox <project> bash`.
 
