@@ -1639,7 +1639,9 @@ in [docs/release-tests.md](release-tests.md). 4 was tested on 2026-11-13,
 and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
 2026-12-04 with 2.1.336, in `--auto` only, and 1 to 5 on 2026-12-05 in
 the [release test of v0.8.0](release-tests.md#the-known-unknowns-session-with-21336),
-where 5 was tested as recorded there. The plan, for
+where 5 was tested as recorded there; 1 to 4 on 2026-12-07 in the
+[release test of v0.12.0](release-tests.md#the-known-unknowns-session-with-a-status-line),
+with a status line set. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a

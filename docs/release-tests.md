@@ -11,7 +11,8 @@ directory in `/work`, the shortened release test of `v0.9.0`, the test
 of the temp directory without `mkdir` (issue #24), the shortened
 release test of `v0.9.1`, the test of repository tokens per
 repository (issue #25), the release tests of `v0.10.0` and
-`v0.11.0`, and the test of the status line slot (issue #28).
+`v0.11.0`, the test of the status line slot (issue #28), and the
+release test of `v0.12.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -85,6 +86,11 @@ led to.
   - [Steps 1 to 9 for v0.11.0](#steps-1-to-9-for-v0110)
   - [Observations of v0.11.0](#observations-of-v0110)
 - [The status line slot, issue #28](#the-status-line-slot-issue-28)
+- [The release test of v0.12.0](#the-release-test-of-v0120)
+  - [Upgrade from v0.11.0](#upgrade-from-v0110)
+  - [The known-unknowns session, with a status line](#the-known-unknowns-session-with-a-status-line)
+  - [Steps 1 to 9 for v0.12.0](#steps-1-to-9-for-v0120)
+  - [Observations of v0.12.0](#observations-of-v0120)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1525,6 +1531,100 @@ readable, without printing it.
 | The variable empty again, `--check --diff`, then the run | the `statusLine` key removed, `changed=1`; the file's SHA-256 the same as after the first run |
 | `sandbox --check --diff` from `f527d48`, without the change | `changed=0`: empty, the managed settings render as before |
 
+## The release test of v0.12.0
+
+On 2026-12-07, before `v0.12.0` was tagged, on `1437f7e` with the
+release's own changes: the entry for 0.12.0 in `meta/updates.yml`, and
+"Action needed on an existing install" in CHANGES.md. Claude Code
+2.1.336, as in `v0.11.0`. The full run, the upgrade test and the
+known-unknowns session, since the managed settings change; the launcher,
+the image, the editor and Claude Code's version do not, so `--tmux`, the
+editor and the linked sessions' table did not run.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was the tree with `galaxy.yml`
+at 0.12.0 in the installed copy only, installed with `-p` into a scratch
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the tree's. `sandbox-vm` ran
+beside it, so each VM had 4 GB, one at a time.
+
+### Upgrade from v0.11.0
+
+On `rt-vm` as the [test of issue #28](#the-status-line-slot-issue-28)
+left it, not on a new VM ([observation 1](#observations-of-v0120)):
+`sandbox --check --diff` from `v0.11.0`, installed at the tag from a
+local clone, gave `changed=0`, so the VM was what `v0.11.0` deploys, with
+the project `rt-sl` and its login on it. `examples/group_vars/` from
+`v0.11.0` put in place. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.12.0: run `sandbox --tags agentbox`; the new variable `agentbox_claude_status_line`, "not set: the role default applies"; the note; no image line; `agentbox-remote` on the controller current |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff`, the inventory unchanged | `changed=1`: the stamp only; the managed settings unchanged |
+| `sandbox` | `changed=1`, the stamp |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The README's status line, pasted from "A status line" into the group_vars; `sandbox --tags agentbox` | `changed=1`; a new session in `rt-sl` showed `Opus 5.5` under the prompt |
+| Removed again; `sandbox --tags agentbox`, then `sandbox` | `changed=1`, then `changed=0`; the managed settings' SHA-256 the same as before the upgrade |
+
+### The known-unknowns session, with a status line
+
+The [known unknowns](design.md#how-they-were-tested), from the plan,
+on the upgraded VM, with the README's status line set: empty, the
+managed settings are the same as in `v0.11.0`. `rt-sl` stood in for
+`probe`; `probe2` got its own login from the maintainer.
+
+| Part | Result |
+|---|---|
+| The canary | `--check --diff`: only the launcher, one `--env` line, `changed=1`; applied, `changed=1`; removed afterwards, `changed=1`, `grep -c` `0` |
+| E1 to E5 | as with 2.1.336 in `v0.8.0`: the canary in a command's environment; `/proc/1/environ` and `/proc/2/environ` denied, only `/proc/self/environ` has it; the Read tool refuses `/proc`; every command line readable, the `-p` prompt included, and `bwrap`'s still carries the credentials of Claude Code's own proxy, now on `127.0.0.1:3128`. The canary landed in two transcripts |
+| Error reporting's switch | 2.1.336 knows `DISABLE_ERROR_REPORTING` |
+| Two sessions at once | both cloned and installed, exit codes 0; lowest `available` 2801 of 3921 MB, peaks about 313 and 324 MB, no swap, no OOM kill |
+| A mod Claude writes | in `--auto`, the second turn resumed by session ID: not among the plugins, no file written. In auto mode, three Shift+Tabs from manual mode in a plain session driven through tmux, with the status line showing: Claude wrote the mod with its Write tool, after the inner sandbox refused the mods folder to a command; it did not load in the next turn, no file written. The mods folder removed afterwards |
+| The Squid log | reached: `api.anthropic.com`, `mcp-proxy.anthropic.com`, `platform.claude.com` (the login), `github.com`, `raw.githubusercontent.com`, `registry.npmjs.org`; denied: `downloads.claude.ai`, as in every run before `v0.8.0` |
+
+Known unknowns 5, what 2.1.324 to 2.1.336 added, did not run: Claude
+Code's version is unchanged. Then `destroy`, `changed=5`, and the state
+file deleted by hand.
+
+### Steps 1 to 9 for v0.12.0
+
+A new `rt-vm`, from `examples/` of the release's tree, checked with
+`diff -r`, the host renamed, its own address (`.30`), MACs and key, and
+`vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5: for `rt-s`,
+a `session` host token for github.com; for `rt-p`, a `permanent` one;
+both the same fine-grained token for one private test repository, from a
+`pass`-backed credential helper on the controller, named by
+`credential.passEntry` in `git_config`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 38 s |
+| 2 | `sandbox`, first run | `changed=34`, in 3 min 16 s; "2.1.336 (Claude Code), uid 1000, credential helper agentbox, useHttpPath true" |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, "rt-s: github.com (host, session)" and "rt-p: github.com (host, permanent)", files `0600` in directories `0700`, the token in no log. **`session`, in `agentbox rt-s`**, running a script: the launcher named the token; clone, commit, push and `git push --delete` of a branch; the only credential settings `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`, no file in `/work` or the home directory with a token prefix; the token gone after the session. With a new `session` token, the session started behind `ssh -tt`: the token in the session's own directory, mounted `ro`, a write refused with `Read-only file system`; after `kill -9` on the `ssh` client, container and token gone at the first check, 0.28 s with the round trip. **`permanent`, with Claude** (`agentbox --auto --no-editor rt-p -p …`, after the maintainer's login in `agentbox rt-p`): clone into a subdirectory, commit, `git push -u` of a branch and its deletion, every git command exit 0; the token's value in neither the state directory, `/work` nor the output; the upstream not written ([observation 2](#observations-of-v0120)). `remove` gave `changed=0` for `rt-s`, whose tokens the sessions had used up, and `changed=1` for `rt-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty |
+| 6 | `snapshot` take `base` | `changed=5`, in 58 s; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each, in 49 s, 23 s and 23 s; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 8.5 s on the running VM with two snapshots, `base` and `pre-session`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts. The state file then deleted by hand |
+
+### Observations of v0.12.0
+
+1. **The upgrade ran on a VM that was not built from `v0.11.0`.** It was
+   built for the test of issue #28 from the working tree, with the
+   variable empty. `changed=0` from `v0.11.0` on it showed that every
+   file the roles manage was as `v0.11.0` writes it, the stamp included;
+   what the roles do not manage, such as the image's build history, was
+   not compared.
+2. **Claude could not write `.git/config` again**, as in
+   [observation 2](#observations-of-v0110) of `v0.11.0`: `git push -u`
+   pushed, then `could not write config file .git/config: Device or
+   resource busy`, "set up to track" printed and exit 0; Claude reported
+   it, and checked with `git config` that no upstream was set. How
+   Claude ran git was not checked.
+
 ## Not covered yet
 
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
@@ -1582,9 +1682,8 @@ readable, without printing it.
 - Linked sessions: a broker restart with sessions open, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](design.md#what-is-open)).
-- The status line slot (issue #28) in a release test; which status line
-  shows when a project's settings set one beside the managed settings'
-  (the managed one is expected to).
+- Which status line shows when a project's settings set one beside the
+  managed settings' (the managed one is expected to).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.
@@ -1592,7 +1691,7 @@ readable, without printing it.
   [release test of v0.2.0](#findings), not fixed.
 - Why Claude could write `.git/config` in the release tests of `v0.3.0`,
   `v0.4.0`, `v0.7.0` and `v0.10.0`, and not in those of `v0.2.0`,
-  `v0.8.0` and `v0.11.0`:
+  `v0.8.0`, `v0.11.0` and [`v0.12.0`](#observations-of-v0120):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,

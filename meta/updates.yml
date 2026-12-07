@@ -14,6 +14,26 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.12.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          renders the managed settings with agentbox_claude_status_line;
+          unset, they are the same as before
+    image: false
+    variables:
+      - name: agentbox_claude_status_line
+        about: >-
+          Claude Code's status line, a command rendered into the managed
+          settings; it runs outside Claude Code's sandbox and can read the
+          login
+    scripts: []
+    note: >-
+      A status line in your or a project's settings does not show in the
+      sandbox; one from the inventory does: see the README, "A status
+      line", before you set it.
+
   - version: "0.11.0"
     run:
       - playbook: sandbox
