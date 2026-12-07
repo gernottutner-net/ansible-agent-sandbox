@@ -1859,24 +1859,51 @@ run, and would also let hooks from the user, a project or a plugin run
 again, and the mods Claude writes, which turn on without asking in bypass
 and auto mode ([Known unknowns](#known-unknowns) 4).
 
-Scripts, skills and slash commands that the agent writes already work:
-Claude runs their commands through Bash, in the inner sandbox. Only what
-Claude Code starts by itself needs more.
+Scripts, skills, slash commands and subagents that the agent writes are
+expected to work without more: Claude runs their commands through Bash,
+in the inner sandbox. That is reasoning, not a test, and where the agent
+may write them is open (below). Only what Claude Code starts by itself
+needs more. Such commands, written by the
+agent, are its *agent tools* here; the status line is one kind of them,
+and a hook for one event another.
 
 *Planned; nothing is built.* This would be in the core rather than an
 extension, since it changes the managed settings and the launcher.
 
-![Planned, not built. In the session container, Claude Code starts a status line or a hook from the read-only managed settings, which point to the wrapper, reviewed once, shipped by agentbox from /etc/agentbox/ and mounted read-only; allowManagedHooksOnly stays on. The wrapper picks a profile and starts bwrap for each call, which runs the agent's script from /work/.agentbox/: the filesystem read-only for the status line, /work writable for acting hooks, the credentials file and /run/agentbox hidden, the container's network, so Squid's allowlist, and a timeout. Claude writes the scripts with its Write tool or sandboxed Bash, at any time. Only text comes back: the status line's text, and a hook's output with exit code 2 and decisions dropped. Without the wrapper, allowManagedHooksOnly drops the tool today, and lifting it would run the script outside bubblewrap with the login readable. Hooks that decide and mods stay out either way.](images/agent-tools.svg)
+![Planned, not built. In the session container, Claude Code starts a status line or a hook from the read-only managed settings, which name the wrapper agentbox-tool with the tool's kind, for the kinds turned on in agentbox_agent_tools; allowManagedHooksOnly stays on. The wrapper is reviewed once, rendered to /etc/agentbox/ and mounted read-only. It picks a profile and starts bwrap for each call, which runs the agent's tool from /work/.agentbox/tools/: the filesystem read-only for the status line, /work writable for acting hooks, the credentials file and /run/agentbox hidden, the container's network, so Squid's allowlist, and a timeout. Claude writes the tools with its Write tool or sandboxed Bash, at any time; a managed CLAUDE.md tells it where. Only text comes back: the status line's text, and a hook's output with exit code 2 and decisions dropped. Without the wrapper, allowManagedHooksOnly drops the tool today, and lifting it would run the script outside bubblewrap with the login readable. Hooks that decide and mods stay out either way.](images/agent-tools.svg)
 
-**The design.** A wrapper, reviewed once, is the only command the managed
-settings name: as `statusLine`, and as one hook for each event that is
-allowed. It runs the agent's script for that event, from a fixed place in
-`/work`, under `bwrap`, and passes stdin through:
+**The design.** A wrapper, `agentbox-tool`, reviewed once, is the only
+command the managed settings name for agent tools: as `statusLine`, and
+as one hook for each event that is turned on. Its argument is the kind,
+`statusline` or the hook's event. It runs the agent's tools of that kind
+from a fixed place in `/work`, under `bwrap`, and passes stdin through:
 
-- **The script's place:** `/work/.agentbox/statusline` and
-  `/work/.agentbox/hooks/<Event>/`. Sandboxed commands can write and
-  `chmod` there; they cannot in the state directory, which is why an
-  agent cannot make a script there executable itself.
+- **Which kinds are on:** a list in the inventory, for example
+  `agentbox_agent_tools: [statusline, PostToolUse]`, empty by default. The
+  managed settings register only those, so a person turns each kind on
+  after it has been tested, acting hooks later than the status line, for
+  one.
+- **Where the tools go:** `/work/.agentbox/tools/statusline` and
+  `/work/.agentbox/tools/hooks/<Event>/`. Sandboxed commands can write
+  and `chmod` there; they cannot in the state directory, which is why an
+  agent cannot make a script there executable itself. A script that is
+  not executable runs with `bash`.
+- **How the agent learns it:** a managed `CLAUDE.md`, rendered from the
+  same list and mounted read-only at `/etc/claude-code/CLAUDE.md`, next to
+  the managed settings. It says where each kind that is on goes, that it
+  runs in a sandbox, that a hook decides nothing, and that a `statusLine`
+  or `hooks` entry in the agent's own settings does not run, but for the
+  case below. With a kind on, writing the file turns the tool on: it runs
+  at its next call, with no restart, no playbook run and no step by a
+  person.
+- **A person's own status line first:** for the status line only, the
+  wrapper first runs the `statusLine` command from the user's or the
+  project's settings, in Claude Code's order, under `bwrap` as well; the
+  agent's `/work/.agentbox/tools/statusline` is the fallback. So a status
+  line set the way Claude Code documents it works, and the agent cannot
+  override it: Claude's Edit tool is denied those settings. For hooks the
+  wrapper would have to repeat Claude Code's events and matchers, so they
+  have the directory only.
 - **Profiles:** the whole filesystem read-only for the status line;
   `/work` writable, as for sandboxed commands, for hooks that act, such as
   a formatter after an edit.
@@ -1889,6 +1916,13 @@ allowed. It runs the agent's script for that event, from a fixed place in
 - **A timeout** on every call.
 - **What comes back:** text only. Exit code 2 and the decision fields of a
   hook's output are dropped.
+- **No new image.** The wrapper is rendered to `/etc/agentbox/` and
+  mounted read-only, as the managed settings are, and `bwrap` is already
+  in the image for Claude Code's own sandbox. A tool the agent writes
+  needs nothing; a change to the list needs a playbook run with
+  `--tags agentbox`. A program a tool needs that the image lacks, such as
+  `jq` for a status line, comes through `agentbox_apt_packages_extra` and
+  a new image tag, once for each program.
 
 **Which commands it would cover:**
 
@@ -1898,7 +1932,9 @@ allowed. It runs the agent's script for that event, from a fixed place in
 | Hooks that watch or act: `PostToolUse`, `SessionEnd`, `PreCompact`, `Notification` | Yes | No new power: what they do, sandboxed Bash can do |
 | Hooks that add context: `SessionStart`, `additionalContext` | Probably | Only the agent's own text in its own context; to be looked at |
 | Hooks that decide: `PreToolUse` "allow", `PermissionRequest`, `UserPromptSubmit`, `Stop` "block" | Only as observers | A sandbox does not stop a decision: such a hook could approve its own calls in manual mode, add hidden context to a person's prompt, or keep an `--auto` session from stopping |
-| stdio MCP servers | Later, maybe | stdin and stdout pass through `bwrap` as a status line's do |
+| stdio MCP servers | Later, maybe | stdin and stdout pass through `bwrap` as a status line's do. A server has to be named in advance, and `managed-mcp.json` is exclusive, so rather one managed server that offers the tools it finds under `/work/.agentbox/tools/mcp/`; its tool calls still go through Claude Code's permissions |
+| `fileSuggestion`, the command behind `@` file completion | Maybe, read-only as the status line | If Claude Code 2.1.336 has the setting; not checked |
+| Prompt and agent hooks, where a model judges | No | No command to wrap, and they decide |
 | Mods and plugins | No | The managed settings cannot send a plugin's hooks to the wrapper |
 
 A tool that has to run outside the sandbox, such as a hook that decides,
@@ -1915,8 +1951,40 @@ collection has no variable yet either (Decision 20).
   untested.
 - **A managed `statusLine` with `allowManagedHooksOnly`.** Expected to
   run, since managed hooks are allowed; untested.
-- **The cost.** One `bwrap` start for each call, and `PreToolUse` fires
-  on every tool call. A few milliseconds are expected; not measured.
+- **The managed `CLAUDE.md`.** That Claude Code 2.1.336 reads
+  `/etc/claude-code/CLAUDE.md` in the container, and what it costs in
+  every session's context, are untested.
+- **A changed list in a running session.** The playbook renders the
+  managed settings again; a session started before is expected to keep
+  the old ones until it is started again. Not tested.
+- **The cost.** One `bwrap` start for each call: the status line runs at
+  most every 300 ms while Claude answers, by Claude Code's documentation,
+  not checked against 2.1.336, and `PreToolUse` fires on every tool call.
+  On the maintainer's workstation, not in the container (bubblewrap
+  0.6.1, kernel 5.15, 300 runs each), a start under `bwrap` cost about
+  10 to 14 ms of CPU, nearly all of it kernel time; a status line script
+  with one `jq` call about 25 ms alone and 37 ms under `bwrap`. While
+  Claude answers that would be about a tenth of one CPU, of the 1.5 a
+  session has by default, and nothing while it is idle. In the container
+  on the VM, not measured. A wrapper that runs no `bwrap` for a kind with
+  no tool, and repeats a status line's last output while it is younger
+  than a second, would cost less.
+- **Where the agent may write skills, slash commands and subagents.**
+  Claude's Edit tool is denied `/work/.claude/**`, so a project's own are
+  expected to be out of its reach; in the state directory only
+  `settings.json` and the login are denied, so `skills/`, `commands/` and
+  `agents/` there are expected to be writable. Neither is tested.
+- **The `!` lines of a slash command**, which run before its prompt:
+  whether they run in the inner sandbox is untested.
+- **Matchers.** Claude Code lets a hook name the tools it applies to,
+  only `Edit|Write` for a formatter, for one. The managed settings would
+  register each event with no matcher, so every tool in
+  `tools/hooks/<Event>/` would run after every tool call and have to
+  check the tool name on its stdin itself, at the cost of one `bwrap`
+  start each time. A subdirectory for each tool name, such as
+  `tools/hooks/PostToolUse/Edit/`, which the wrapper checks before it
+  starts `bwrap`, or a matcher in `agentbox_agent_tools`, would avoid
+  that; which one is open.
 - **The network argument.** That the container's network, with the
   credentials file and `/run/agentbox` hidden, gives a tool no more reach
   than a sandboxed command has is reasoning, not a test.
@@ -1924,9 +1992,9 @@ collection has no variable yet either (Decision 20).
 - **A status line can lie.** It could show something that looks like a
   notice from Claude Code, a wrong permission mode for one. Accepted if
   the README says so.
-- **One for every project.** There is one managed settings file, so the
-  wrapper is on in every session or in none. Each project brings its own
-  scripts in `/work`, so that is not expected to matter.
+- **One list for every project.** There is one managed settings file, so
+  a kind is on in every session or in none. Each project brings its own
+  tools in `/work`, so that is not expected to matter.
 - **Can the agent write `/work/.mcp.json`?** This matters with or without
   the wrapper. The managed settings deny Claude's Edit tool only
   `/work/.claude/**`, and sandboxed commands may write in `/work`;
@@ -1937,13 +2005,16 @@ collection has no variable yet either (Decision 20).
   is the same kind of gap as the mods in Known unknowns 4. In a linked
   session `managed-mcp.json` turns a project's `.mcp.json` off.
 
-**Done would mean:** a status line the agent wrote, in `/work`, shown at
-the next redraw without anyone's step; the release tests showing that the
-script cannot read the credentials file or the tokens, cannot write in
-the read-only profile, reaches no host Squid denies, and that a
-`core.fsmonitor` in `/work/.git/config` run by its `git` stays inside the
-sandbox; a hook's decision seen to be dropped; the `.mcp.json` question
-answered; and a decision next to Decision 20.
+**Done would mean:** with `statusline` on, a status line the agent wrote
+in `/work/.agentbox/tools/`, shown at the next redraw without anyone's
+step, and a person's own `statusLine` shown in its place; the agent
+finding the place from the managed `CLAUDE.md` alone; the release tests
+showing that a tool cannot read the credentials file or the tokens,
+cannot write in the read-only profile, reaches no host Squid denies, and
+that a `core.fsmonitor` in `/work/.git/config` run by its `git` stays
+inside the sandbox; a hook's decision seen to be dropped; the cost
+measured on the VM; the `.mcp.json` question answered; and a decision
+next to Decision 20.
 
 ---
 

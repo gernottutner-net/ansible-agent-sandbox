@@ -176,11 +176,11 @@ wrapper sits below it:
 | Claude Code | 40–370 | 120–360 |
 | The wrapper | 430–710 | 120–250 |
 | `bwrap`, for each call | 770–1250 | 120–455 |
-| The agent's scripts, inside `bwrap` | 786–1234 | 300–380 |
+| The agent's tools, inside `bwrap` | 786–1234 | 300–380 |
 | Without the wrapper | 20–1270 | 500–612 |
 
-The arrow Claude writes the scripts along runs at y 340 in the
-`agentbox` colour; what comes back runs at y 420 from the scripts to the
+The arrow Claude writes the tools along runs at y 340 in the
+`agentbox` colour, with the managed `CLAUDE.md` named below it; what comes back runs at y 420 from the scripts to the
 bottom of the Claude Code box at x 205.
 
 ## Changing a diagram

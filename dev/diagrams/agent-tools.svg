@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 660" width="1290" height="660" role="img" aria-label="Planned, not built: tools the agent writes for itself. Claude Code starts a status line or a hook from the managed settings, which point to a fixed wrapper, reviewed once and mounted read-only. The wrapper runs the agent's script from /work/.agentbox/ under bwrap: the filesystem read-only, or /work writable for acting hooks; the credentials file and /run/agentbox hidden; the container's network, so Squid's allowlist; a timeout. Only text comes back; exit code 2 and decisions are dropped. Without the wrapper, allowManagedHooksOnly drops such a tool, and lifting it would run the script outside bubblewrap with the login readable.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 660" width="1290" height="660" role="img" aria-label="Planned, not built: tools the agent writes for itself. Claude Code starts a status line or a hook from the managed settings, which name the wrapper agentbox-tool with the tool's kind, for the kinds turned on in agentbox_agent_tools. The wrapper, reviewed once and mounted read-only, runs the agent's tool from /work/.agentbox/tools/ under bwrap: the filesystem read-only, or /work writable for acting hooks; the credentials file and /run/agentbox hidden; the container's network, so Squid's allowlist; a timeout. A managed CLAUDE.md tells the agent where its tools go. Only text comes back; exit code 2 and decisions are dropped. Without the wrapper, allowManagedHooksOnly drops such a tool, and lifting it would run the script outside bubblewrap with the login readable.">
 <style>
 svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
 @media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
@@ -51,17 +51,17 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <text class="m" x="56" y="230">hooks: PostToolUse, SessionEnd,</text>
   <text class="m" x="56" y="246">PreCompact, Notification, …</text>
   <text class="lab" x="56" y="276">MANAGED SETTINGS, READ-ONLY</text>
-  <text class="m" x="56" y="296">statusLine → the wrapper</text>
-  <text class="m" x="56" y="312">one hook per event → the wrapper</text>
+  <text class="m" x="56" y="296">statusLine → agentbox-tool statusline</text>
+  <text class="m" x="56" y="312">&lt;Event&gt; → agentbox-tool &lt;Event&gt;</text>
   <text class="m" x="56" y="328">allowManagedHooksOnly: true</text>
-  <text class="sub small" x="56" y="346">stays: nothing else is started</text>
+  <text class="sub small" x="56" y="346">only the kinds in agentbox_agent_tools</text>
 </g>
 
 <!-- Wrapper -->
 <g data-part="wrapper">
   <rect class="frame b-box" x="430" y="120" width="280" height="130" rx="6"/>
-  <text class="h" x="446" y="144">The wrapper</text>
-  <text class="sub" x="446" y="161">reviewed once, shipped by agentbox</text>
+  <text class="h" x="446" y="144">agentbox-tool &lt;kind&gt;</text>
+  <text class="sub" x="446" y="161">the wrapper, reviewed once, no new image</text>
   <text class="m" x="446" y="184">/etc/agentbox/ → mounted :ro</text>
   <text x="446" y="206">picks the profile, starts bwrap,</text>
   <text x="446" y="224">filters what comes back</text>
@@ -73,7 +73,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <g data-part="bwrap">
   <rect class="frame b-ok" x="770" y="120" width="480" height="335" rx="6"/>
   <text class="h c-ok" x="786" y="144">bwrap, for each call</text>
-  <text class="sub" x="786" y="161">the agent's script runs here, and only here</text>
+  <text class="sub" x="786" y="161">the agent's tool runs here, and only here</text>
   <text x="786" y="190">Filesystem read-only: the status line</text>
   <text x="786" y="208">/work writable: acting hooks, as for sandboxed Bash</text>
   <text x="786" y="226">The credentials file hidden</text>
@@ -81,11 +81,11 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <text x="786" y="262">Network: the container's own, so Squid's allowlist</text>
   <text x="786" y="280">A timeout on every call</text>
   <rect class="frame b-mu" x="786" y="300" width="448" height="80" rx="6"/>
-  <text class="h" x="802" y="324">The agent's scripts</text>
-  <text class="m" x="802" y="344">/work/.agentbox/statusline</text>
-  <text class="m" x="802" y="360">/work/.agentbox/hooks/&lt;Event&gt;/*</text>
-  <text class="sub small" x="1030" y="344">written and changed</text>
-  <text class="sub small" x="1030" y="360">by the agent, at any time</text>
+  <text class="h" x="802" y="324">The agent's tools</text>
+  <text class="m" x="802" y="344">/work/.agentbox/tools/statusline</text>
+  <text class="m" x="802" y="360">/work/.agentbox/tools/hooks/&lt;Event&gt;/*</text>
+  <text class="sub small" x="1080" y="344">written and changed</text>
+  <text class="sub small" x="1080" y="360">by the agent, at any time</text>
 </g>
 <path class="l-ok" d="M710,185 H768" marker-end="url(#ah-ok)"/>
 <text class="sub small" x="718" y="177">starts</text>
@@ -93,6 +93,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <!-- Claude writes the scripts -->
 <path class="l-box" d="M370,340 H784" marker-end="url(#ah-box)"/>
 <text class="c-box" x="420" y="332">Claude writes them: Write tool, sandboxed Bash</text>
+<text class="c-box small" x="420" y="356">the managed CLAUDE.md says where</text>
 
 <!-- What comes back -->
 <path class="l-ok" d="M786,420 H205 V362" marker-end="url(#ah-ok)"/>
