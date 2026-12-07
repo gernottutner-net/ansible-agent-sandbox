@@ -67,6 +67,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [An API key for unattended runs](#an-api-key-for-unattended-runs)
   - [Unattended starts](#unattended-starts)
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
+  - [VDI disks with discard](#vdi-disks-with-discard)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -1752,7 +1753,7 @@ Features that may come, recorded so the reasoning is not lost. None is
 scheduled, and none is a decision until it moves to
 [Decisions](#decisions). Each says what already exists, what is missing
 and what would settle it. Most would be an extension (see
-[Core and extensions](#core-and-extensions)); the one that says otherwise
+[Core and extensions](#core-and-extensions)); those that say otherwise
 would change the core.
 
 ### An API key for unattended runs
@@ -2035,6 +2036,45 @@ that a `core.fsmonitor` in `/work/.git/config` run by its `git` stays
 inside the sandbox; a hook's decision seen to be dropped; the cost
 measured on the VM; the `.mcp.json` question answered; and a decision
 next to Decision 20.
+
+### VDI disks with discard
+
+The role converts Debian's cloud image to a `monolithicSparse` VMDK and
+attaches it with discard off ([docs/virtualbox.md](virtualbox.md),
+"Provisioning"). So blocks the guest frees never go back to the host, and
+the rolling snapshot's differencing image holds every block written since
+the baseline: on the maintainer's working VM, 8.6 GB after a week with
+three image builds, while the guest used 10 GB of its disk in all.
+Removing old image tags, or re-baselining, frees nothing on the host. Why
+VMDK was chosen is not recorded.
+
+*Planned; nothing is built.* It would change the core: the
+`virtualbox_vm` role.
+
+**The design.** New VMs get a VDI disk, converted with
+`qemu-img convert -O vdi`, attached with `--discard on`, and the guest
+runs `fstrim`. By VirtualBox's manual, discard and
+`modifymedium --compact` work on VDI only, and `modifymedium --resize`,
+which refuses VMDK, works on VDI too; not tested here. Existing VMs keep
+their VMDK.
+
+**What is open:**
+
+- **Discard and snapshots.** Whether a `fstrim` in the guest shrinks a
+  snapshot's differencing image, or only a disk without snapshots, is not
+  known. With the one rolling snapshot that `take` keeps, a VM almost
+  always has one.
+- **`fstrim` in the guest.** Whether Debian's cloud image turns on
+  `fstrim.timer`, or the role has to.
+- **Existing VMs.** Whether to document a conversion by hand, with the VM
+  off, or leave a rebuild as the way to VDI.
+
+Issue #30.
+
+**Done would mean:** a new VM with a VDI disk passing the release tests;
+the host-side size of the base disk and of a differencing image measured
+before and after data was written, deleted and trimmed; `--compact` tried;
+and `docs/virtualbox.md` saying what a user can expect.
 
 ---
 

@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-07
+
+#### Added
+
+- `docs/design.md`, "Possible features": "VDI disks with discard", planned, issue #30. The VMDK disk is attached with discard off, so blocks the guest frees never go back to the host, and the rolling snapshot's differencing image only grows; VDI with `--discard on` and `fstrim` might change that. What is open: whether discard reaches a snapshot's differencing image, `fstrim` in the guest, and existing VMs. The section's intro now speaks of the features that would change the core in the plural.
+
 ## [0.12.0] - 2026-12-07 — I love status lines
 
 ### 2026-12-07
