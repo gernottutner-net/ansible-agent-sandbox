@@ -2068,6 +2068,10 @@ their VMDK.
   `fstrim.timer`, or the role has to.
 - **Existing VMs.** Whether to document a conversion by hand, with the VM
   off, or leave a rebuild as the way to VDI.
+- **Housekeeping in the README.** What grows on a VM, how to see it and
+  what to do about it is scattered over `docs/virtualbox.md` and the
+  README. A chapter waits for this feature, which decides what removing
+  old image tags or re-baselining frees on the host. Issue #31.
 
 Issue #30.
 
