@@ -45,6 +45,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Getting a project in](#getting-a-project-in)
   - [Repository tokens](#repository-tokens)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
+  - [A status line](#a-status-line)
   - [Agent Intercom](#agent-intercom)
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
@@ -254,9 +255,9 @@ playbooks of your own needed. Then adapt it:
 - `group_vars/all.yml`: sudo for the `ansible` account cloud-init creates.
 - `group_vars/agent_sandbox.yml`: the policy: the allowlist, the limits
   (memory, CPUs, processes), the image tag and Claude Code's version, the
-  image's packages ([Software in the image](#software-in-the-image)), and
+  image's packages ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
-  credentials there.
+  credentials there, and optionally a [status line](#a-status-line).
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
@@ -896,7 +897,9 @@ No hook or mod loads unless it comes from the managed settings, which
 define none: not the user's, not a project's or a plugin's, and not a mod
 Claude writes. Such a mod would otherwise turn on without asking in
 `--auto` and in auto mode, and run outside the sandbox, where it can read
-the login.
+the login. The same goes for a status line: one in your or a project's
+settings does not show, and nothing says why. The managed settings can
+carry one: see [A status line](#a-status-line).
 
 Deny rules keep Claude's Read and Edit tools off the login and the
 settings. Commands you type yourself at Claude Code's `!` prompt are not
@@ -913,6 +916,40 @@ podman top agentbox-<project> pid ppid args | cut -c1-80
 PID 1 is `/run/podman-init`, `claude` its child, and the command runs below
 a `bwrap --new-session …` pair. `[bwrap]` in brackets would be a zombie;
 the launcher's `--init` reaps them.
+
+### A status line
+
+Claude Code's status line, the line under the prompt, is the output of a
+command that Claude Code runs itself. The sandbox shows one only from the
+managed settings, so it comes from your inventory, in
+`group_vars/agent_sandbox.yml`:
+
+```yaml
+agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
+  grep -o '"display_name":"[^"]*"' | cut -d'"' -f4
+```
+
+The command gets the session's details as JSON on stdin: the model, the
+directory, Claude Code's version, the cost and the context window, among
+others. It runs in the session's container, as `dev`, in `/work`, and
+**outside Claude Code's sandbox: it can read the login.** So:
+
+- Review the command, as you would a script you run with the login.
+- Write the whole command into the variable. Never point it at a script
+  in `/work` or in Claude Code's state directory: Claude can change both,
+  and the next redraw would run its version, outside the sandbox.
+- Nor run `git` in `/work` from it: git reads the repository's
+  `.git/config`, which Claude can write, and runs commands named there,
+  such as `core.fsmonitor`. A branch name can be read from `.git/HEAD`
+  instead.
+- The image has no `jq`. A program the command needs that the image
+  lacks comes through `agentbox_apt_packages_extra` and a new tag
+  ([Software in the image](#software-in-the-image)).
+
+Apply it with `sandbox --tags agentbox`. A session started after that
+shows it; one already running keeps what it started with. Empty, the
+default, there is no status line. `agentbox_claude_status_line` needs a
+release after v0.11.0; an earlier one ignores it.
 
 ### Agent Intercom
 
@@ -1105,6 +1142,9 @@ from the container lands in a sudo-less account. It does not:
   process's environment, nor the login, which Claude Code's sandbox denies
   them as a file. So a credential never goes into the environment or onto a
   command line.
+- **sandbox the [status line](#a-status-line).** Claude Code runs it
+  itself, outside its sandbox, where it can read the login: what it runs
+  is on whoever sets it.
 - **keep a repository token from commands.** git is a command, so every
   command Claude runs can read the project's token; its scope is the
   limit ([Repository tokens](#repository-tokens)).

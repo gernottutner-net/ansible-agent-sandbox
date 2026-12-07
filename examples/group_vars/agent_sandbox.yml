@@ -52,6 +52,12 @@ agentbox_claude_code_version: "2.1.336"
 #   - python3-venv            # Python is there; venv and pip are not
 #   - jq
 
+# Claude Code's status line. Claude Code runs it outside its sandbox, where it
+# can read the login: write the whole command here, reviewed, never a path to
+# a script the agent could change. Read the README, "A status line", first.
+# agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
+#   grep -o '"display_name":"[^"]*"' | cut -d'"' -f4
+
 # Claude Code's own switches, set in every session. Telemetry and error
 # reporting off: their hosts are not on the allowlist, and without the
 # attempts the TCP_DENIED lines show only hosts that matter.

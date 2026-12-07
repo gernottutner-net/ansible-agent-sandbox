@@ -10,8 +10,8 @@ the release test of `v0.8.0`, the test of Claude Code's temp
 directory in `/work`, the shortened release test of `v0.9.0`, the test
 of the temp directory without `mkdir` (issue #24), the shortened
 release test of `v0.9.1`, the test of repository tokens per
-repository (issue #25), and the release tests of `v0.10.0` and
-`v0.11.0`.
+repository (issue #25), the release tests of `v0.10.0` and
+`v0.11.0`, and the test of the status line slot (issue #28).
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -84,6 +84,7 @@ led to.
   - [Extra packages on the upgraded VM](#extra-packages-on-the-upgraded-vm)
   - [Steps 1 to 9 for v0.11.0](#steps-1-to-9-for-v0110)
   - [Observations of v0.11.0](#observations-of-v0110)
+- [The status line slot, issue #28](#the-status-line-slot-issue-28)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1499,6 +1500,31 @@ submodule, unchanged since `v0.10.0`, did not run.
    [Repository tokens](../README.md#repository-tokens) already says to
    set an upstream in `agentbox <project> bash`.
 
+## The status line slot, issue #28
+
+On 2026-12-07, after `v0.11.0`, for issue #28, with Claude Code 2.1.336
+and the working tree on `f527d48`, installed into a scratch directory
+with `ansible-galaxy collection install` and `ANSIBLE_COLLECTIONS_PATH`.
+Not a release test. A new VM `rt-vm`, at 4 GB, set up as for
+[v0.3.0](#the-run-on-a-vm-of-its-own) from the working tree's
+`examples/`, without repository tokens; a project `rt-sl`, logged in by
+the maintainer, its sessions started with `--tmux --no-editor` and read
+with `tmux capture-pane`. The test commands, set with `-e`, wrote their
+stdin to `/tmp` in the container or tested whether the login was
+readable, without printing it.
+
+| Test | Result |
+|---|---|
+| `provision`; `sandbox`, the variable empty | `changed=15`; `changed=34` |
+| `sandbox --check --diff` with a status line set | `changed=1`: the managed settings, with exactly the `statusLine` key, `type` `command` |
+| The same without `--check`, then again | `changed=1`, then `changed=0` |
+| A new session | the status line under the prompt, with `allowManagedHooksOnly` on: run as `dev`, in `/work`; on stdin one line of JSON, with `session_id`, `transcript_path`, `cwd`, `model` with `id` and `display_name`, `workspace`, `version`, `cost`, `context_window` and more |
+| A second command deployed while that session ran | the session kept the first: its `/etc/claude-code/managed-settings.json` without the new command, its status line unchanged |
+| A new session after `/exit` | the second command: the login readable to it |
+| The example's command from `examples/group_vars/agent_sandbox.yml` | `Opus 5.5` |
+| The variable empty again, `--check --diff`, then the run | the `statusLine` key removed, `changed=1`; the file's SHA-256 the same as after the first run |
+| `sandbox --check --diff` from `f527d48`, without the change | `changed=0`: empty, the managed settings render as before |
+
 ## Not covered yet
 
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
@@ -1556,6 +1582,9 @@ submodule, unchanged since `v0.10.0`, did not run.
 - Linked sessions: a broker restart with sessions open, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](design.md#what-is-open)).
+- The status line slot (issue #28) in a release test; which status line
+  shows when a project's settings set one beside the managed settings'
+  (the managed one is expected to).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

@@ -93,6 +93,13 @@ egress_allowlist: []
 agentbox_managed_settings_path: /etc/agentbox/managed-settings.json
 agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 
+# Claude Code's status line, a shell command rendered into the managed settings
+# as statusLine. Claude Code runs it itself, outside its sandbox, with the login
+# readable: review it, and write the whole command here, never a path to a
+# script in /work or the state directory, which the agent can change. Empty, no
+# status line. See the README, "A status line".
+agentbox_claude_status_line: ""
+
 # Repository tokens, per project: where the git_token playbook fetches each
 # one on the controller, with `git credential fill`, and how long it stays on
 # the VM. The inventory names where a token is, never what it is. See

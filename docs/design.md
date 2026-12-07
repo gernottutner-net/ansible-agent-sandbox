@@ -424,7 +424,10 @@ open; without one, both are rejected.
   `allowManagedHooksOnly`, so no hook or mod loads but from the managed
   settings, which define none, and `defaultMode: default`, so an
   interactive session starts in manual mode ([Decisions](#decisions) 20
-  and 21). None of it is in the image, so policy and allowlist changes need no
+  and 21). With `agentbox_claude_status_line` set, a `statusLine` with
+  that command, which runs outside the inner sandbox
+  ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
+  None of it is in the image, so policy and allowlist changes need no
   rebuild. The reasoning is in [Decisions](#decisions) 13 and 14.
 - **The launcher**, `/usr/local/bin/agentbox`, described under
   [The launcher contract](#the-launcher-contract). The run policy is
@@ -515,7 +518,9 @@ as it was, so the tag stays; set, it is part of the recipe and takes a new
 inventory's own list, a single value; the additive `__<ext>` variables
 planned for extensions ([Extension points](#extension-points) 1) are a
 different thing, and an extension that needs software builds an image of
-its own (point 3).
+its own (point 3). `agentbox_claude_status_line`, commented out in the
+example, is the status line's command, rendered into the managed
+settings; empty, they render as before. See the README, "A status line".
 
 Notes on the allowlist:
 
@@ -1859,6 +1864,17 @@ run, and would also let hooks from the user, a project or a plugin run
 again, and the mods Claude writes, which turn on without asking in bypass
 and auto mode ([Known unknowns](#known-unknowns) 4).
 
+**The status line today** is a slot in the managed settings:
+`agentbox_claude_status_line`, empty by default, is rendered as their
+`statusLine`. The command comes from the inventory, so the agent cannot
+change it, and whoever sets it reviews it: it runs outside the inner
+sandbox, as `dev` in `/work`, and can read the login. A managed
+`statusLine` runs with `allowManagedHooksOnly`; a session started before
+the playbook run keeps the old one (both seen 2026-12-07 with 2.1.336,
+[docs/release-tests.md](release-tests.md#the-status-line-slot-issue-28)).
+It shows a person's status line, not one the agent writes; that is what
+the wrapper below is for. Issue #28.
+
 Scripts, skills, slash commands and subagents that the agent writes are
 expected to work without more: Claude runs their commands through Bash,
 in the inner sandbox. That is reasoning, not a test, and where the agent
@@ -1920,7 +1936,9 @@ from a fixed place in `/work`, under `bwrap`, and passes stdin through:
   mounted read-only, as the managed settings are, and `bwrap` is already
   in the image for Claude Code's own sandbox. A tool the agent writes
   needs nothing; a change to the list needs a playbook run with
-  `--tags agentbox`. A program a tool needs that the image lacks, such as
+  `--tags agentbox`, and takes effect in sessions started after it: a
+  running one keeps the managed settings it started with, as seen with
+  the status line slot. A program a tool needs that the image lacks, such as
   `jq` for a status line, comes through `agentbox_apt_packages_extra` and
   a new image tag, once for each program.
 
@@ -1949,14 +1967,13 @@ collection has no variable yet either (Decision 20).
   `enableWeakerNestedSandbox` does. Whether `bwrap` with these flags
   works there, started by Claude Code and not by its sandbox, is
   untested.
-- **A managed `statusLine` with `allowManagedHooksOnly`.** Expected to
-  run, since managed hooks are allowed; untested.
+- **The slot and the wrapper.** Both need the one managed `statusLine`.
+  With the wrapper, the slot's command could become the person's own
+  status line, which the wrapper runs first; whether under `bwrap` as
+  well, or as it runs today, is open.
 - **The managed `CLAUDE.md`.** That Claude Code 2.1.336 reads
   `/etc/claude-code/CLAUDE.md` in the container, and what it costs in
   every session's context, are untested.
-- **A changed list in a running session.** The playbook renders the
-  managed settings again; a session started before is expected to keep
-  the old ones until it is started again. Not tested.
 - **The cost.** One `bwrap` start for each call: the status line runs at
   most every 300 ms while Claude answers, by Claude Code's documentation,
   not checked against 2.1.336, and `PreToolUse` fires on every tool call.

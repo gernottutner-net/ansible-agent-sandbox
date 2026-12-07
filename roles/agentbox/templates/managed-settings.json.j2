@@ -26,6 +26,9 @@
     writes would otherwise turn on without asking in bypass and auto mode
     and run outside the Bash sandbox (seen with 2.1.323). Built-in plugins
     still load.
+  - With agentbox_claude_status_line set: the status line, a command from the
+    inventory, which Claude Code runs outside the Bash sandbox. Empty, the key
+    is not rendered.
   - Interactive sessions start in manual mode, not auto mode, which became
     Claude Code's default; --auto still runs in bypass mode.
   - With agentbox_peer_links set: the peer tool needs no approval, since the
@@ -67,6 +70,11 @@
     ],
   },
 } %}
+{% if agentbox_claude_status_line | length > 0 %}
+{%   set settings = settings | combine({
+       'statusLine': {'type': 'command', 'command': agentbox_claude_status_line},
+     }) %}
+{% endif %}
 {% if agentbox_peer_links %}
 {%   set settings = settings | combine({
        'allowAllClaudeAiMcps': true,
