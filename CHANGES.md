@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07 — I love status lines
+
 ### 2026-12-07
 
 #### Added
@@ -16,6 +18,7 @@ level.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.12.0`. README "A status line": `agentbox_claude_status_line` needs v0.12.0 or later.
 - `docs/design.md`, "Tools the agent writes for itself", "What is open": the question whether the agent can write `/work/.mcp.json` links issue #29.
 - `docs/design.md`, "Tools the agent writes for itself": generalised from the status line to *agent tools*, of which the status line is one kind and a hook for one event another. The wrapper is `agentbox-tool <kind>`; the tools go under `/work/.agentbox/tools/`; the inventory list `agentbox_agent_tools`, empty by default, says which kinds the managed settings register; a managed `CLAUDE.md`, rendered from the same list, tells the agent where its tools go; a `statusLine` in the user's or the project's settings runs first, under `bwrap` as well; the wrapper is mounted from `/etc/agentbox/`, so neither it nor a tool needs a new image. "What is open" adds the managed `CLAUDE.md` in the container, a changed list in a running session, matchers for hooks, where the agent may write skills, slash commands and subagents, and whether a slash command's `!` lines run in the inner sandbox; "The cost" gets the measurements from the maintainer's workstation. That the agent's skills and slash commands work without more is now marked as reasoning, not a test. The table of what the wrapper would cover adds `fileSuggestion` as a possible kind and prompt and agent hooks as out, and puts stdio MCP servers behind one managed server instead of a kind for each. The diagram and its layout in `dev/diagrams.md` follow.
 - `docs/release-tests.md`, observation 2 of `v0.11.0`: the `.git/config` that Claude could not write is put beside the earlier release tests, as in `v0.2.0` and `v0.8.0` and unlike in `v0.3.0`, `v0.4.0`, `v0.7.0` and `v0.10.0`, with links; that the working directory decides it stays a guess. "Not covered yet" keeps one item on it, with `v0.10.0` and `v0.11.0` added, instead of a second one. README "Repository tokens" no longer counts the release tests, which its count had fallen behind; the advice to set git configuration in `agentbox <project> bash` stays.

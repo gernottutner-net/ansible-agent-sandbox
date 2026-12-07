@@ -105,12 +105,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.11.0
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.12.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.11.0`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.12.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -128,7 +128,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.11.0
+    version: v0.12.0
 ```
 
 ## Updating the collection
@@ -149,7 +149,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.11.0
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.12.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -948,8 +948,8 @@ others. It runs in the session's container, as `dev`, in `/work`, and
 
 Apply it with `sandbox --tags agentbox`. A session started after that
 shows it; one already running keeps what it started with. Empty, the
-default, there is no status line. `agentbox_claude_status_line` needs a
-release after v0.11.0; an earlier one ignores it.
+default, there is no status line. `agentbox_claude_status_line` needs
+v0.12.0 or later; an earlier release ignores it.
 
 ### Agent Intercom
 
