@@ -2004,6 +2004,7 @@ collection has no variable yet either (Decision 20).
   but whether bypass or auto mode skips that is untested. If it does, it
   is the same kind of gap as the mods in Known unknowns 4. In a linked
   session `managed-mcp.json` turns a project's `.mcp.json` off.
+  Issue #29.
 
 **Done would mean:** with `statusline` on, a status line the agent wrote
 in `/work/.agentbox/tools/`, shown at the next redraw without anyone's
