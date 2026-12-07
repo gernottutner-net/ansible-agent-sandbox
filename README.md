@@ -946,6 +946,29 @@ others. It runs in the session's container, as `dev`, in `/work`, and
   lacks comes through `agentbox_apt_packages_extra` and a new tag
   ([Software in the image](#software-in-the-image)).
 
+With `jq` in the image, the command can show how full the context is:
+
+```yaml
+agentbox_claude_status_line: |-   # model and context, needs jq
+  jq -r '.context_window as $c
+    | ($c.current_usage // {}) as $u
+    | (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0)
+       + ($u.cache_read_input_tokens // 0)) as $used
+    | "\(.model.display_name // "?")  ctx: \($c.used_percentage // "--")%"
+      + if ($c.context_window_size // 0) > 0
+        then " (\($used * 100 / $c.context_window_size | floor)%"
+          + " of the full window)"
+        else "" end'
+```
+
+It shows, for example, `Opus 5.5  ctx: 12% (4% of the full window)`. The
+two numbers differ on purpose. Since Claude Code 2.1.336,
+`used_percentage` counts against the auto-compact window, 400k tokens by
+default on models with a 1M window, while `context_window_size` is still
+the full window. Compaction starts before the first number reaches 100%:
+Claude Code's documentation puts it at about 367k tokens. Both count input tokens only, the cached ones
+included.
+
 Apply it with `sandbox --tags agentbox`. A session started after that
 shows it; one already running keeps what it started with. Empty, the
 default, there is no status line. `agentbox_claude_status_line` needs
