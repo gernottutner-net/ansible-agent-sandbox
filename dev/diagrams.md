@@ -1,7 +1,7 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are two, both shown in
+without breaking them in some viewers. There are three, all shown in
 `docs/design.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
@@ -9,6 +9,9 @@ without breaking them in some viewers. There are two, both shown in
 - `docs/images/claude-code-image.svg`, under "`agentbox`: image, managed
   settings and launcher": how Claude Code gets into the image and into a
   session, and how an update replaces it.
+- `docs/images/agent-tools.svg`, under "Tools the agent writes for
+  itself": the planned wrapper that runs a status line or hook the agent
+  wrote in a sandbox of its own.
 
 ---
 
@@ -21,6 +24,7 @@ without breaking them in some viewers. There are two, both shown in
 - [The layout grid](#the-layout-grid)
   - [architecture.svg](#architecturesvg)
   - [claude-code-image.svg](#claude-code-imagesvg)
+  - [agent-tools.svg](#agent-toolssvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
 
@@ -120,7 +124,7 @@ blocked end, `chip` a small label box with a solid background.
 
 ## The layout grid
 
-Both diagrams are 1290 px wide and share the conventions below the
+All diagrams are 1290 px wide and share the conventions below the
 first table.
 
 ### architecture.svg
@@ -160,6 +164,24 @@ them for the arrows, and the update strip below the VM:
 The controller sits at x 20–225, y 130–330, and the VM at x 245–1050,
 y 90–860. Each build step names the host it needs, right-aligned, in the
 `egress_proxy` colour.
+
+### agent-tools.svg
+
+`viewBox="0 0 1290 660"`. The session container at x 20–1270, y 76–480,
+holds three boxes in a row, and the strip for the way without the
+wrapper sits below it:
+
+| Part | x | y |
+|---|---|---|
+| Claude Code | 40–370 | 120–360 |
+| The wrapper | 430–710 | 120–250 |
+| `bwrap`, for each call | 770–1250 | 120–455 |
+| The agent's scripts, inside `bwrap` | 786–1234 | 300–380 |
+| Without the wrapper | 20–1270 | 500–612 |
+
+The arrow Claude writes the scripts along runs at y 340 in the
+`agentbox` colour; what comes back runs at y 420 from the scripts to the
+bottom of the Claude Code box at x 205.
 
 ## Changing a diagram
 

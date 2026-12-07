@@ -66,6 +66,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
 - [Possible features](#possible-features)
   - [An API key for unattended runs](#an-api-key-for-unattended-runs)
   - [Unattended starts](#unattended-starts)
+  - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -1742,9 +1743,10 @@ on claude.ai. Restore the snapshot if anything else changed.
 
 Features that may come, recorded so the reasoning is not lost. None is
 scheduled, and none is a decision until it moves to
-[Decisions](#decisions). Each would be an extension (see
-[Core and extensions](#core-and-extensions)), and each says what already
-exists, what is missing and what would settle it.
+[Decisions](#decisions). Each says what already exists, what is missing
+and what would settle it. Most would be an extension (see
+[Core and extensions](#core-and-extensions)); the one that says otherwise
+would change the core.
 
 ### An API key for unattended runs
 
@@ -1841,6 +1843,107 @@ finishes a task in a project, leaves its output where the design says,
 stays within the limits and the allowlist, and is stopped by its time
 limit when it overruns; plus a decision that replaces or revises
 Decision 6.
+
+### Tools the agent writes for itself
+
+A status line or a hook is a command that Claude Code starts by itself,
+outside the inner sandbox, with the login readable.
+[Decisions](#decisions) 20 lets no such command run unless the managed
+settings define it, and they define none. So a status line script that a
+session's agent wrote, set in that project's `settings.json` under
+`~agent/.agentbox/<project>/`, does not run (seen by the maintainer). The
+setting is right to stop it: the agent can still change the script after
+anyone has read it, and the next redraw would run the new version outside
+the sandbox. Lifting `allowManagedHooksOnly` would let the status line
+run, and would also let hooks from the user, a project or a plugin run
+again, and the mods Claude writes, which turn on without asking in bypass
+and auto mode ([Known unknowns](#known-unknowns) 4).
+
+Scripts, skills and slash commands that the agent writes already work:
+Claude runs their commands through Bash, in the inner sandbox. Only what
+Claude Code starts by itself needs more.
+
+*Planned; nothing is built.* This would be in the core rather than an
+extension, since it changes the managed settings and the launcher.
+
+![Planned, not built. In the session container, Claude Code starts a status line or a hook from the read-only managed settings, which point to the wrapper, reviewed once, shipped by agentbox from /etc/agentbox/ and mounted read-only; allowManagedHooksOnly stays on. The wrapper picks a profile and starts bwrap for each call, which runs the agent's script from /work/.agentbox/: the filesystem read-only for the status line, /work writable for acting hooks, the credentials file and /run/agentbox hidden, the container's network, so Squid's allowlist, and a timeout. Claude writes the scripts with its Write tool or sandboxed Bash, at any time. Only text comes back: the status line's text, and a hook's output with exit code 2 and decisions dropped. Without the wrapper, allowManagedHooksOnly drops the tool today, and lifting it would run the script outside bubblewrap with the login readable. Hooks that decide and mods stay out either way.](images/agent-tools.svg)
+
+**The design.** A wrapper, reviewed once, is the only command the managed
+settings name: as `statusLine`, and as one hook for each event that is
+allowed. It runs the agent's script for that event, from a fixed place in
+`/work`, under `bwrap`, and passes stdin through:
+
+- **The script's place:** `/work/.agentbox/statusline` and
+  `/work/.agentbox/hooks/<Event>/`. Sandboxed commands can write and
+  `chmod` there; they cannot in the state directory, which is why an
+  agent cannot make a script there executable itself.
+- **Profiles:** the whole filesystem read-only for the status line;
+  `/work` writable, as for sandboxed commands, for hooks that act, such as
+  a formatter after an edit.
+- **Hidden in every profile:** the credentials file, and all of
+  `/run/agentbox`: the repository tokens, the peer socket and the editor's
+  socket.
+- **Network:** the container's own, so Squid's allowlist, which is the
+  inner sandbox's list as well. What made such a command dangerous was the
+  readable login, not the network.
+- **A timeout** on every call.
+- **What comes back:** text only. Exit code 2 and the decision fields of a
+  hook's output are dropped.
+
+**Which commands it would cover:**
+
+| Started by Claude Code | Covered | Why |
+|---|---|---|
+| `statusLine` | Yes | It only prints text |
+| Hooks that watch or act: `PostToolUse`, `SessionEnd`, `PreCompact`, `Notification` | Yes | No new power: what they do, sandboxed Bash can do |
+| Hooks that add context: `SessionStart`, `additionalContext` | Probably | Only the agent's own text in its own context; to be looked at |
+| Hooks that decide: `PreToolUse` "allow", `PermissionRequest`, `UserPromptSubmit`, `Stop` "block" | Only as observers | A sandbox does not stop a decision: such a hook could approve its own calls in manual mode, add hidden context to a person's prompt, or keep an `--auto` session from stopping |
+| stdio MCP servers | Later, maybe | stdin and stdout pass through `bwrap` as a status line's do |
+| Mods and plugins | No | The managed settings cannot send a plugin's hooks to the wrapper |
+
+A tool that has to run outside the sandbox, such as a hook that decides,
+would take the other way: the person reviews it on the controller, the
+role installs it read-only, and the managed settings name it. For that the
+collection has no variable yet either (Decision 20).
+
+**What is open:**
+
+- **Nested `bwrap` in the container.** The wrapper would bind the
+  container's `/proc` instead of mounting a new one, as
+  `enableWeakerNestedSandbox` does. Whether `bwrap` with these flags
+  works there, started by Claude Code and not by its sandbox, is
+  untested.
+- **A managed `statusLine` with `allowManagedHooksOnly`.** Expected to
+  run, since managed hooks are allowed; untested.
+- **The cost.** One `bwrap` start for each call, and `PreToolUse` fires
+  on every tool call. A few milliseconds are expected; not measured.
+- **The network argument.** That the container's network, with the
+  credentials file and `/run/agentbox` hidden, gives a tool no more reach
+  than a sandboxed command has is reasoning, not a test.
+- **Hooks that add context**, whether to allow them as they are.
+- **A status line can lie.** It could show something that looks like a
+  notice from Claude Code, a wrong permission mode for one. Accepted if
+  the README says so.
+- **One for every project.** There is one managed settings file, so the
+  wrapper is on in every session or in none. Each project brings its own
+  scripts in `/work`, so that is not expected to matter.
+- **Can the agent write `/work/.mcp.json`?** This matters with or without
+  the wrapper. The managed settings deny Claude's Edit tool only
+  `/work/.claude/**`, and sandboxed commands may write in `/work`;
+  whether Claude Code's sandbox keeps them from `.mcp.json` on its own is
+  not known. A project's MCP server is a command Claude Code starts itself,
+  outside the inner sandbox; it normally waits for a person's approval,
+  but whether bypass or auto mode skips that is untested. If it does, it
+  is the same kind of gap as the mods in Known unknowns 4. In a linked
+  session `managed-mcp.json` turns a project's `.mcp.json` off.
+
+**Done would mean:** a status line the agent wrote, in `/work`, shown at
+the next redraw without anyone's step; the release tests showing that the
+script cannot read the credentials file or the tokens, cannot write in
+the read-only profile, reaches no host Squid denies, and that a
+`core.fsmonitor` in `/work/.git/config` run by its `git` stays inside the
+sandbox; a hook's decision seen to be dropped; the `.mcp.json` question
+answered; and a decision next to Decision 20.
 
 ---
 

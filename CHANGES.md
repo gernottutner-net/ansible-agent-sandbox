@@ -7,6 +7,10 @@ level.
 
 ### 2026-12-07
 
+#### Added
+
+- `docs/design.md`, "Possible features": "Tools the agent writes for itself", planned. A status line or hook the agent wrote does not run under `allowManagedHooksOnly`, and lifting the setting would bring the mods back (Decision 20). The design: a wrapper, reviewed once and named by the managed settings, runs the agent's script from `/work/.agentbox/` under `bwrap`, with the credentials file and `/run/agentbox` hidden, the container's network and a timeout, and passes back text only, with a hook's decisions dropped; which commands it would cover; what is open, the question whether the agent can write `/work/.mcp.json`, which Claude Code would start outside the inner sandbox, included. The section's intro no longer says every possible feature would be an extension. New diagram `docs/images/agent-tools.svg`, with its source in `dev/diagrams/` and its layout in `dev/diagrams.md`.
+
 #### Changed
 
 - `docs/release-tests.md`, observation 2 of `v0.11.0`: the `.git/config` that Claude could not write is put beside the earlier release tests, as in `v0.2.0` and `v0.8.0` and unlike in `v0.3.0`, `v0.4.0`, `v0.7.0` and `v0.10.0`, with links; that the working directory decides it stays a guess. "Not covered yet" keeps one item on it, with `v0.10.0` and `v0.11.0` added, instead of a second one. README "Repository tokens" no longer counts the release tests, which its count had fallen behind; the advice to set git configuration in `agentbox <project> bash` stays.

@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 660" width="1290" height="660" role="img" aria-label="Planned, not built: tools the agent writes for itself. Claude Code starts a status line or a hook from the managed settings, which point to a fixed wrapper, reviewed once and mounted read-only. The wrapper runs the agent's script from /work/.agentbox/ under bwrap: the filesystem read-only, or /work writable for acting hooks; the credentials file and /run/agentbox hidden; the container's network, so Squid's allowlist; a timeout. Only text comes back; exit code 2 and decisions are dropped. Without the wrapper, allowManagedHooksOnly drops such a tool, and lifting it would run the script outside bubblewrap with the login readable.">
+<style>
+svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
+@media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12px;fill:var(--fg)}
+.bg{fill:var(--bg)}
+.ti{font-size:20px;font-weight:700}
+.h{font-size:14px;font-weight:650}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
+.sub{fill:var(--mu)}
+.lab{fill:var(--mu);font-size:10.5px;font-weight:650;letter-spacing:.08em}
+.small{font-size:10px}
+.frame{stroke-width:1.6}
+.b-pod{fill:var(--pod);fill-opacity:.06;stroke:var(--pod)}
+.b-box{fill:var(--box);fill-opacity:.07;stroke:var(--box)}
+.b-mu{fill:var(--mu);fill-opacity:.05;stroke:var(--mu)}
+.b-ok{fill:var(--ok);fill-opacity:.07;stroke:var(--ok)}
+.b-no{fill:var(--no);fill-opacity:.06;stroke:var(--no);stroke-dasharray:5 3}
+.c-pod{fill:var(--pod)}.c-box{fill:var(--box)}.c-ok{fill:var(--ok)}.c-no{fill:var(--no)}.c-mu{fill:var(--mu)}
+.l-ok{fill:none;stroke:var(--ok);stroke-width:2.2}
+.l-mu{fill:none;stroke:var(--mu);stroke-width:1.4}
+.l-box{fill:none;stroke:var(--box);stroke-width:1.8}
+.x{stroke:var(--no);stroke-width:2.6;stroke-linecap:round}
+</style>
+<defs>
+  <marker id="ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-ok"/></marker>
+  <marker id="ah-mu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-mu"/></marker>
+  <marker id="ah-box" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-box"/></marker>
+</defs>
+
+<rect class="bg" x="0" y="0" width="1290" height="660"/>
+
+<text class="ti" x="20" y="38">Tools the agent writes for itself</text>
+<text class="sub" x="20" y="58">Planned, not built: Claude Code starts them, a fixed wrapper puts each run in a sandbox of its own</text>
+
+<!-- Session container -->
+<g data-layer="container">
+  <rect class="frame b-pod" x="20" y="76" width="1250" height="404" rx="8"/>
+  <text class="h c-pod" x="36" y="100">Session container</text>
+  <text class="sub" x="170" y="100">one per project, as now</text>
+</g>
+
+<!-- Claude Code -->
+<g data-part="claude-code">
+  <rect class="frame b-box" x="40" y="120" width="330" height="240" rx="6"/>
+  <text class="h" x="56" y="144">Claude Code</text>
+  <text class="sub" x="56" y="161">outside bubblewrap, reads the login</text>
+  <text class="lab" x="56" y="190">STARTS BY ITSELF</text>
+  <text class="m" x="56" y="210">statusLine</text>
+  <text class="sub small" x="136" y="210">on every redraw</text>
+  <text class="m" x="56" y="230">hooks: PostToolUse, SessionEnd,</text>
+  <text class="m" x="56" y="246">PreCompact, Notification, …</text>
+  <text class="lab" x="56" y="276">MANAGED SETTINGS, READ-ONLY</text>
+  <text class="m" x="56" y="296">statusLine → the wrapper</text>
+  <text class="m" x="56" y="312">one hook per event → the wrapper</text>
+  <text class="m" x="56" y="328">allowManagedHooksOnly: true</text>
+  <text class="sub small" x="56" y="346">stays: nothing else is started</text>
+</g>
+
+<!-- Wrapper -->
+<g data-part="wrapper">
+  <rect class="frame b-box" x="430" y="120" width="280" height="130" rx="6"/>
+  <text class="h" x="446" y="144">The wrapper</text>
+  <text class="sub" x="446" y="161">reviewed once, shipped by agentbox</text>
+  <text class="m" x="446" y="184">/etc/agentbox/ → mounted :ro</text>
+  <text x="446" y="206">picks the profile, starts bwrap,</text>
+  <text x="446" y="224">filters what comes back</text>
+</g>
+<path class="l-mu" d="M370,190 H428" marker-end="url(#ah-mu)"/>
+<text class="sub small" x="380" y="182">runs</text>
+
+<!-- bwrap -->
+<g data-part="bwrap">
+  <rect class="frame b-ok" x="770" y="120" width="480" height="335" rx="6"/>
+  <text class="h c-ok" x="786" y="144">bwrap, for each call</text>
+  <text class="sub" x="786" y="161">the agent's script runs here, and only here</text>
+  <text x="786" y="190">Filesystem read-only: the status line</text>
+  <text x="786" y="208">/work writable: acting hooks, as for sandboxed Bash</text>
+  <text x="786" y="226">The credentials file hidden</text>
+  <text x="786" y="244">/run/agentbox hidden: tokens, peer and editor sockets</text>
+  <text x="786" y="262">Network: the container's own, so Squid's allowlist</text>
+  <text x="786" y="280">A timeout on every call</text>
+  <rect class="frame b-mu" x="786" y="300" width="448" height="80" rx="6"/>
+  <text class="h" x="802" y="324">The agent's scripts</text>
+  <text class="m" x="802" y="344">/work/.agentbox/statusline</text>
+  <text class="m" x="802" y="360">/work/.agentbox/hooks/&lt;Event&gt;/*</text>
+  <text class="sub small" x="1030" y="344">written and changed</text>
+  <text class="sub small" x="1030" y="360">by the agent, at any time</text>
+</g>
+<path class="l-ok" d="M710,185 H768" marker-end="url(#ah-ok)"/>
+<text class="sub small" x="718" y="177">starts</text>
+
+<!-- Claude writes the scripts -->
+<path class="l-box" d="M370,340 H784" marker-end="url(#ah-box)"/>
+<text class="c-box" x="420" y="332">Claude writes them: Write tool, sandboxed Bash</text>
+
+<!-- What comes back -->
+<path class="l-ok" d="M786,420 H205 V362" marker-end="url(#ah-ok)"/>
+<text x="230" y="440">Back: the status line's text; a hook's output, with exit code 2 and decisions dropped</text>
+
+<!-- Without the wrapper -->
+<g data-part="without">
+  <rect class="frame b-no" x="20" y="500" width="1250" height="112" rx="8"/>
+  <line class="x" x1="40" y1="518" x2="52" y2="530"/>
+  <line class="x" x1="52" y1="518" x2="40" y2="530"/>
+  <text class="h c-no" x="62" y="529">Without the wrapper</text>
+  <text x="40" y="554">Today: allowManagedHooksOnly drops a status line or hook from the user's or a project's settings; nothing runs.</text>
+  <text x="40" y="574">Lifting it instead: the script runs outside bubblewrap, with the login readable, and mods Claude writes turn on again.</text>
+  <text class="sub" x="40" y="594">Either way out: hooks that decide (PreToolUse allow, PermissionRequest, UserPromptSubmit, Stop block) and mods.</text>
+</g>
+
+<text class="sub small" x="20" y="640">docs/design.md, Possible features: Tools the agent writes for itself</text>
+</svg>
