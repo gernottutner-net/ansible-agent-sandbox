@@ -87,6 +87,35 @@
     mode: "0644"
     validate: python3 -m json.tool %s
 
+- name: Check the YOLO projects
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+    fail_msg: "Not a project name in agentbox_yolo_projects: {{ item }}"
+    quiet: true
+  loop: "{{ agentbox_yolo_projects }}"
+
+# The same template, with the agent's own harness open: see its header and
+# the README, "YOLO projects". The launcher mounts it for those projects only.
+- name: Write the managed settings for YOLO projects
+  ansible.builtin.template:
+    src: managed-settings.json.j2
+    dest: "{{ agentbox_yolo_managed_settings_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: python3 -m json.tool %s
+  vars:
+    _agentbox_yolo: true
+  when: agentbox_yolo_projects | length > 0
+
+- name: Remove the managed settings for YOLO projects when there are none
+  ansible.builtin.file:
+    path: "{{ agentbox_yolo_managed_settings_path }}"
+    state: absent
+  when: agentbox_yolo_projects | length == 0
+
 # Mounted read-only into the session and the editor as git's core.excludesFile,
 # so the temp directory stays out of every repository in /work, one created
 # during a session too. Removed when the temp directory is in /tmp.

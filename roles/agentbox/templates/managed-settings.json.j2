@@ -35,8 +35,18 @@
     link is that approval and a prompt would stall a conversation, and
     managed-mcp.json in a linked session leaves the claude.ai connectors on.
     Without links, neither key is rendered.
+
+  Rendered a second time with _agentbox_yolo set, for the projects in
+  agentbox_yolo_projects, to agentbox_yolo_managed_settings_path. The sandbox
+  block and the deny rules on the login and the tokens stay; the agent's own
+  harness opens: no Edit deny on its settings.json or the project's .claude/,
+  no allowManagedHooksOnly, so the hooks, mods and status line it writes load
+  and run outside the inner sandbox, no statusLine, which would win over the
+  agent's own, and no defaultMode, since the launcher starts these sessions in
+  bypass mode.
 #}
 {% set cfg = agentbox_claude_config_dir %}
+{% set yolo = _agentbox_yolo | default(false) | bool %}
 {% set settings = {
   'sandbox': {
     'enabled': true,
@@ -70,7 +80,18 @@
     ],
   },
 } %}
-{% if agentbox_claude_status_line | length > 0 %}
+{% if yolo %}
+{%   set settings = {
+       'sandbox': settings.sandbox,
+       'permissions': {
+         'deny': [
+           'Read(/' ~ cfg ~ '/.credentials.json)',
+           'Edit(/' ~ cfg ~ '/.credentials.json)',
+           'Edit(//run/agentbox/**)',
+         ],
+       },
+     } %}
+{% elif agentbox_claude_status_line | length > 0 %}
 {%   set settings = settings | combine({
        'statusLine': {'type': 'command', 'command': agentbox_claude_status_line},
      }) %}

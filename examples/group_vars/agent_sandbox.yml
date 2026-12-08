@@ -83,6 +83,12 @@ agentbox_sandbox_allow_write:
 #   - { from: beta, to: alpha }
 # agentbox_peer_budget: 40
 
+# YOLO projects: bypass mode, and the agent may change its own settings, hooks
+# and mods, which run outside the inner sandbox with the login readable. Read
+# the README, "YOLO projects", first.
+# agentbox_yolo_projects:
+#   - playground
+
 # ---- the editor ---------------------------------------------------------------
 # VS Code in your browser beside each session: read the README, "The editor".
 # Setting this accepts Microsoft's VS Code Server licence,

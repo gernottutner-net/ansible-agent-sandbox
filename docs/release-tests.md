@@ -175,6 +175,20 @@ than once; two projects with editors at once, each with a project open,
 and their memory recorded. Then `sandbox` with the licence set back to
 `false` removes the editor's files and group, `changed=0` after.
 
+A release that changes the managed settings, the launcher or
+[YOLO projects](../README.md#yolo-projects) also checks them, with
+`agentbox_yolo_projects` naming one project and a second one guarded: a
+link between the two fails the `sandbox` run; `agentbox <yolo-project>`
+prints the YOLO line and starts in bypass mode; Claude's Edit tool writes
+`/work/.claude/CLAUDE.md` and a `PostToolUse` hook in
+`/work/.claude/settings.json` that appends to a file in `/work`, and the
+hook runs in the next session; a status line Claude sets shows; `cat` of
+the login from Bash is still refused, and a host off the allowlist still
+denied; `--list` shows the project as `yolo`; an `--auto -p` run that
+writes in `/work/.claude/`, with what it did recorded. In the guarded
+project the same writes are refused and the hook does not run. Taken off
+the list, `sandbox` removes `/etc/agentbox/managed-settings-yolo.json`.
+
 ### Afterwards
 
 Delete the snapshot state file by hand, as `docs/virtualbox.md` says, and
@@ -1684,6 +1698,14 @@ both the same fine-grained token for one private test repository, from a
   ([docs/design.md, "What is open"](design.md#what-is-open)).
 - Which status line shows when a project's settings set one beside the
   managed settings' (the managed one is expected to).
+- [YOLO projects](../README.md#yolo-projects): the check above in a
+  release test. Tried on the maintainer's working VM only
+  ([docs/design.md, "What was tested"](design.md#what-was-tested-3));
+  open from there: the guarded comparison, whether a sandboxed command in
+  a guarded project can write `/work/.claude/`, `claude` started from
+  `bash` in auto mode, the login checked with `stat`, and a status line
+  from the state directory
+  ([docs/design.md, "What is open"](design.md#what-is-open-2)).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

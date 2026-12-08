@@ -41,6 +41,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [From the controller](#from-the-controller)
   - [The editor](#the-editor)
   - [Autonomous mode](#autonomous-mode)
+  - [YOLO projects](#yolo-projects)
   - [Logging in](#logging-in)
   - [Getting a project in](#getting-a-project-in)
   - [Repository tokens](#repository-tokens)
@@ -257,7 +258,8 @@ playbooks of your own needed. Then adapt it:
   (memory, CPUs, processes), the image tag and Claude Code's version, the
   image's packages ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
-  credentials there, and optionally a [status line](#a-status-line).
+  credentials there, optionally a [status line](#a-status-line), and
+  [YOLO projects](#yolo-projects).
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
@@ -269,7 +271,7 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -740,6 +742,67 @@ redirect to a file to see which tools Claude called.
 hang: an overloaded API answers `529 Overloaded`, and Claude Code retries
 quietly for a while before it gives up.
 
+### YOLO projects
+
+A YOLO project is one where the agent is allowed to change its own
+harness: its settings, the project's `.claude/`, hooks, mods and the status
+line. Name the projects in `group_vars/agent_sandbox.yml` and run
+`sandbox --tags agentbox`:
+
+```yaml
+agentbox_yolo_projects:
+  - playground
+```
+
+Every session in such a project starts in bypass mode, with
+`--dangerously-skip-permissions`, interactive ones too, and says so as it
+starts:
+
+```text
+agentbox: YOLO project: bypass mode, the agent may change its own settings, hooks and mods; hooks run outside the inner sandbox with the login readable
+```
+
+Its managed settings, `/etc/agentbox/managed-settings-yolo.json`, differ
+from the others in what they leave out:
+
+- no deny on Claude's Edit tool for Claude Code's `settings.json` and the
+  project's `.claude/`, so Claude can write its own settings,
+  `CLAUDE.md`, skills, slash commands and subagents;
+- no `allowManagedHooksOnly`, so hooks and mods load from the user's and
+  the project's settings, the ones Claude writes included;
+- no status line from `agentbox_claude_status_line`, so the one Claude sets
+  shows instead;
+- no `defaultMode`, since the session is in bypass mode anyway.
+
+What stays is everything below the harness: the container, Squid, the
+limits, the VM, and [Claude Code's own sandbox](#claude-codes-own-sandbox),
+on and strict, for every command Claude runs. The deny rules that keep
+Claude's Read and Edit tools off the login stay too.
+
+**What it costs: a hook, a mod or a status line runs outside Claude Code's
+sandbox.** Claude Code starts them itself, in the container, where they can
+read the login and the project's repository tokens and reach every host
+Squid allows. In a YOLO project Claude can write one and have it run with
+no one asked. So a YOLO project holds what you would let any code read: a
+login you can log out on claude.ai, and tokens with a narrow scope. An API
+key with a spending limit is the better credential here.
+
+Links: a YOLO project can be [linked](#agent-intercom) only to another YOLO
+project. The role refuses a link between a YOLO project and a guarded one,
+since through it a YOLO session could steer one whose harness is closed.
+
+To make a project guarded again, take it off the list and run
+`sandbox --tags agentbox`. What Claude wrote stays: look through
+`~agent/.agentbox/<project>/settings.json` and `/work/.claude/` before the
+next session, which reads both, though without their hooks.
+
+Claude Code in bypass mode writes to `.claude/` without asking, though
+its documentation says it asks for protected directories; so does an
+`--auto -p` run (Claude Code 2.1.336). Commands Claude runs could write
+in `/work/.claude/` in a YOLO project too. What was tested, and what is
+open, such as `claude` started from `agentbox <project> bash`, which runs
+in auto mode: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
+
 ### Logging in
 
 The first session in a project asks for the Claude login: open the URL it
@@ -899,7 +962,9 @@ Claude writes. Such a mod would otherwise turn on without asking in
 `--auto` and in auto mode, and run outside the sandbox, where it can read
 the login. The same goes for a status line: one in your or a project's
 settings does not show, and nothing says why. The managed settings can
-carry one: see [A status line](#a-status-line).
+carry one: see [A status line](#a-status-line). In a
+[YOLO project](#yolo-projects) all of this is open, and only the sandbox
+itself and the deny rules on the login stay.
 
 Deny rules keep Claude's Read and Edit tools off the login and the
 settings. Commands you type yourself at Claude Code's `!` prompt are not
@@ -932,7 +997,9 @@ agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
 The command gets the session's details as JSON on stdin: the model, the
 directory, Claude Code's version, the cost and the context window, among
 others. It runs in the session's container, as `dev`, in `/work`, and
-**outside Claude Code's sandbox: it can read the login.** So:
+**outside Claude Code's sandbox: it can read the login.** In a
+[YOLO project](#yolo-projects) it does not show: the status line there is
+the one Claude sets. So:
 
 - Review the command, as you would a script you run with the login.
 - Write the whole command into the variable. Never point it at a script
@@ -1168,6 +1235,9 @@ from the container lands in a sudo-less account. It does not:
 - **sandbox the [status line](#a-status-line).** Claude Code runs it
   itself, outside its sandbox, where it can read the login: what it runs
   is on whoever sets it.
+- **keep a [YOLO project](#yolo-projects)'s agent from its login.** Its
+  hooks, mods and status line run outside Claude Code's sandbox, and Claude
+  writes them itself.
 - **keep a repository token from commands.** git is a command, so every
   command Claude runs can read the project's token; its scope is the
   limit ([Repository tokens](#repository-tokens)).

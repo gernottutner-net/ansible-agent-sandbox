@@ -38,6 +38,12 @@
 # socket to the peer broker, and Claude Code's channels, which need telemetry
 # on. --auto, a -p run or any other command is not, and stays as it is.
 {% endif %}
+{% if agentbox_yolo_projects %}
+# A YOLO project ({{ agentbox_yolo_projects | join(', ') }}) gets the managed
+# settings from {{ agentbox_yolo_managed_settings_path }}, which let the agent
+# change its own settings, hooks and mods, and claude starts in bypass mode,
+# interactive too. The inner sandbox stays on. See README.md, "YOLO projects".
+{% endif %}
 # See README.md, "The launcher" and "Sessions that outlive the connection",
 # and docs/design.md, "The launcher contract" and "Repository tokens".
 set -eu
@@ -89,6 +95,13 @@ if [ "${1:-}" = --list ]; then
         if podman container exists "agentbox-$name-editor"; then state="${state:+$state }editor"; fi
 {% endif %}
         if tmux has-session -t "=$(tmux_session "$name")" 2>/dev/null; then state="${state:+$state }tmux"; fi
+{% if agentbox_yolo_projects %}
+        case $name in
+{%   for name in agentbox_yolo_projects | unique | sort %}
+            {{ name | quote }}) state="${state:+$state }yolo" ;;
+{%   endfor %}
+        esac
+{% endif %}
         printf '%s%s\n' "$name" "${state:+  $state}"
     done
     exit 0
@@ -196,11 +209,30 @@ fi
 
 check_name "$project"
 
+settings={{ agentbox_managed_settings_path | quote }}
+{% if agentbox_yolo_projects %}
+
+# A YOLO project: its own managed settings, and claude in bypass mode when no
+# other command is given; --auto is in bypass mode already.
+yolo=
+case $project in
+{%   for name in agentbox_yolo_projects | unique | sort %}
+    {{ name | quote }}) yolo=1 ;;
+{%   endfor %}
+esac
+if [ -n "$yolo" ]; then
+    settings={{ agentbox_yolo_managed_settings_path | quote }}
+    if [ -z "$auto" ] && [ $# -eq 0 ]; then
+        set -- claude --dangerously-skip-permissions
+    fi
+fi
+{% endif %}
+
 podman image exists {{ _agentbox_image | quote }} \
     || die "image {{ _agentbox_image }} is missing; run the sandbox playbook with --tags agentbox"
 
-[ -r {{ agentbox_managed_settings_path | quote }} ] \
-    || die "Claude Code policy {{ agentbox_managed_settings_path }} is missing; run the sandbox playbook with --tags agentbox"
+[ -r "$settings" ] \
+    || die "Claude Code policy $settings is missing; run the sandbox playbook with --tags agentbox"
 
 # Optional: without the secret, Claude Code uses the login kept in the state
 # directory.
@@ -376,7 +408,16 @@ if [ -n "$linked" ]; then
     peer_socket=--volume={{ agentbox_peer_run_dir }}/$project:{{ agentbox_peer_socket_target }}
     peer_config=--volume={{ agentbox_peer_mcp_path }}:{{ agentbox_managed_mcp_target }}:ro
     set -- claude --dangerously-load-development-channels server:peer
+{%   if agentbox_yolo_projects %}
+    if [ -n "$yolo" ]; then set -- "$@" --dangerously-skip-permissions; fi
+{%   endif %}
     echo "agentbox: linked session: sends to ${peers:-nobody}, telemetry on, confirm the channel dialog" >&2
+fi
+
+{% endif %}
+{% if agentbox_yolo_projects %}
+if [ -n "$yolo" ]; then
+    echo "agentbox: YOLO project: bypass mode, the agent may change its own settings, hooks and mods; hooks run outside the inner sandbox with the login readable" >&2
 fi
 
 {% endif %}
@@ -408,7 +449,7 @@ podman run --rm --interactive ${tty:+"$tty"} \
     --userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }} \
     --volume "$workdir:/work" --workdir /work \
     --volume "$statedir:{{ agentbox_claude_config_dir }}" \
-    --volume {{ (agentbox_managed_settings_path ~ ':' ~ agentbox_managed_settings_target ~ ':ro') | quote }} \
+    --volume "$settings:{{ agentbox_managed_settings_target }}:ro" \
     ${permanent_tokens:+"$permanent_tokens"} \
     ${session_tokens:+"$session_tokens"} \
 {% if agentbox_peer_links %}
