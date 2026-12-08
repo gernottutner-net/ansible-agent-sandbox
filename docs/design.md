@@ -68,6 +68,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Unattended starts](#unattended-starts)
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
   - [VDI disks with discard](#vdi-disks-with-discard)
+  - [A git identity per project](#a-git-identity-per-project)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -2093,6 +2094,59 @@ Issue #30.
 the host-side size of the base disk and of a differencing image measured
 before and after data was written, deleted and trimmed; `--compact` tried;
 and `docs/virtualbox.md` saying what a user can expect.
+
+### A git identity per project
+
+A session has no git identity. `git config --global` writes to the
+container's home directory, which `--rm` removes, so it lasts one session
+([release tests](release-tests.md#observations-of-v0100), observation
+2 of `v0.10.0`); `git config` in a repository writes its `.git/config`, which
+the agent can change, and has to be repeated for every clone. Commits
+then fail, or carry whatever name the agent picked.
+
+*Planned; nothing is built.* It would change the core: the `agentbox`
+role and the launcher.
+
+**The design.** A name and an e-mail address per project in the
+inventory, with an optional default for every project:
+
+```yaml
+agentbox_git_identity:            # every project, unless named below
+  name: Jane Doe
+  email: jane@example.com
+agentbox_git_identities:
+  myproj:
+    name: Jane Doe
+    email: 12345+jane@users.noreply.github.com
+```
+
+The role writes one file per project, `/etc/agentbox/git/<project>.gitconfig`,
+root-owned, with `[user]` in it, and the launcher mounts it read-only
+and points `GIT_CONFIG_GLOBAL` at it. At the global level, a repository's
+own `user.name` and `user.email` still win, so a project can set another
+identity in its `.git/config`. Not a credential: the commands Claude runs
+may read it.
+
+**What is open:**
+
+- **Environment or file.** `GIT_CONFIG_COUNT`, which the launcher already
+  uses for `core.excludesFile`, or `GIT_AUTHOR_*` and `GIT_COMMITTER_*`,
+  would need no file, but rank above a repository's own config.
+  `GIT_CONFIG_GLOBAL` keeps that order, and makes `git config --global`
+  fail on the read-only file instead of writing to a home directory that
+  is gone after the session.
+- **The editor.** Whether the editor's container gets the same file, so
+  that a commit from VS Code carries the same identity.
+- **A project without an entry and without a default:** as today, or a
+  line at the start that says so.
+- **Signing commits** is out of scope: it would need a key in the session.
+
+Issue #32.
+
+**Done would mean:** a commit in a new clone, in a session and in the
+editor, with the inventory's identity and no `git config` by hand; a
+repository's own `user.email` winning; `git config --global` refused; the
+release tests covering it.
 
 ---
 

@@ -1696,4 +1696,16 @@ both the same fine-grained token for one private test repository, from a
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
   where Claude ran git from inside the repository. Whether its working
-  directory decides it is not known.
+  directory decides it is not known. A hypothesis, from the maintainer's
+  working VM with `v0.12.0` and Claude Code 2.1.336 (2026-12-08), not a
+  release test: in a repository at `/work` itself, a sandboxed
+  `git config user.name …` failed with `could not lock config file
+  .git/config: File exists`, and inside the command `.git/config.lock`
+  was a character device `1, 3`, owned by `nobody`: `/dev/null`, bound
+  there by the sandbox. If the sandbox protects the config of the
+  repositories it finds when a command starts, then a command that clones
+  writes the new repository's config, and a later command in it cannot;
+  that fits `v0.11.0`, where the clone wrote its config and the later
+  `git push -u` did not, though with `Device or resource busy` on
+  `.git/config` rather than the lock file. The runs where Claude could
+  write it are not explained by it yet.
