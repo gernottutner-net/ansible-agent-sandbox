@@ -43,6 +43,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Autonomous mode](#autonomous-mode)
   - [Logging in](#logging-in)
   - [Getting a project in](#getting-a-project-in)
+  - [Browsing the agent's files](#browsing-the-agents-files)
   - [Repository tokens](#repository-tokens)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
   - [A status line](#a-status-line)
@@ -782,6 +783,49 @@ above:
 ```bash
 agentbox myproj sh -c 'rmdir /work/.agentbox-tmp && git clone https://github.com/<owner>/<repo>.git .'
 ```
+
+### Browsing the agent's files
+
+The sandbox account has no SSH login, and needs none for a file browser.
+Log in as the account Ansible uses and have SSH start the SFTP server as
+`agent` through sudo: every file operation then has `agent`'s rights, and
+what you create belongs to `agent:agent`. With
+[sshfs](https://github.com/libfuse/sshfs) on the controller, mount a
+project and open the mount in any file manager:
+
+```bash
+mkdir -p ~/mnt/myproj
+sshfs sandbox-vm:/home/agent/projects/myproj ~/mnt/myproj \
+  -o sftp_server="sudo -u agent /usr/lib/openssh/sftp-server" \
+  -o reconnect,ServerAliveInterval=15
+fusermount3 -u ~/mnt/myproj       # unmount, without root (FUSE's helper)
+```
+
+Without a mount, the command-line client does the same:
+
+```bash
+sftp -s "sudo -u agent /usr/lib/openssh/sftp-server" sandbox-vm:/home/agent/projects/myproj
+```
+
+`sandbox-vm` is the VM as `ssh` reaches it, as for
+[`AGENTBOX_HOST`](#from-the-controller); with a `sandbox_user` other than
+`agent`, change both the user and the path. A `-s` or `sftp_server` with
+a `/` in it is run as a command instead of the `sftp` subsystem, in the
+home directory of the account Ansible uses, which `agent` cannot read:
+name the directory, as above, or `ls` fails. The file managers' own
+`sftp://` addresses cannot name the server, so they reach only the
+account Ansible uses.
+
+- Changes under `~/projects/<project>` reach a running session at once:
+  the directory is its `/work`. So do an application's temporary files,
+  such as LibreOffice's `.~lock.<name>#`, which `git status` and the agent
+  see while the file is open.
+- Mounting all of `/home/agent` also shows `~/.agentbox` (Claude Code's
+  logins) and `~/.agentbox-tokens` (the
+  [repository tokens](#repository-tokens)) on the controller; mount a
+  project instead.
+- Each start is a `sudo` entry in the VM's journal. It needs the account
+  Ansible uses to run any command over SSH, which the VM gives it.
 
 ### Repository tokens
 
