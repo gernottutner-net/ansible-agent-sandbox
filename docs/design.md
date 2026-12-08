@@ -69,6 +69,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
   - [VDI disks with discard](#vdi-disks-with-discard)
   - [A git identity per project](#a-git-identity-per-project)
+  - [Telling the agent where it runs](#telling-the-agent-where-it-runs)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -1908,9 +1909,9 @@ from a fixed place in `/work`, under `bwrap`, and passes stdin through:
   and `chmod` there; they cannot in the state directory, which is why an
   agent cannot make a script there executable itself. A script that is
   not executable runs with `bash`.
-- **How the agent learns it:** a managed `CLAUDE.md`, rendered from the
-  same list and mounted read-only at `/etc/claude-code/CLAUDE.md`, next to
-  the managed settings. It says where each kind that is on goes, that it
+- **How the agent learns it:** a paragraph in the managed `CLAUDE.md`
+  ([Telling the agent where it runs](#telling-the-agent-where-it-runs)),
+  rendered from the same list. It says where each kind that is on goes, that it
   runs in a sandbox, that a hook decides nothing, and that a `statusLine`
   or `hooks` entry in the agent's own settings does not run, but for the
   case below. With a kind on, writing the file turns the tool on: it runs
@@ -1975,9 +1976,9 @@ collection has no variable yet either (Decision 20).
   With the wrapper, the slot's command could become the person's own
   status line, which the wrapper runs first; whether under `bwrap` as
   well, or as it runs today, is open.
-- **The managed `CLAUDE.md`.** That Claude Code 2.1.336 reads
-  `/etc/claude-code/CLAUDE.md` in the container, and what it costs in
-  every session's context, are untested.
+- **The managed `CLAUDE.md`.** Whether Claude Code reads it, and what it
+  costs, is open under
+  [Telling the agent where it runs](#telling-the-agent-where-it-runs).
 - **The cost.** One `bwrap` start for each call: the status line runs at
   most every 300 ms while Claude answers, by Claude Code's documentation,
   not checked against 2.1.336, and `PreToolUse` fires on every tool call.
@@ -2147,6 +2148,93 @@ Issue #32.
 editor, with the inventory's identity and no `git config` by hand; a
 repository's own `user.email` winning; `git config --global` refused; the
 release tests covering it.
+
+### Telling the agent where it runs
+
+A session's agent is not told that it runs in a sandbox. It finds out
+from what fails: a host Squid refuses, a path outside `/work` that the
+inner sandbox will not write, a `git config --global` gone in the next
+session, a push that gets a 401. Each time it may try to work around the
+failure instead of saying what it needs: another host, a token in a remote
+URL, a credential helper of its own. And Claude's Read tool can read a
+repository token, because a Read deny on `/run/agentbox/` would hide the
+tokens from git as well ([What it does not protect](#what-it-does-not-protect)),
+so a careless look puts one in the transcript.
+
+**What exists.** A person can write instructions into the project's
+`CLAUDE.md` or into the state directory, per project, and the agent can
+change both. Planned, but only for agent tools, is a managed `CLAUDE.md`
+that says where the agent's status line and hooks go
+([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
+
+*Planned; nothing is built.* It would change the core: the `agentbox`
+role and the launcher.
+
+**The design.** One managed `CLAUDE.md` for every session. The role
+renders it from a template to `/etc/agentbox/CLAUDE.md`, owned by root,
+and the launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`,
+next to the managed settings. Like them it is not in the image, so a
+change needs no rebuild. A short default text comes with the role; a
+deployment adds lines of its own with `agentbox_claude_md_extra`, empty
+by default. The paragraph on agent tools becomes part of the same file,
+rendered only for the kinds that are on.
+
+A draft of the default text:
+
+```markdown
+# You run in a sandbox
+
+- You run as `dev` in a rootless Podman container on a disposable VM.
+  There is no root and no sudo. System packages come only with the image,
+  which the person changes outside the session.
+- Only `/work` lasts. Your home directory, `git config --global` included,
+  is gone when the session ends.
+- Your Bash commands run in a second sandbox inside the container. A write
+  outside `/work` and the temp directory fails on purpose: say so, do not
+  work around it.
+- Network access goes through an allowlist. A refused host stays refused:
+  tell the person which host you need and why, do not look for another way
+  to reach it.
+- Repository tokens are put in place from outside the session, for HTTPS.
+  git gets them through its credential helper. Do not read anything under
+  `/run/agentbox/git/`, never put a token in a remote URL, a file or the
+  chat, and do not set up another credential helper.
+- When git authentication fails, report git's message and stop. The person
+  adds or renews the token outside the session.
+```
+
+**What it is not.** Guidance, not a control. A misled agent can ignore
+it, and nothing in the design rests on it: the container, the inner
+sandbox, the deny rules and Squid stay the boundary, and the README would
+say so where it shows the feature. What it buys is fewer workarounds and
+fewer tokens read by accident from an agent that follows it.
+
+**What is open:**
+
+- **Whether Claude Code reads it.** That Claude Code 2.1.336 loads
+  `/etc/claude-code/CLAUDE.md` in the container is untested.
+- **The cost.** The file is in every session's context. The draft is
+  about 200 words; how many tokens that is, not measured.
+- **One file or one per project.** Per project, it could name the hosts
+  that have a token and the peers a session is linked with. That needs
+  the launcher to render or pick the file at the start, as it does for
+  the token mounts. One file for all is simpler and enough for the draft.
+- **Extra lines or a whole text.** `agentbox_claude_md_extra` keeps the
+  default; a variable that replaces it would let a deployment drop a line
+  that does not fit. Since it is guidance, either would be safe.
+- **A running session.** Whether a session started before the playbook
+  run sees a changed file, or only the next one, as with the status line.
+- **Whether the agent follows it.** To be seen in a session: a refused
+  host reported rather than worked around, a failed push reported and
+  stopped.
+
+Issue #33.
+
+**Done would mean:** a session that has the file loaded, seen with
+`/memory` or by asking the agent; the agent reporting a refused host and
+a 401 instead of working around them; the agent-tools paragraph only
+with a kind on; the README saying what the file is and what it is not;
+the release tests covering it.
 
 ---
 
