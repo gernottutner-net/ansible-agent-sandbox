@@ -12,6 +12,7 @@
 - dev/releasing.md
 - dev/diagrams.md
 - dev/linting.md
+- dev/testing.md
 - CHANGES.md
 
 ## Public repository

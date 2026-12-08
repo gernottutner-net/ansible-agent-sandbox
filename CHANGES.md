@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- New `dev/testing.md`: how to try an unreleased change on a deployed VM. The working tree installed from its directory with `-p` into a path of its own, the playbook run with `ANSIBLE_COLLECTIONS_PATH` for the roles the change touches, and the way back with the released collection; the caveats: the version stamp claims the last release, an image change needs a tag of its own, and a snapshot with the shutdown ends the sessions. `.claude/CLAUDE.md` lists it as context, `dev/releasing.md` points to it. `docs/design.md`, Decision 23: open, a stamp that shows a run from an unreleased tree.
 - `docs/design.md`, "Tools the agent writes for itself", "What is open": instructions the agent leaves for a later session. The Edit deny on `/work/.claude/**` guards settings, not instructions; a root `CLAUDE.md`, an `@import` in a person's `CLAUDE.md` and the state directory's `skills/`, `commands/` and `agents/` are expected to stay open, and the design does not rest on the deny. Untested whether the Write tool and a sandboxed command can write `/work/CLAUDE.md`; open whether to accept that in the README or widen the deny.
 
 ### 2026-12-07

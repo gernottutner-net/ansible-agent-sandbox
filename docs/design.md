@@ -2441,7 +2441,12 @@ decision that is revised keeps its number and says so.
     `--tags` does not claim the others, and without a date so that a
     second run stays `changed=0`. Open: `update_check` judges every
     release by the oldest role in the stamp, so after the `--tags agentbox`
-    run an entry asks for, it still lists that release (Issue #26). What each release needs is in
+    run an entry asks for, it still lists that release (Issue #26). Open
+    too: a run from an unreleased working tree, as
+    [dev/testing.md](../dev/testing.md) describes, stamps the version in
+    `galaxy.yml`, the last release's, so the VM claims a release it does
+    not run and `update_check` reports nothing to do; a stamp such as
+    `<version>+<commit>`, or `+dirty`, would show the try. What each release needs is in
     `meta/updates.yml`, beside the prose in CHANGES.md, because a
     playbook cannot rely on the wording of a bullet. Controller scripts
     are installed only on request (`install_scripts=true`), into

@@ -65,7 +65,9 @@ or insecure are released at once.
    that the change needs have run, and are recorded there: the full run
    for code changes, the upgrade test from the previous tag where a role
    changed, and the known-unknowns session where Claude Code, the managed
-   settings or the launcher changed.
+   settings or the launcher changed. Trying a change on a deployed VM
+   before that, as [dev/testing.md](testing.md) describes, does not
+   count as a release test.
 4. `galaxy.yml` has the new version, and so have the README's pinned
    install examples: the command and `requirements.yml` under "Install",
    the command under "Updating the collection".
