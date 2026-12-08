@@ -1994,6 +1994,20 @@ collection has no variable yet either (Decision 20).
   expected to be out of its reach; in the state directory only
   `settings.json` and the login are denied, so `skills/`, `commands/` and
   `agents/` there are expected to be writable. Neither is tested.
+- **Instructions the agent leaves for a later session.** The Edit deny
+  on `/work/.claude/**` guards settings, not instructions: it catches
+  `.claude/CLAUDE.md` along with the directory, but a `CLAUDE.md` at the
+  root of `/work` is outside it, an `@import` in a `CLAUDE.md` written by
+  a person can name a file the agent may write, and the state directory's
+  `skills/`, `commands/` and `agents/` are expected to be writable (the
+  item above). So the deny is not expected to keep a misled agent from
+  leaving instructions that a later session reads, and the design does not
+  rest on it: like `.git/config`, everything in `/work` is what Claude may
+  have written. Untested: whether Claude's Write tool and a sandboxed
+  command can write `/work/CLAUDE.md`, and whether Claude Code follows an
+  `@import` there. Open is whether that is accepted and said in the
+  README, or the deny is widened to the root `CLAUDE.md`, knowing it
+  would not close the other ways.
 - **The `!` lines of a slash command**, which run before its prompt:
   whether they run in the inner sandbox is untested.
 - **Matchers.** Claude Code lets a hook name the tools it applies to,

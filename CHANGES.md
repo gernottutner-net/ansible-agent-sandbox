@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-08
+
+#### Added
+
+- `docs/design.md`, "Tools the agent writes for itself", "What is open": instructions the agent leaves for a later session. The Edit deny on `/work/.claude/**` guards settings, not instructions; a root `CLAUDE.md`, an `@import` in a person's `CLAUDE.md` and the state directory's `skills/`, `commands/` and `agents/` are expected to stay open, and the design does not rest on the deny. Untested whether the Write tool and a sandboxed command can write `/work/CLAUDE.md`; open whether to accept that in the README or widen the deny.
+
 ### 2026-12-07
 
 #### Added
