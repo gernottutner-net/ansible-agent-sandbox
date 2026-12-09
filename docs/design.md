@@ -874,9 +874,30 @@ its own, which the early trap ended; `true` as the command, ending at
 once with nothing left. With Claude: its screen at 120 columns from the
 start, the editor's line on the screen at the attach, keys reaching the
 prompt, `/exit` ending the tmux session, the container and the editor.
-`--shell`, the window's command now, is not tested yet, nor the
-launcher with the macros
-([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
+`--shell` and the launcher with the macros, tested on 2026-12-09 on the
+same VM, with Claude Code 2.1.336: refused for a missing project, which
+it did not create, with another option, and for a name with `/`; its
+container with the session's limits (2 GiB without swap, 1.5 CPUs, 256
+processes), every capability dropped, `no-new-privileges` and `--init`;
+only `/work` and the git ignore file mounted, `core.excludesFile` set;
+no `~/.claude`, no `/run/agentbox`, no `/etc/claude-code`, and in its
+environment no API key and nothing of `agentbox_claude_env`; through
+Squid `example.com` refused with 403 and `api.anthropic.com` let
+through; `--list` with `shell`; a second shell refused; `kill -9` on its
+`ssh` client stopping it within a second. Beside a plain session with
+the editor: the session, the editor and the shell each with their own
+limits, the editor's 1 GiB and 1.0 CPU, the session with its mounts and
+`CLAUDE_CODE_TMPDIR` as before; a file the session wrote seen in the
+shell; the session's end, by `kill -9` on its `ssh` client, leaving the
+shell open. Under `--tmux`: the window's command `agentbox --shell`;
+`exit` in it ending its container and leaving the session; the
+launcher's end and `tmux kill-session` each stopping both containers;
+with Claude, `/exit` ending the session, the editor and the shell. For a
+moment after its container stopped, `--list` still showed `shell`,
+while `--rm` removed it. A window created before the first attach takes
+its size from the client last active anywhere on the tmux server, here
+another session's at 213×54 (`window-size latest`); shown, it takes the
+attached client's size, 120×39, and the shell sees that.
 
 `examples/agentbox-remote` on the controller runs the launcher over
 `ssh -t` as `sudo -u agent -H -- sh -c 'cd && exec agentbox "$@"'`, not

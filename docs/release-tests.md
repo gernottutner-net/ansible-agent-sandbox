@@ -1628,14 +1628,8 @@ both the same fine-grained token for one private test repository, from a
 ## Not covered yet
 
 - `agentbox --shell` and the shell window of `--tmux`
-  (`agentbox_tmux_shell`), not yet run: the shell's container on `/work`
-  with the session's limits, without the Claude login, the repository
-  tokens and the API key, and held to Squid; refused for a missing
-  project and for a second shell; `--list` showing `shell`; a lost
-  connection and the tmux session's end each stopping it; the launcher
-  rendered from the run policy macros, sessions and the editor as
-  before. The tmux side was tested with a first version whose window was
-  a shell on the VM
+  (`agentbox_tmux_shell`) in a release test, and on a new VM; tested only
+  on the maintainer's working VM
   ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)).
   Not tested at all: `agentbox_tmux_shell: false`, and a `session` token
   deleted by `tmux kill-session` with the shell window open.
