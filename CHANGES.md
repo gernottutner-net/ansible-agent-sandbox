@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-09
+
+#### Added
+
+- `docs/design.md`, `virtualbox_vm`, "What is open", from one run on the maintainer's working VM: a kernel oops in `vmwgfx`, the VMSVGA driver, after which the console never redrew and a shutdown stopped half way until a hard poweroff; `serial-getty@ttyS0` restarting every ten seconds, because the image boots with `console=ttyS0` and the VM has no serial port; and VirtualBox's `TM: Giving up catch-up attempt` throughout the run on a host that did not swap, which the README so far puts down to swapping.
+
 ### 2026-12-08
 
 #### Added

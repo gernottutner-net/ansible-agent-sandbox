@@ -192,6 +192,33 @@ creates it rather than assuming one. The details, and the reasoning behind
 the two NICs and the snapshot policy, are in
 [docs/virtualbox.md](virtualbox.md).
 
+**What is open:** seen on the maintainer's working VM (VirtualBox 7.0.26,
+kernel 6.12.121), in one run of about 30 hours that ended on 2026-12-09;
+none of it reproduced yet.
+
+- **A crash in the graphics driver.** The kernel oopsed in `vmwgfx`, the
+  driver for the VMSVGA controller the role sets, while redrawing the text
+  console (`dma_pool_alloc` from `vmw_cmdbuf_alloc`, in
+  `drm_fb_helper_damage_work`). The console never redrew after that, and
+  a shutdown five hours later stopped half way: sshd and Squid were
+  stopped, the VM never powered off, and only `VBoxManage controlvm
+  <vm> poweroff` ended it. Whether the shutdown hung on the console is a
+  guess. Open: the cause, and whether a headless VM needs that controller
+  at all.
+- **A login that restarts every ten seconds.** The cloud image boots with
+  `console=ttyS0`, but the role gives the VM no serial port, so
+  `serial-getty@ttyS0` fails on every start and systemd restarts it
+  without end: restart 8330 by the crash, 2 min 38 s of CPU by the
+  shutdown. Open: a disconnected serial port on the VM, or the unit
+  masked in the guest.
+- **A guest clock that falls behind on an idle host.** VirtualBox logged
+  `TM: Giving up catch-up attempt` about every two minutes from the start
+  of the run to its end, also while the host had memory to spare and did
+  not swap; the README names a swapping host as the cause
+  ("Tuning the VM"). The guest logged clocksource warnings and RCU stalls
+  with "Possible timer handling issue". Open: the cause, and whether it is
+  linked to the crash.
+
 ### `podman`: runtime and identity
 
 - Installs `podman`, `passt`, `uidmap`, `fuse-overlayfs`,
