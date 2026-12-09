@@ -52,7 +52,9 @@ set -eu
     shell's and the editor's podman run. One place, so that none of them can
     forget an option; the limits are arguments, because the editor has its
     own. Called at the start of an indented line, which gives the first line
-    its indent; indent gives it to the others. claude does not reap orphans
+    its indent; indent gives it to the others. Every value in a macro goes
+    out as a string, quoted or with | string: ansible-core 2.17 joins a
+    macro's output itself and fails on a number. claude does not reap orphans
     as PID 1, and the zombies of its sandboxed commands pile up against the
     pids limit: --init puts catatonit there instead. #}
 {% macro run_policy(indent, memory, cpus, pids) %}
@@ -63,7 +65,7 @@ set -eu
 {{ indent }}--pids-limit={{ pids | quote }} \
 {{ indent }}--cap-drop=ALL \
 {{ indent }}--security-opt=no-new-privileges \
-{{ indent }}--userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }} \
+{{ indent }}--userns=keep-id:uid={{ agentbox_image_uid | string }},gid={{ agentbox_image_uid | string }} \
 {{ indent }}--volume "$workdir:/work" --workdir /work \
 {%- endmacro %}
 {#- The git ignore file for /work/.agentbox-tmp, through core.excludesFile
