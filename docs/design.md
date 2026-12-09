@@ -899,6 +899,18 @@ its size from the client last active anywhere on the tmux server, here
 another session's at 213×54 (`window-size latest`); shown, it takes the
 attached client's size, 120×39, and the shell sees that.
 
+**What is open:** a shell that can push. The shell window has no
+repository tokens (Decision 22), so git there asks for a username on a
+push, and on a pull or clone of a private repository; the README says to
+push from the session. Seen on the maintainer's working VM on 2026-12-10,
+in a repository nested in `/work`: a push asked for a username in the
+shell window, and went through in the session. Open whether the shell
+gets the project's tokens, mounted read-only as in the session, at the
+price that whatever runs in it can read them, with no inner sandbox in
+between; or stays without, and pushing stays the session's job. The
+editor has no tokens either; the same question would follow for it.
+Issue #37.
+
 `examples/agentbox-remote` on the controller runs the launcher over
 `ssh -t` as `sudo -u agent -H -- sh -c 'cd && exec agentbox "$@"'`, not
 `sudo -iu agent`. `sudo -i` passes the command to the target's login shell,

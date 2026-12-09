@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-10
+
+#### Added
+
+- `docs/design.md`, "Sessions that outlive the connection", "What is open": a shell that can push. The shell window has no repository tokens, so git there asks for a username on a push; seen on the maintainer's working VM, where the same push went through in the session. Open whether the shell gets the project's tokens, readable by whatever runs in it, or pushing stays the session's job; the editor would follow. Issue #37.
+
 ### 2026-12-09
 
 #### Added
