@@ -4,6 +4,7 @@
 #
 #   agentbox [--tmux] [--editor|--no-editor] <project> [command ...]
 #   agentbox [--tmux] [--editor|--no-editor] --auto <project> [claude-args ...]
+#   agentbox --shell <project> [command ...]
 #   agentbox --list
 #
 # Runs {{ _agentbox_image }} with <project> from {{ _agentbox_projects_dir }}
@@ -23,9 +24,11 @@
 # read-only; a session token is deleted when the session ends.
 # With --tmux, the session runs inside the tmux session agentbox-<project>,
 # which outlives the connection; the same command attaches to it later.
+# --shell runs a shell in a container of its own on the project's /work:
+# the session's image and run policy, no Claude Code state, no repository
+# tokens, no API key.
 {% if agentbox_tmux_shell | bool %}
-# Its second window, "shell", is a login shell on the VM in the project's
-# directory, outside every container.
+# Under --tmux it is the tmux session's second window, "shell".
 {% endif %}
 # --list shows the projects and which of them run.
 {% if _agentbox_editor_on %}
@@ -45,6 +48,34 @@
 # See README.md, "The launcher" and "Sessions that outlive the connection",
 # and docs/design.md, "The launcher contract" and "Repository tokens".
 set -eu
+{#- The run policy the launcher's containers share: the session's, the
+    shell's and the editor's podman run. One place, so that none of them can
+    forget an option; the limits are arguments, because the editor has its
+    own. Called at the start of an indented line, which gives the first line
+    its indent; indent gives it to the others. claude does not reap orphans
+    as PID 1, and the zombies of its sandboxed commands pile up against the
+    pids limit: --init puts catatonit there instead. #}
+{% macro run_policy(indent, memory, cpus, pids) %}
+--init \
+{{ indent }}--pull=never \
+{{ indent }}--memory={{ memory | quote }} --memory-swap={{ memory | quote }} \
+{{ indent }}--cpus={{ cpus | quote }} \
+{{ indent }}--pids-limit={{ pids | quote }} \
+{{ indent }}--cap-drop=ALL \
+{{ indent }}--security-opt=no-new-privileges \
+{{ indent }}--userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }} \
+{{ indent }}--volume "$workdir:/work" --workdir /work \
+{%- endmacro %}
+{#- The git ignore file for /work/.agentbox-tmp, through core.excludesFile
+    in the environment, for every container on /work. Called like
+    run_policy, inside {% if agentbox_work_tmpdir %}. #}
+{% macro git_ignore(indent) %}
+"$gitignore" \
+{{ indent }}--env GIT_CONFIG_COUNT=1 \
+{{ indent }}--env GIT_CONFIG_KEY_0=core.excludesFile \
+{{ indent }}--env GIT_CONFIG_VALUE_0={{ agentbox_work_gitignore_target | quote }} \
+{%- endmacro %}
+
 
 die() {
     echo "agentbox: $*" >&2
@@ -54,7 +85,7 @@ die() {
 [ "$(id -un)" = {{ sandbox_user | quote }} ] \
     || die "run as {{ sandbox_user }}, e.g. sudo -iu {{ sandbox_user }} agentbox <project>"
 
-usage="usage: agentbox [--tmux] [--editor|--no-editor] [--auto] <project> [args ...] | agentbox --list"
+usage="usage: agentbox [--tmux] [--editor|--no-editor] [--auto] <project> [args ...] | agentbox --shell <project> [command ...] | agentbox --list"
 
 # One directory by name: no slashes, no dot-names, nothing that could reach
 # outside the projects directory.
@@ -80,7 +111,7 @@ tmux_session() {
 }
 
 # The projects, and which of them have a session: "running" for the
-# container, "tmux" for a tmux session.
+# container, "tmux" for a tmux session, "shell" for an open --shell.
 if [ "${1:-}" = --list ]; then
     [ $# -eq 1 ] || die "$usage"
     for dir in {{ _agentbox_projects_dir | quote }}/*/; do
@@ -92,6 +123,7 @@ if [ "${1:-}" = --list ]; then
 {% if _agentbox_editor_on %}
         if podman container exists "agentbox-$name-editor"; then state="${state:+$state }editor"; fi
 {% endif %}
+        if podman container exists "agentbox-$name-shell"; then state="${state:+$state }shell"; fi
         if tmux has-session -t "=$(tmux_session "$name")" 2>/dev/null; then state="${state:+$state }tmux"; fi
         printf '%s%s\n' "$name" "${state:+  $state}"
     done
@@ -110,9 +142,11 @@ fi
 tmux=
 auto=
 editor_opt=
+shell=
 while [ $# -gt 0 ]; do
     case $1 in
         --tmux) tmux=1 ;;
+        --shell) shell=1 ;;
         --auto) auto=1 ;;
 {% if _agentbox_editor_on %}
         --editor | --no-editor) editor_opt=$1 ;;
@@ -125,6 +159,59 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# A shell in the project's sandbox: a container of its own beside the
+# session, agentbox-<project>-shell, on the same /work, with the session's
+# image, run policy and limits, and the git ignore file. Not Claude Code's
+# state, not the repository tokens, not the API key: what runs here cannot
+# read them, so it needs no inner sandbox. Squid comes with every container
+# (containers.conf). One per project; it does not need a session, nor end
+# with one, except as the shell window of --tmux, whose end hangs it up. A
+# lost terminal stops it, as it stops a session.
+if [ -n "$shell" ]; then
+    [ -z "$tmux$auto$editor_opt" ] || die "--shell takes no other option; $usage"
+    [ $# -ge 1 ] || die "$usage"
+    project=$1
+    shift
+    check_name "$project"
+    [ $# -gt 0 ] || set -- bash
+    workdir={{ _agentbox_projects_dir | quote }}/$project
+    [ -d "$workdir" ] || die "no project $project in {{ _agentbox_projects_dir }}; start a session there first"
+    podman image exists {{ _agentbox_image | quote }} \
+        || die "image {{ _agentbox_image }} is missing; run the sandbox playbook with --tags agentbox"
+{% if agentbox_work_tmpdir | bool %}
+    [ -r {{ agentbox_work_gitignore_path | quote }} ] \
+        || die "{{ agentbox_work_gitignore_path }} is missing; run the sandbox playbook with --tags agentbox"
+    gitignore={{ ('--volume=' ~ agentbox_work_gitignore_path ~ ':' ~ agentbox_work_gitignore_target ~ ':ro') | quote }}
+{% endif %}
+    shell_name=agentbox-$project-shell
+    if podman container exists "$shell_name"; then
+        die "a shell in $project is open already (container $shell_name)"
+    fi
+    if [ -t 0 ] && [ -t 1 ]; then tty=--tty; else tty=; fi
+    # As for the session below: podman's client in the background, so that
+    # a hangup reaches this trap at once and the container is stopped.
+    shell_signal() {
+        podman stop --ignore --time 5 "$shell_name" >/dev/null 2>&1 || :
+        exit "$1"
+    }
+    trap 'shell_signal 129' HUP
+    trap 'shell_signal 130' INT
+    trap 'shell_signal 143' TERM
+    exec 3<&0
+    podman run --rm --interactive ${tty:+"$tty"} \
+        --name "$shell_name" \
+        {{ run_policy('        ', sandbox_memory, sandbox_cpus, sandbox_pids_limit) }}
+{% if agentbox_work_tmpdir | bool %}
+        {{ git_ignore('        ') }}
+{% endif %}
+        {{ _agentbox_image | quote }} "$@" 0<&3 3<&- &
+    shell_pid=$!
+    exec 3<&-
+    status=0
+    wait "$shell_pid" || status=$?
+    exit "$status"
+fi
 
 if [ -n "$tmux" ]; then
     [ $# -ge 1 ] || die "$usage"
@@ -159,9 +246,12 @@ if [ -n "$tmux" ]; then
         -e "AGENTBOX_TMUX_SESSION=$session" -- \
         {{ agentbox_launcher_path | quote }} ${editor_opt:+"$editor_opt"} ${auto:+--auto} "$project" "$@"
     tmux set-environment -t "=$session" -u AGENTBOX_TMUX_SESSION 2>/dev/null || :
-    # The shell window: the sandbox user's login shell on the VM, in the
-    # project's directory. Outside every container; see the README.
-    tmux new-window -d -t "=$session:" -n shell -c "$workdir" 2>/dev/null || :
+    # The shell window: agentbox --shell, a shell in a container of its own
+    # on the project's /work. The project's directory is made above, so that
+    # it does not wait for the session's launcher. The tmux session's end
+    # hangs up that launcher, which stops the container.
+    tmux new-window -d -t "=$session:" -n shell -- \
+        {{ agentbox_launcher_path | quote }} --shell "$project" 2>/dev/null || :
     tmux has-session -t "=$session" 2>/dev/null \
         || die "the session in $project ended as it started; run agentbox $project without --tmux to see why"
     exec tmux attach-session -t "=$session"
@@ -353,24 +443,13 @@ if [ -n "$editor" ]; then
     if podman image exists {{ _agentbox_editor_image | quote }} \
         && podman run --detach --rm \
             --name "$editor_name" \
-            --init \
-            --pull=never \
-            --memory={{ agentbox_editor_memory | quote }} --memory-swap={{ agentbox_editor_memory | quote }} \
-            --cpus={{ agentbox_editor_cpus | quote }} \
-            --pids-limit={{ agentbox_editor_pids_limit | quote }} \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }} \
-            --volume "$workdir:/work" --workdir /work \
+            {{ run_policy('            ', agentbox_editor_memory, agentbox_editor_cpus, agentbox_editor_pids_limit) }}
             --volume "$editor_state:{{ _agentbox_editor_data }}" \
             --volume {{ (agentbox_editor_machine_settings_path ~ ':' ~ _agentbox_editor_data ~ '/data/Machine/settings.json:ro') | quote }} \
             --volume "$editor_sockdir:/run/agentbox/editor" \
             --volume "$editor_token:/run/agentbox/editor-token:ro" \
 {% if agentbox_work_tmpdir | bool %}
-            "$gitignore" \
-            --env GIT_CONFIG_COUNT=1 \
-            --env GIT_CONFIG_KEY_0=core.excludesFile \
-            --env GIT_CONFIG_VALUE_0={{ agentbox_work_gitignore_target | quote }} \
+            {{ git_ignore('            ') }}
 {% endif %}
             {{ _agentbox_editor_image | quote }} \
             sh -c 'umask 007 && exec "$0" "$@"' \
@@ -441,17 +520,7 @@ fi
 exec 3<&0
 podman run --rm --interactive ${tty:+"$tty"} \
     --name "agentbox-$project" \
-{# claude does not reap orphans as PID 1; the zombies of its sandboxed
-   commands pile up against the pids limit. catatonit takes PID 1 instead. #}
-    --init \
-    --pull=never \
-    --memory={{ sandbox_memory | quote }} --memory-swap={{ sandbox_memory | quote }} \
-    --cpus={{ sandbox_cpus | quote }} \
-    --pids-limit={{ sandbox_pids_limit | quote }} \
-    --cap-drop=ALL \
-    --security-opt=no-new-privileges \
-    --userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }} \
-    --volume "$workdir:/work" --workdir /work \
+    {{ run_policy('    ', sandbox_memory, sandbox_cpus, sandbox_pids_limit) }}
     --volume "$statedir:{{ agentbox_claude_config_dir }}" \
     --volume {{ (agentbox_managed_settings_path ~ ':' ~ agentbox_managed_settings_target ~ ':ro') | quote }} \
     ${permanent_tokens:+"$permanent_tokens"} \
@@ -462,11 +531,8 @@ podman run --rm --interactive ${tty:+"$tty"} \
 {% endif %}
     --env CLAUDE_CONFIG_DIR={{ agentbox_claude_config_dir | quote }} \
 {% if agentbox_work_tmpdir | bool %}
-    "$gitignore" \
+    {{ git_ignore('    ') }}
     --env CLAUDE_CODE_TMPDIR=/work/.agentbox-tmp \
-    --env GIT_CONFIG_COUNT=1 \
-    --env GIT_CONFIG_KEY_0=core.excludesFile \
-    --env GIT_CONFIG_VALUE_0={{ agentbox_work_gitignore_target | quote }} \
 {% endif %}
 {% for name, value in agentbox_claude_env | dictsort %}
 {%   if agentbox_peer_links and name in agentbox_peer_unset_env %}

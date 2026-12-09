@@ -84,8 +84,8 @@ agentbox_sandbox_allow_write:
 # agentbox_peer_budget: 40
 
 # ---- agentbox --tmux ----------------------------------------------------------
-# A second tmux window, "shell", as agent on the VM, outside every container:
-# read the README, "Sessions that outlive the connection".
+# A second tmux window, "shell": agentbox --shell, a shell in a container of
+# its own on the project's /work. Read the README, "A shell beside Claude".
 # agentbox_tmux_shell: true
 
 # ---- the editor ---------------------------------------------------------------

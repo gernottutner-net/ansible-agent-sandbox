@@ -76,11 +76,11 @@ agentbox_auto_claude_env: {}
 # container's /tmp, which --rm deletes, and removes the file.
 agentbox_work_tmpdir: true
 
-# A second tmux window, "shell", in every --tmux session: the sandbox user's
-# login shell on the VM, in ~/projects/<project>. Outside every container: no
-# limits, and the whole home directory in reach, every project's Claude Code
-# login and repository tokens included. Egress still goes through Squid.
-# Closed with the session when Claude exits. false: one window, as before.
+# A second tmux window, "shell", in every --tmux session: agentbox --shell, a
+# shell in a container of its own on the project's /work, with the session's
+# image and limits, and without Claude Code's state, the repository tokens
+# or the API key. Closed with the session when Claude exits. false: one
+# window, as before; agentbox --shell <project> works either way.
 agentbox_tmux_shell: true
 agentbox_work_gitignore_path: /etc/agentbox/gitignore
 agentbox_work_gitignore_target: /etc/agentbox/gitignore

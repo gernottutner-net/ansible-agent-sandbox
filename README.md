@@ -38,6 +38,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Sessions](#sessions)
   - [The launcher](#the-launcher)
   - [Sessions that outlive the connection](#sessions-that-outlive-the-connection)
+  - [A shell beside Claude](#a-shell-beside-claude)
   - [From the controller](#from-the-controller)
   - [The editor](#the-editor)
   - [Autonomous mode](#autonomous-mode)
@@ -478,6 +479,7 @@ As `agent` on the VM (`ssh` in as `ansible`, then `sudo -iu agent`):
 ```bash
 agentbox <project>              # Claude Code in /work
 agentbox <project> bash         # a shell instead, e.g. to clone first
+agentbox --shell <project>      # a shell beside a running session
 ```
 
 The options go before the project, in any order: `--auto`
@@ -570,25 +572,78 @@ session.
 - **The output goes with it.** When Claude exits, the tmux session closes,
   and what was on its screen is gone. For an `--auto -p` run, have the task
   write its result into a file in `/work`.
-- **A shell window beside Claude.** The tmux session has two windows:
-  `claude`, where the session starts, and `shell`, a login shell as
-  `agent` in `~/projects/<project>`, the directory Claude sees as `/work`.
-  `Ctrl-b 1` and `Ctrl-b 0` switch between them, `Ctrl-b n` goes to the
-  next one. `exit` in the shell closes only its window; when Claude exits,
-  the tmux session ends with the shell in it. `agentbox_tmux_shell: false`
-  leaves the window out.
-- **The shell is on the VM, not in the sandbox.** It runs outside every
-  container: no memory, CPU or process limits, nothing deleted when the
-  session ends, and `agent`'s whole home directory in reach, every
-  project's Claude Code login and repository tokens included. Its network
-  still goes through Squid and the allowlist. Use it to look and to run
-  what you trust; leave a project's own scripts, an `npm install` or a
-  build of code Claude or a repository brought in, to the session, where
-  the sandbox holds them.
+- **A shell window beside Claude:** see
+  [A shell beside Claude](#a-shell-beside-claude).
 - `--tmux` needs a terminal: over SSH, `ssh -t`.
 - The tmux server runs in a scope of `agent`'s own systemd instance, not in
   the SSH login it was started from, so logging out does not end it. A
   reboot of the VM does.
+
+### A shell beside Claude
+
+A shell in the project's sandbox, beside Claude: a container of its own,
+`agentbox-<project>-shell`, on the same `/work`, from the session's image,
+with its limits and behind the same Squid. It has none of the session's
+credentials: no Claude login, no repository tokens, no API key. What you
+run there cannot read them, so a project's scripts, an `npm install` or a
+build are fine there too.
+
+Under `--tmux` it is already open, as the tmux session's second window:
+
+```bash
+agentbox-remote --tmux <project>   # on the controller
+agentbox --tmux <project>          # or on the VM, as agent
+```
+
+The session starts in the window `claude`; the status bar at the bottom
+shows both, `0:claude* 1:shell-`, with `*` on the one you see.
+
+| Keys | |
+|---|---|
+| `Ctrl-b 1` | to the shell |
+| `Ctrl-b 0` | back to Claude |
+| `Ctrl-b n` | to the next window |
+| `Ctrl-b d` | detach; Claude and the shell go on |
+
+Beside a plain session, or a second time, start one from another login:
+
+```bash
+agentbox-remote --shell <project>  # on the controller
+agentbox --shell <project>         # or on the VM, as agent
+agentbox --shell <project> make test   # a command instead of bash
+```
+
+In the shell, `/work` is the project, as Claude sees it:
+
+```bash
+git status              # what Claude has changed
+git diff
+git log --oneline -10
+```
+
+- **One per project.** A second `--shell` in the same project is refused
+  while one is open; `--list` shows it as `shell`. It needs the project's
+  directory, so start a session there first.
+- **Ending it.** `exit` ends the shell and its container. The shell window
+  of `--tmux` also ends when Claude does; one started with `--shell`
+  from another login does not, and stays until you exit it. A lost
+  connection ends it, as it ends a session.
+- **No pushes.** Without the repository tokens, git there cannot push or
+  clone a private repository: do that in the session.
+- **One git at a time.** git in the shell and Claude's git at the same
+  moment can collide on `.git/index.lock`, as with the editor: commit in
+  one place at a time.
+- **What it shares with the session:** `/work` and the image, nothing
+  else. Everything outside `/work` is gone when it ends (`--rm`), and its
+  memory, CPU and process limits are the session's own values, counted
+  apart from the session's.
+- **A session started before the window came** has none: `--tmux` on a
+  running session only attaches. Exit Claude and start the session again,
+  and `/resume` in Claude picks up the conversation; or open the shell
+  with `--shell` from another login.
+- **Without the window:** `agentbox_tmux_shell: false` leaves it out; the
+  next `sandbox --tags agentbox` brings the launcher without it.
+  `--shell` works either way.
 
 ### From the controller
 
@@ -605,6 +660,7 @@ agentbox-remote <project>                   # agentbox <project>, on the VM
 agentbox-remote --tmux <project>            # start or reattach
 agentbox-remote --tmux --auto <project> -p '<task>'
 agentbox-remote --list
+agentbox-remote --shell <project>           # a shell beside the session
 agentbox-remote --open-editor <project>     # the session's editor in your browser
 ```
 
@@ -1227,10 +1283,6 @@ from the container lands in a sudo-less account. It does not:
 - **sandbox the [status line](#a-status-line).** Claude Code runs it
   itself, outside its sandbox, where it can read the login: what it runs
   is on whoever sets it.
-- **sandbox the shell window of `--tmux`.** It is a shell as `agent` on
-  the VM, with every project's login and tokens in reach: what runs there
-  is on whoever types it
-  ([Sessions that outlive the connection](#sessions-that-outlive-the-connection)).
 - **keep a repository token from commands.** git is a command, so every
   command Claude runs can read the project's token; its scope is the
   limit ([Repository tokens](#repository-tokens)).

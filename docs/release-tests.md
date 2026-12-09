@@ -1627,14 +1627,18 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
-- The shell window of `--tmux` (`agentbox_tmux_shell`), not yet run at
-  all: both windows with `claude` current, at the terminal's size; the
-  shell in `~/projects/<project>` and held to Squid; both windows after a
-  reattach; `exit` in the shell leaving Claude running; Claude's exit, a
-  refusal in the pane and `tmux kill-session` each ending the tmux
-  session, the last one stopping the container and deleting a `session`
-  token; a launcher started in the shell window for another project not
-  ending this session; `agentbox_tmux_shell: false` as before.
+- `agentbox --shell` and the shell window of `--tmux`
+  (`agentbox_tmux_shell`), not yet run: the shell's container on `/work`
+  with the session's limits, without the Claude login, the repository
+  tokens and the API key, and held to Squid; refused for a missing
+  project and for a second shell; `--list` showing `shell`; a lost
+  connection and the tmux session's end each stopping it; the launcher
+  rendered from the run policy macros, sessions and the editor as
+  before. The tmux side was tested with a first version whose window was
+  a shell on the VM
+  ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)).
+  Not tested at all: `agentbox_tmux_shell: false`, and a `session` token
+  deleted by `tmux kill-session` with the shell window open.
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of
