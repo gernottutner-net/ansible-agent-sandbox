@@ -2167,8 +2167,9 @@ change both. Planned, but only for agent tools, is a managed `CLAUDE.md`
 that says where the agent's status line and hooks go
 ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
 
-*Planned; nothing is built.* It would change the core: the `agentbox`
-role and the launcher.
+*Built on the branch `claude-md`, not released; tried on the
+maintainer's working VM, not in a release test.* It changes the core: the
+`agentbox` role and the launcher.
 
 **The design.** One managed `CLAUDE.md` for every session. The role
 renders it from a template to `/etc/agentbox/CLAUDE.md`, owned by root,
@@ -2176,45 +2177,61 @@ and the launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`,
 next to the managed settings. Like them it is not in the image, so a
 change needs no rebuild. A short default text comes with the role; a
 deployment adds lines of its own with `agentbox_claude_md_extra`, empty
-by default. The paragraph on agent tools becomes part of the same file,
-rendered only for the kinds that are on.
+by default. The paragraph on agent tools would become part of the same
+file, rendered only for the kinds that are on; it waits for that feature.
 
-A draft of the default text:
+The default text, as built in `roles/agentbox/templates/CLAUDE.md.j2`,
+after a short line that says where the file comes from. The sentence on
+the temp directory is there only with `agentbox_work_tmpdir` on:
 
 ```markdown
 # You run in a sandbox
 
-- You run as `dev` in a rootless Podman container on a disposable VM.
-  There is no root and no sudo. System packages come only with the image,
-  which the person changes outside the session.
+- You run as `dev` in a rootless Podman container on a VM. The container
+  is removed when the session ends. There is no root and no sudo. System
+  packages come only with the image, which the person changes outside the
+  session.
 - Only `/work` lasts. Your home directory, `git config --global` included,
   is gone when the session ends.
+  Your temp directory is `/work/.agentbox-tmp` and lasts as well.
 - Your Bash commands run in a second sandbox inside the container. A write
   outside `/work` and the temp directory fails on purpose: say so, do not
   work around it.
 - Network access goes through an allowlist. A refused host stays refused:
   tell the person which host you need and why, do not look for another way
   to reach it.
-- Repository tokens are put in place from outside the session, for HTTPS.
-  git gets them through its credential helper. Do not read anything under
-  `/run/agentbox/git/`, never put a token in a remote URL, a file or the
-  chat, and do not set up another credential helper.
+- Repository tokens are put in place from outside the session, for HTTPS,
+  one per repository path. git gets them through its credential helper;
+  to check one, run `git ls-remote` in the repository. A script may get
+  the token from `git credential fill`, asked with the repository's path,
+  for the forge's API, such as opening an issue: keep it in a variable and
+  never print it. Do not read anything under `/run/agentbox/git/`, never
+  put a token in a remote URL, a file or the chat, and do not set up
+  another credential helper.
 - When git authentication fails, report git's message and stop. The person
   adds or renews the token outside the session.
 ```
 
 **What it is not.** Guidance, not a control. A misled agent can ignore
 it, and nothing in the design rests on it: the container, the inner
-sandbox, the deny rules and Squid stay the boundary, and the README would
-say so where it shows the feature. What it buys is fewer workarounds and
+sandbox, the deny rules and Squid stay the boundary, and the README says
+so in "What the agent is told". What it buys is fewer workarounds and
 fewer tokens read by accident from an agent that follows it.
 
 **What is open:**
 
-- **Whether Claude Code reads it.** That Claude Code 2.1.336 loads
-  `/etc/claude-code/CLAUDE.md` in the container is untested.
-- **The cost.** The file is in every session's context. The draft is
-  about 200 words; how many tokens that is, not measured.
+- **Whether Claude Code reads it.** Tried on the maintainer's working VM,
+  not a release test: asked where it runs, the agent of a new session
+  with Claude Code 2.1.336 gave the file's points, some nearly word for
+  word, so the file is loaded. It also read "a disposable VM", the first
+  wording, as a VM that goes away after the session. With the text as
+  it is now, the agent said the container goes, not the VM, and named the
+  file as its source; it took the temp directory in `/work` to be lost
+  with the session, so the second point now says it lasts, rendered only
+  with `agentbox_work_tmpdir` on; not yet tried again. `/memory` lists
+  `/etc/claude-code/CLAUDE.md`.
+- **The cost.** The file is in every session's context. The default
+  text is about 260 words; how many tokens that is, not measured.
 - **One file or one per project.** Per project, it could name the hosts
   that have a token and the peers a session is linked with. That needs
   the launcher to render or pick the file at the start, as it does for
@@ -2226,7 +2243,22 @@ fewer tokens read by accident from an agent that follows it.
   run sees a changed file, or only the next one, as with the status line.
 - **Whether the agent follows it.** To be seen in a session: a refused
   host reported rather than worked around, a failed push reported and
-  stopped.
+  stopped. Seen once on the maintainer's working VM, with an earlier
+  wording that said the tokens were for HTTPS and that git gets them
+  through its helper: asked to open issues through GitLab's API, the agent
+  first asked the helper by host only, got nothing, since the helper
+  answers per repository path, and stopped as the file says. Shown that
+  `git ls-remote` worked, it still refused to take the token from the
+  helper for the API, which the same agent had done before the file
+  existed. The file was stricter than the design, which says nothing
+  against a repository token used for the forge's API; the token's scopes
+  are the person's choice. The bullet now allows that through
+  `git credential fill` with the repository's path, and names
+  `git ls-remote` as the check. With it, in a new session on the same
+  VM, the agent filed the issues through GitLab's API with the repository
+  token. A search on the VM that printed only counts found neither the
+  values of the project's permanent tokens nor GitLab's `glpat-` prefix
+  in the transcripts, the state directory or `/work`.
 
 Issue #33.
 

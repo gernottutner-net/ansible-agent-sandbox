@@ -1627,6 +1627,13 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
+- The managed `CLAUDE.md` (issue #33, branch `claude-md`): that a
+  session loads it in a release test, tried only on the maintainer's
+  working VM, with `/memory` and by asking the agent
+  ([docs/design.md](design.md#telling-the-agent-where-it-runs)); the agent
+  reporting a refused host and a 401 instead of working around them;
+  `agentbox_claude_md_extra` at the end; a session started before a
+  change.
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of
@@ -1709,3 +1716,14 @@ both the same fine-grained token for one private test repository, from a
   `git push -u` did not, though with `Device or resource busy` on
   `.git/config` rather than the lock file. The runs where Claude could
   write it are not explained by it yet.
+- Two observations from the maintainer's working VM (2026-12-08), a try
+  of the managed `CLAUDE.md` with Claude Code 2.1.336, not a release test.
+  Claude Code's git status at the start of a session listed
+  `.agentbox-tmp/` as untracked, though git in the session's commands and
+  at Claude Code's `!` prompt ignored it through `/etc/agentbox/gitignore`;
+  why is not known. And inside Claude's sandbox, `git status` listed
+  the `/dev/null` stand-ins
+  ([Findings on the VM](design.md#findings-on-the-vm) 4) as untracked,
+  about 20 of them, `.bashrc`, `.gitconfig`, `.claude/settings.json` and
+  others, while at the `!` prompt it showed only the real change. Whether
+  `git add -A` inside the sandbox would stage them is not known.
