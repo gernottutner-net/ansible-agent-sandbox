@@ -70,6 +70,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [VDI disks with discard](#vdi-disks-with-discard)
   - [A git identity per project](#a-git-identity-per-project)
   - [Telling the agent where it runs](#telling-the-agent-where-it-runs)
+  - [A shell with a git prompt](#a-shell-with-a-git-prompt)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -2262,6 +2263,54 @@ Issue #33.
 a 401 instead of working around them; the agent-tools paragraph only
 with a kind on; the README saying what the file is and what it is not;
 the release tests covering it.
+
+### A shell with a git prompt
+
+A shell on the VM or in the sandbox shows no git state. Every account
+uses bash with Debian's plain prompt: the sandbox account `agent`
+(`roles/podman`), the Ansible account (cloud-init's `user-data`) and the
+image's `dev` user (the Containerfile); `agentbox --shell` starts `bash`.
+Which branch a repository in `/work` is on takes a `git status`.
+
+*Planned; nothing is built.* It would change the core: the `podman` role
+for the sandbox account's shell, the `agentbox` role for zsh on the VM,
+the Containerfile and the launcher's `--shell`.
+
+**The design.** zsh with a prompt built on `vcs_info`, always on, without
+a switch in the inventory:
+
+- `zsh` installed on the VM and added to `agentbox_apt_packages`.
+- A system-wide addition to `/etc/zsh/zshrc` with `vcs_info`: the branch,
+  an action such as a rebase or a merge, and possibly marks for staged
+  and unstaged changes. No account needs a file of its own for it.
+- zsh's first-run wizard, `zsh-newuser-install`, kept away, by an empty
+  `~/.zshrc` or by turning it off.
+- `agent` and `dev` get `/bin/zsh` as their shell; `agentbox --shell`
+  starts `zsh`.
+- The Containerfile changes, so the image needs a new `sandbox_image_tag`.
+
+**What is open:**
+
+- **Claude Code's own shell.** Claude Code runs its Bash tool in the
+  user's `$SHELL`, so `dev` on zsh would change how every command the
+  agent runs is interpreted. Either `dev` keeps bash as its login shell
+  and only `--shell` starts zsh, or Claude's shell is pinned, for example
+  with `CLAUDE_CODE_SHELL`. Untested on 2.1.336.
+- **Which VM accounts.** `agent` only, or the Ansible account too, which
+  cloud-init creates, outside the core roles.
+- **The hostname in the container's prompt.** A Podman container's
+  hostname is its random ID; the launcher could set
+  `--hostname agentbox-<project>` or similar.
+- **The cost of the dirty check.** `vcs_info`'s `check-for-changes` runs
+  git at every prompt; on a large repository in `/work` that may be slow.
+- **tmux.** Whether its windows, which start login shells, show the same
+  prompt.
+
+Issue #36.
+
+**Done would mean:** an SSH login as `agent`, `agentbox --shell` and the
+`--tmux` shell window each showing the branch in a repository; Claude's
+Bash tool unaffected; the release tests covering it.
 
 ---
 

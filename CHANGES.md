@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-10
+
+#### Added
+
+- `docs/design.md`, "Possible features": "A shell with a git prompt", planned, issue #36. zsh with a `vcs_info` prompt that shows the branch, for the sandbox account on the VM and the image's `dev` user, always on: `zsh` on the VM and in `agentbox_apt_packages`, a system-wide addition to `/etc/zsh/zshrc`, zsh's first-run wizard kept away, `agentbox --shell` starting `zsh`, and a new `sandbox_image_tag`. What is open: Claude Code runs its Bash tool in `$SHELL`, so `dev` may keep bash with only `--shell` on zsh; the Ansible account; the container's hostname in the prompt; the cost of the dirty check; tmux windows.
+
 ### 2026-12-09
 
 #### Added
