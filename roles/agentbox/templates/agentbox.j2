@@ -23,6 +23,10 @@
 # read-only; a session token is deleted when the session ends.
 # With --tmux, the session runs inside the tmux session agentbox-<project>,
 # which outlives the connection; the same command attaches to it later.
+{% if agentbox_tmux_shell | bool %}
+# Its second window, "shell", is a login shell on the VM in the project's
+# directory, outside every container.
+{% endif %}
 # --list shows the projects and which of them run.
 {% if _agentbox_editor_on %}
 # The editor: VS Code Server for the browser in agentbox-<project>-editor, a
@@ -139,10 +143,48 @@ if [ -n "$tmux" ]; then
     if podman container exists "agentbox-$project"; then
         die "a session in $project is running already (container agentbox-$project), outside tmux"
     fi
+{% if agentbox_tmux_shell | bool %}
+    # Detached first, at the terminal's size, so that the shell window is
+    # there before the attach. The launcher stays the pane's own command, its
+    # session leader, which a closed pane hangs up. It learns the tmux
+    # session's name from AGENTBOX_TMUX_SESSION and ends it on exit, shell
+    # window and all. Unset in the session's environment at once, so that no
+    # other window inherits it: a launcher started there would end this
+    # session too.
+    workdir={{ _agentbox_projects_dir | quote }}/$project
+    mkdir -p "$workdir"
+    size=$(stty size)
+    systemd-run --user --scope --quiet --collect -- \
+        tmux new-session -d -s "$session" -n claude -x "${size#* }" -y "${size% *}" \
+        -e "AGENTBOX_TMUX_SESSION=$session" -- \
+        {{ agentbox_launcher_path | quote }} ${editor_opt:+"$editor_opt"} ${auto:+--auto} "$project" "$@"
+    tmux set-environment -t "=$session" -u AGENTBOX_TMUX_SESSION 2>/dev/null || :
+    # The shell window: the sandbox user's login shell on the VM, in the
+    # project's directory. Outside every container; see the README.
+    tmux new-window -d -t "=$session:" -n shell -c "$workdir" 2>/dev/null || :
+    tmux has-session -t "=$session" 2>/dev/null \
+        || die "the session in $project ended as it started; run agentbox $project without --tmux to see why"
+    exec tmux attach-session -t "=$session"
+{% else %}
     exec systemd-run --user --scope --quiet --collect -- \
         tmux new-session -s "$session" -- \
         {{ agentbox_launcher_path | quote }} ${editor_opt:+"$editor_opt"} ${auto:+--auto} "$project" "$@"
+{% endif %}
 fi
+{% if agentbox_tmux_shell | bool %}
+
+# Under agentbox --tmux, the tmux session goes with this launcher, its shell
+# window too, however the launcher ends: a refusal below as well, or the
+# shell window would keep the session open without its session. The pane's
+# hangup that follows reaches a launcher with nothing left to do. cleanup
+# calls it last, once it replaces this trap.
+end_tmux() {
+    if [ -n "${AGENTBOX_TMUX_SESSION:-}" ]; then
+        tmux kill-session -t "=$AGENTBOX_TMUX_SESSION" >/dev/null 2>&1 || :
+    fi
+}
+trap end_tmux EXIT
+{% endif %}
 
 [ $# -ge 1 ] || die "$usage"
 project=$1
@@ -267,6 +309,9 @@ cleanup() {
     fi
 {% endif %}
     if [ -n "$rundir" ]; then rm -rf "$rundir"; fi
+{% if agentbox_tmux_shell | bool %}
+    end_tmux
+{% endif %}
 }
 on_signal() {
     podman stop --ignore --time 10 "agentbox-$project" >/dev/null 2>&1 || :

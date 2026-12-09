@@ -767,7 +767,9 @@ Notes on the specifics:
 unchanged, inside a tmux session, or attaches to that session if it is
 there. tmux wraps the launcher, not the reverse, so the run policy stays in
 the one `podman run` line above, and a session under tmux is the same as
-one without.
+one without. With `agentbox_tmux_shell`, on by default, the tmux session
+gets a second window, `shell`: a login shell as `agent` on the VM, in
+`~/projects/<project>`, outside every container.
 
 - **Name.** `agentbox-<project>`, with `.` as `+`: tmux turns `.` and `:`
   in session names into `_`, which would make `my.app` and `my_app` one
@@ -791,6 +793,19 @@ one without.
   client, and with the client in the foreground the trap waited for it
   forever (seen 2026-11-15). When the command in the pane ends, so does the
   tmux session, with its screen.
+- **The shell window.** The launcher starts the tmux session detached, at
+  the terminal's size, opens `shell` beside it, then attaches to the
+  session with `claude` current. The launcher stays the pane's own command,
+  and so its session leader, for the hangup above; a wrapper such as
+  `sh -c` around it would be the leader instead, and take the hangup in
+  its place. The launcher learns the tmux session's name from
+  `AGENTBOX_TMUX_SESSION`, set for its pane with `new-session -e` and
+  removed from the session's environment at once, so that no other window
+  inherits it: a launcher started in the shell window, for another
+  project, would end this session when it exits. An EXIT trap, set before
+  the first refusal, kills the tmux session when the launcher ends, so
+  that the shell window does not keep a session open whose Claude is
+  gone; `podman run` is not touched by it.
 - **Where the tmux server runs.** `systemd-run --user --scope` puts it in a
   scope of `agent`'s systemd user instance, which exists because `agent`
   lingers, rather than in the login session of the account that ran
@@ -811,7 +826,8 @@ plain path after the change to `wait`: input typed on a terminal, the exit
 status with and without a terminal, piped stdin, `kill -9` on the `ssh`
 client, and `SIGTERM`, `SIGINT` and `SIGHUP` to the launcher on the VM,
 each stopping the container and deleting a session token. Not tested: a
-linked session under `--tmux`.
+linked session under `--tmux`; the shell window, all of it
+([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
 
 `examples/agentbox-remote` on the controller runs the launcher over
 `ssh -t` as `sudo -u agent -H -- sh -c 'cd && exec agentbox "$@"'`, not
@@ -2597,6 +2613,16 @@ decision that is revised keeps its number and says so.
     WebSocket and a JavaScript terminal, for little more than what
     `ssh -t` and tmux give. Getting there is `examples/agentbox-remote`,
     one command on the controller, outside the collection's roles.
+    The tmux session's second window, `shell` (`agentbox_tmux_shell`, on
+    by default), is a terminal beside Claude without a second login: a
+    shell as `agent` on the VM, not in a container. In a container of its
+    own, like the editor, it would get `/work` and nothing else, but a
+    second `podman run` line; inside the session's container, with
+    `podman exec`, it would run outside Claude Code's inner sandbox with
+    the login and the tokens in reach. On the VM it has those too, every
+    project's, and no limits; only Squid holds. Accepted for a window a
+    person types in, not for code the session brought in, which the README
+    says; `false` turns it off.
 23. **An update is reported, not applied, beyond what the roles own**
     (`update_check`, README,
     [What an update needs](../README.md#what-an-update-needs)). The roles

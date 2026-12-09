@@ -83,6 +83,11 @@ agentbox_sandbox_allow_write:
 #   - { from: beta, to: alpha }
 # agentbox_peer_budget: 40
 
+# ---- agentbox --tmux ----------------------------------------------------------
+# A second tmux window, "shell", as agent on the VM, outside every container:
+# read the README, "Sessions that outlive the connection".
+# agentbox_tmux_shell: true
+
 # ---- the editor ---------------------------------------------------------------
 # VS Code in your browser beside each session: read the README, "The editor".
 # Setting this accepts Microsoft's VS Code Server licence,

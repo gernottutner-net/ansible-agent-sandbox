@@ -570,6 +570,21 @@ session.
 - **The output goes with it.** When Claude exits, the tmux session closes,
   and what was on its screen is gone. For an `--auto -p` run, have the task
   write its result into a file in `/work`.
+- **A shell window beside Claude.** The tmux session has two windows:
+  `claude`, where the session starts, and `shell`, a login shell as
+  `agent` in `~/projects/<project>`, the directory Claude sees as `/work`.
+  `Ctrl-b 1` and `Ctrl-b 0` switch between them, `Ctrl-b n` goes to the
+  next one. `exit` in the shell closes only its window; when Claude exits,
+  the tmux session ends with the shell in it. `agentbox_tmux_shell: false`
+  leaves the window out.
+- **The shell is on the VM, not in the sandbox.** It runs outside every
+  container: no memory, CPU or process limits, nothing deleted when the
+  session ends, and `agent`'s whole home directory in reach, every
+  project's Claude Code login and repository tokens included. Its network
+  still goes through Squid and the allowlist. Use it to look and to run
+  what you trust; leave a project's own scripts, an `npm install` or a
+  build of code Claude or a repository brought in, to the session, where
+  the sandbox holds them.
 - `--tmux` needs a terminal: over SSH, `ssh -t`.
 - The tmux server runs in a scope of `agent`'s own systemd instance, not in
   the SSH login it was started from, so logging out does not end it. A
@@ -1212,6 +1227,10 @@ from the container lands in a sudo-less account. It does not:
 - **sandbox the [status line](#a-status-line).** Claude Code runs it
   itself, outside its sandbox, where it can read the login: what it runs
   is on whoever sets it.
+- **sandbox the shell window of `--tmux`.** It is a shell as `agent` on
+  the VM, with every project's login and tokens in reach: what runs there
+  is on whoever types it
+  ([Sessions that outlive the connection](#sessions-that-outlive-the-connection)).
 - **keep a repository token from commands.** git is a command, so every
   command Claude runs can read the project's token; its scope is the
   limit ([Repository tokens](#repository-tokens)).
