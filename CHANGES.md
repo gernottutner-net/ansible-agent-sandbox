@@ -14,7 +14,7 @@ level.
 
 #### Decisions
 
-- Managed `CLAUDE.md`, issue #33: one file for all sessions, lines per project are a feature of their own; `agentbox_claude_md_extra` adds lines, and no variable replaces the text, so that a deployment cannot drop the token and authentication rules by accident. Recorded in `docs/design.md`, "Telling the agent where it runs".
+- Managed `CLAUDE.md`, issue #33: one file for all sessions, lines per project are a feature of their own, issue #40; `agentbox_claude_md_extra` adds lines, and no variable replaces the text, so that a deployment cannot drop the token and authentication rules by accident. Recorded in `docs/design.md`, "Telling the agent where it runs".
 
 #### Notes
 

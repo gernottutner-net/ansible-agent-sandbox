@@ -2276,9 +2276,9 @@ fewer tokens read by accident from an agent that follows it.
 
 **Decided.** One file for all sessions; lines per project, such as the
 hosts that have a token and the linked peers, are a feature of their
-own. `agentbox_claude_md_extra` adds lines, and no variable replaces the
-text, so that a deployment cannot drop the token and authentication rules
-by accident.
+own, issue #40. `agentbox_claude_md_extra` adds lines, and no variable
+replaces the text, so that a deployment cannot drop the token and
+authentication rules by accident.
 
 **What is open:**
 
