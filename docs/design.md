@@ -1976,9 +1976,11 @@ collection has no variable yet either (Decision 20).
   With the wrapper, the slot's command could become the person's own
   status line, which the wrapper runs first; whether under `bwrap` as
   well, or as it runs today, is open.
-- **The managed `CLAUDE.md`.** Whether Claude Code reads it, and what it
-  costs, is open under
-  [Telling the agent where it runs](#telling-the-agent-where-it-runs).
+- **The managed `CLAUDE.md`.** Claude Code 2.1.336 loads it, and it
+  costs 539 tokens without this paragraph, tried on the maintainer's
+  working VM under
+  [Telling the agent where it runs](#telling-the-agent-where-it-runs);
+  what the paragraph adds, and whether the agent follows it, is open.
 - **The cost.** One `bwrap` start for each call: the status line runs at
   most every 300 ms while Claude answers, by Claude Code's documentation,
   not checked against 2.1.336, and `PreToolUse` fires on every tool call.
@@ -2288,9 +2290,9 @@ Issue #33.
 
 **Done would mean:** a session that has the file loaded, seen with
 `/memory` or by asking the agent; the agent reporting a refused host and
-a 401 instead of working around them; the agent-tools paragraph only
-with a kind on; the README saying what the file is and what it is not;
-the release tests covering it.
+a failed git authentication instead of working around them; the
+agent-tools paragraph only with a kind on; the README saying what the
+file is and what it is not; the release tests covering it.
 
 ---
 
