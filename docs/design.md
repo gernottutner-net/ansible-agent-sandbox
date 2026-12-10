@@ -2230,9 +2230,18 @@ fewer tokens read by accident from an agent that follows it.
   session, so the first point now says the container is removed. Asked
   what lasts, with the temp directory sentence rendered, the agent named
   `/work` and `/work/.agentbox-tmp`.
+- **Claude Code's state directory.** With a wording that said only
+  `/work` lasts and the home directory goes, the agent took its
+  auto-memory in `~/.claude` to be lost, though `~/.claude` is the
+  project's state directory, mounted from the host. The second point now
+  names it, rendered from `agentbox_claude_config_dir`. Asked again in a
+  new session, the agent named `/home/dev/.claude` with its login,
+  transcripts and memory as lasting, and the rest of the home directory,
+  `~/.gitconfig` with it, as gone.
 - **The cost.** `/context` in a new session counts the file, the only
-  memory file there, at 498 tokens, the default text with the temp
-  directory sentence, about 270 words.
+  memory file there, at 539 tokens, the default text with the temp
+  directory sentence, about 280 words; 498 before the state directory
+  was named.
 - **A refused host.** Asked to fetch `https://example.org/`, the agent
   first asked the Bash tool to widen the network for the host with
   `allowed_domains`, which the managed settings refused; then `curl` got
@@ -2273,11 +2282,6 @@ by accident.
 
 **What is open:**
 
-- **`~/.claude` lasts.** Asked what lasts, the agent took its auto-memory
-  in `~/.claude` to be lost with the home directory, as the second point
-  says. `~/.claude` is the project's state directory, mounted from the
-  host, and lasts. The point now names it, rendered from
-  `agentbox_claude_config_dir`; not yet tried in a session.
 - **The release tests.** A step that covers the file is not written yet.
 
 Issue #33.
