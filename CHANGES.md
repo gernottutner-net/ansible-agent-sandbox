@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- New `dev/branches.md`: the unfinished features on branches, one line each with its issue and a one-word status (`in work`, `trial`, `ready`), edited on `main` only, so it never conflicts in a merge; the details stay in the branch's issue, which carries the label `branch`. Listed: `yolo-projects` (issue #38), `claude-md` (issue #33) and `tmux-shell` (issue #39), all on trial. `dev/testing.md`, "Unfinished features on branches", points to it; `.claude/CLAUDE.md` lists it as context, and a feature branch gets an issue.
 - `docs/design.md`, "Possible features": "A shell with a git prompt", planned, issue #36. zsh with a `vcs_info` prompt that shows the branch, for the sandbox account on the VM and the image's `dev` user, always on: `zsh` on the VM and in `agentbox_apt_packages`, a system-wide addition to `/etc/zsh/zshrc`, zsh's first-run wizard kept away, `agentbox --shell` starting `zsh`, and a new `sandbox_image_tag`. What is open: Claude Code runs its Bash tool in `$SHELL`, so `dev` may keep bash with only `--shell` on zsh; the Ansible account; the container's hostname in the prompt; the cost of the dirty check; tmux windows.
 
 ### 2026-12-09
