@@ -1627,13 +1627,13 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
-- The managed `CLAUDE.md` (issue #33, branch `claude-md`): that a
-  session loads it in a release test, tried only on the maintainer's
-  working VM, with `/memory` and by asking the agent
-  ([docs/design.md](design.md#telling-the-agent-where-it-runs)); the agent
-  reporting a refused host and a 401 instead of working around them;
-  `agentbox_claude_md_extra` at the end; a session started before a
-  change.
+- The managed `CLAUDE.md` (issue #33, branch `claude-md`), in a release
+  test: that a session loads it, with `/memory` and by asking the agent;
+  the agent reporting a refused host and a failed git authentication
+  instead of working around them; `agentbox_claude_md_extra` at the end;
+  a session started before a change keeping the old file. All tried only
+  on the maintainer's working VM
+  ([docs/design.md](design.md#telling-the-agent-where-it-runs)).
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of

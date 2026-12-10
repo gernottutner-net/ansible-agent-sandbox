@@ -14,8 +14,10 @@ working around a failure.
   is removed when the session ends. There is no root and no sudo. System
   packages come only with the image, which the person changes outside the
   session.
-- Only `/work` lasts. Your home directory, `git config --global` included,
-  is gone when the session ends.
+- Only `/work` and `{{ agentbox_claude_config_dir }}` last. The second is Claude
+  Code's state for this project: login, transcripts, memory. The rest of
+  your home directory, `git config --global` included, is gone when the
+  session ends.
 {% if agentbox_work_tmpdir | bool %}
   Your temp directory is `/work/.agentbox-tmp` and lasts as well.
 {% endif %}

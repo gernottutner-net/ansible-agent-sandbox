@@ -1028,10 +1028,11 @@ saying what it needs. So every session gets a managed `CLAUDE.md`: the
 role renders it to `/etc/agentbox/CLAUDE.md`, owned by root, and the
 launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`, the path
 Claude Code's documentation gives for a managed `CLAUDE.md`. It says, in
-short: no root, only `/work` lasts, a refused write or host is reported
-and not worked around, tokens come from outside and are taken only from
-git's credential helper, for git or the forge's API, never printed, and a
-failed git authentication is reported and the agent stops. The text is in
+short: no root, only `/work` and Claude Code's state directory last, a
+refused write or host is reported and not worked around, tokens come from
+outside and are taken only from git's credential helper, for git or the
+forge's API, never printed, and a failed git authentication is reported
+and the agent stops. The text is in
 `roles/agentbox/templates/CLAUDE.md.j2`. In a session, `/memory` lists
 it; opening it from there fails, because it is read-only and the image
 has no editor.
@@ -1050,9 +1051,10 @@ deny rules and Squid stay the boundary. What it buys is fewer workarounds,
 and fewer tokens read by accident, from an agent that follows it. It is in
 every session's context, so keep extra lines short.
 
-Apply it with `sandbox --tags agentbox`. Whether a running session sees a
-change, or only the next one, is not tested; start the session again. The
-file needs a release after v0.12.0.
+Apply it with `sandbox --tags agentbox`. A running session keeps the file
+it started with, even when it reads it again: the playbook replaces the
+file, and the session's mount still shows the old one. Start the session
+again. The file needs a release after v0.12.0.
 
 ### Agent Intercom
 
@@ -1290,8 +1292,8 @@ Not yet tested, and not claimed:
    login was tested.
 5. **The managed `CLAUDE.md`.** Claude Code 2.1.336 loaded it on the
    maintainer's working VM, and the agent followed its token rules there,
-   not in a release test; a refused host reported rather than worked
-   around is not tested yet.
+   reported a refused host and a failed git authentication and stopped;
+   not in a release test.
 
 ## Verifying a release
 

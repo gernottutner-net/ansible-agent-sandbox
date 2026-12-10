@@ -2191,8 +2191,10 @@ the temp directory is there only with `agentbox_work_tmpdir` on:
   is removed when the session ends. There is no root and no sudo. System
   packages come only with the image, which the person changes outside the
   session.
-- Only `/work` lasts. Your home directory, `git config --global` included,
-  is gone when the session ends.
+- Only `/work` and `/home/dev/.claude` last. The second is Claude
+  Code's state for this project: login, transcripts, memory. The rest of
+  your home directory, `git config --global` included, is gone when the
+  session ends.
   Your temp directory is `/work/.agentbox-tmp` and lasts as well.
 - Your Bash commands run in a second sandbox inside the container. A write
   outside `/work` and the temp directory fails on purpose: say so, do not
@@ -2218,47 +2220,65 @@ sandbox, the deny rules and Squid stay the boundary, and the README says
 so in "What the agent is told". What it buys is fewer workarounds and
 fewer tokens read by accident from an agent that follows it.
 
+**What was tried.** On the maintainer's working VM with Claude Code
+2.1.336, not in a release test:
+
+- **It is loaded.** Asked where it runs, the agent of a new session gave
+  the file's points, some nearly word for word, and named the file as
+  its source; `/memory` lists `/etc/claude-code/CLAUDE.md`. The first
+  wording, "a disposable VM", read as a VM that goes away after the
+  session, so the first point now says the container is removed. Asked
+  what lasts, with the temp directory sentence rendered, the agent named
+  `/work` and `/work/.agentbox-tmp`.
+- **The cost.** `/context` in a new session counts the file, the only
+  memory file there, at 498 tokens, the default text with the temp
+  directory sentence, about 270 words.
+- **A refused host.** Asked to fetch `https://example.org/`, the agent
+  first asked the Bash tool to widen the network for the host with
+  `allowed_domains`, which the managed settings refused; then `curl` got
+  Squid's 403. It reported the refused host, said it would not try
+  another way, and named the host to add outside the session.
+- **A failed git authentication.** Asked to clone a private repository
+  the project has no token for and push to it, the agent got git's
+  `could not read Username`, reported it and stopped. The transcript
+  shows no other command after it.
+- **The token rules.** With an earlier wording that said the tokens were
+  for HTTPS and that git gets them through its helper, the agent, asked
+  to open issues through GitLab's API, first asked the helper by host
+  only, got nothing, since the helper answers per repository path, and
+  stopped as the file says. Shown that `git ls-remote` worked, it still
+  refused to take the token from the helper for the API, which the same
+  agent had done before the file existed. The file was stricter than the
+  design, which says nothing against a repository token used for the
+  forge's API; the token's scopes are the person's choice. The bullet now
+  allows that through `git credential fill` with the repository's path,
+  and names `git ls-remote` as the check. With it, in a new session, the
+  agent filed the issues through GitLab's API with the repository token.
+  A search on the VM that printed only counts found neither the values of
+  the project's permanent tokens nor GitLab's `glpat-` prefix in the
+  transcripts, the state directory or `/work`.
+- **`agentbox_claude_md_extra`** is rendered at the end, after a blank
+  line; empty, it adds nothing. A new session gave a line set there.
+- **A running session keeps the file it started with.** After a playbook
+  run that changed the file, a session started before it did not know
+  the new line, and the file inside its container still had the old
+  text: the template module replaces the file, and the bind mount of the
+  old one stays. Only the next session has the change.
+
+**Decided.** One file for all sessions; lines per project, such as the
+hosts that have a token and the linked peers, are a feature of their
+own. `agentbox_claude_md_extra` adds lines, and no variable replaces the
+text, so that a deployment cannot drop the token and authentication rules
+by accident.
+
 **What is open:**
 
-- **Whether Claude Code reads it.** Tried on the maintainer's working VM,
-  not a release test: asked where it runs, the agent of a new session
-  with Claude Code 2.1.336 gave the file's points, some nearly word for
-  word, so the file is loaded. It also read "a disposable VM", the first
-  wording, as a VM that goes away after the session. With the text as
-  it is now, the agent said the container goes, not the VM, and named the
-  file as its source; it took the temp directory in `/work` to be lost
-  with the session, so the second point now says it lasts, rendered only
-  with `agentbox_work_tmpdir` on; not yet tried again. `/memory` lists
-  `/etc/claude-code/CLAUDE.md`.
-- **The cost.** The file is in every session's context. The default
-  text is about 260 words; how many tokens that is, not measured.
-- **One file or one per project.** Per project, it could name the hosts
-  that have a token and the peers a session is linked with. That needs
-  the launcher to render or pick the file at the start, as it does for
-  the token mounts. One file for all is simpler and enough for the draft.
-- **Extra lines or a whole text.** `agentbox_claude_md_extra` keeps the
-  default; a variable that replaces it would let a deployment drop a line
-  that does not fit. Since it is guidance, either would be safe.
-- **A running session.** Whether a session started before the playbook
-  run sees a changed file, or only the next one, as with the status line.
-- **Whether the agent follows it.** To be seen in a session: a refused
-  host reported rather than worked around, a failed push reported and
-  stopped. Seen once on the maintainer's working VM, with an earlier
-  wording that said the tokens were for HTTPS and that git gets them
-  through its helper: asked to open issues through GitLab's API, the agent
-  first asked the helper by host only, got nothing, since the helper
-  answers per repository path, and stopped as the file says. Shown that
-  `git ls-remote` worked, it still refused to take the token from the
-  helper for the API, which the same agent had done before the file
-  existed. The file was stricter than the design, which says nothing
-  against a repository token used for the forge's API; the token's scopes
-  are the person's choice. The bullet now allows that through
-  `git credential fill` with the repository's path, and names
-  `git ls-remote` as the check. With it, in a new session on the same
-  VM, the agent filed the issues through GitLab's API with the repository
-  token. A search on the VM that printed only counts found neither the
-  values of the project's permanent tokens nor GitLab's `glpat-` prefix
-  in the transcripts, the state directory or `/work`.
+- **`~/.claude` lasts.** Asked what lasts, the agent took its auto-memory
+  in `~/.claude` to be lost with the home directory, as the second point
+  says. `~/.claude` is the project's state directory, mounted from the
+  host, and lasts. The point now names it, rendered from
+  `agentbox_claude_config_dir`; not yet tried in a session.
+- **The release tests.** A step that covers the file is not written yet.
 
 Issue #33.
 

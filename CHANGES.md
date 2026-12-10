@@ -5,6 +5,21 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-10
+
+#### Changed
+
+- Managed `CLAUDE.md`, the second bullet: `/work` and Claude Code's state directory last, rendered from `agentbox_claude_config_dir`, with what it holds (login, transcripts, memory); the rest of the home directory goes. Tried on the maintainer's working VM, the old wording made the agent take its auto-memory to be lost with the home directory; the new one is not tried in a session yet. README, "What the agent is told", says so too.
+- README, "What the agent is told": a running session keeps the file it started with, even when it reads it again, because the playbook replaces the file and the session's mount still shows the old one; replaces "not tested".
+
+#### Decisions
+
+- Managed `CLAUDE.md`, issue #33: one file for all sessions, lines per project are a feature of their own; `agentbox_claude_md_extra` adds lines, and no variable replaces the text, so that a deployment cannot drop the token and authentication rules by accident. Recorded in `docs/design.md`, "Telling the agent where it runs".
+
+#### Notes
+
+- `docs/design.md`, "Telling the agent where it runs": "What is open" split into "What was tried", "Decided" and what is still open, from a run on the maintainer's working VM with Claude Code 2.1.336. The file costs 498 tokens in `/context`, the only memory file there; asked what lasts, the agent named `/work/.agentbox-tmp`; asked to fetch a host off the allowlist, it tried the Bash tool's `allowed_domains`, which the managed settings refused, got Squid's 403, reported the host and stopped; asked to clone and push a private repository without a token, it reported git's message and stopped; `agentbox_claude_md_extra` is rendered at the end and a new session gave its line, a running one did not. Still open: the `~/.claude` wording in a session, and a release test step. README, "Open questions", and `docs/release-tests.md`, "Not covered yet", follow.
+
 ### 2026-12-09
 
 #### Changed
