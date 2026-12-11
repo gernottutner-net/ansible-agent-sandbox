@@ -14,6 +14,25 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.13.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          renders the managed CLAUDE.md to /etc/agentbox/CLAUDE.md and the
+          launcher that mounts it; the launcher refuses to start without it
+    image: false
+    variables:
+      - name: agentbox_claude_md_extra
+        about: >-
+          lines of your own, Markdown, appended to the managed CLAUDE.md
+          that every session's agent gets; empty by default
+    scripts: []
+    note: >-
+      Every session's agent now gets a managed CLAUDE.md that says where it
+      runs: see the README, "The managed CLAUDE.md". Guidance, not a
+      control; a session started before the run does not get it.
+
   - version: "0.12.0"
     run:
       - playbook: sandbox

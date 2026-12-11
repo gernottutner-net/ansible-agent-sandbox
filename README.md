@@ -48,6 +48,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Repository tokens](#repository-tokens)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
   - [A status line](#a-status-line)
+  - [The managed CLAUDE.md](#the-managed-claudemd)
   - [Agent Intercom](#agent-intercom)
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
@@ -107,12 +108,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.12.0
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.13.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.12.0`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.13.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -130,7 +131,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.12.0
+    version: v0.13.0
 ```
 
 ## Updating the collection
@@ -151,7 +152,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.12.0
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.13.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -1088,6 +1089,43 @@ Apply it with `sandbox --tags agentbox`. A session started after that
 shows it; one already running keeps what it started with. Empty, the
 default, there is no status line. `agentbox_claude_status_line` needs
 v0.12.0 or later; an earlier release ignores it.
+
+### The managed CLAUDE.md
+
+Without being told, a session's agent finds out that it runs in a sandbox
+from what fails: a host Squid refuses, a write outside `/work`, a push
+that gets a 401. It may then try to work around the failure instead of
+saying what it needs. So every session gets a managed `CLAUDE.md`: the
+role renders it to `/etc/agentbox/CLAUDE.md`, owned by root, and the
+launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`, the path
+Claude Code's documentation gives for a managed `CLAUDE.md`. It says, in
+short: no root, only `/work` and Claude Code's state directory last, a
+refused write or host is reported and not worked around, tokens come from
+outside and are taken only from git's credential helper, for git or the
+forge's API, never printed, and a failed git authentication is reported
+and the agent stops. The text is in
+`roles/agentbox/templates/CLAUDE.md.j2`. In a session, `/memory` lists
+it; opening it from there fails, because it is read-only and the image
+has no editor.
+
+Lines of your own go at the end, in `group_vars/agent_sandbox.yml`:
+
+```yaml
+agentbox_claude_md_extra: |
+  - Write commit messages in English.
+  - Ask before every push.
+```
+
+**It is guidance, not a control.** An agent can ignore it, and nothing in
+the sandbox rests on it: the container, Claude Code's own sandbox, the
+deny rules and Squid stay the boundary. What it buys is fewer workarounds,
+and fewer tokens read by accident, from an agent that follows it. It is in
+every session's context, so keep extra lines short.
+
+Apply it with `sandbox --tags agentbox`. A running session keeps the file
+it started with, even when it reads it again: the playbook replaces the
+file, and the session's mount still shows the old one. Start the session
+again. The file needs v0.13.0 or later.
 
 ### Agent Intercom
 

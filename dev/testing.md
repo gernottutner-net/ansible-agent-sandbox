@@ -55,6 +55,8 @@ ansible-galaxy collection install "git+file://$repo,<branch>" -p "$try" --force
   finished work only, so that a release can be cut from it at any time; a
   feature is merged into `main` once its tests have run. Small fixes and
   docs go to `main` directly.
+- **Each feature branch has an issue, labelled `branch`, and a line in
+  [branches.md](branches.md)**, which says where it stands.
 - **Two unfinished features on one VM:** a throwaway branch that merges
   both, installed as above, and deleted once neither is tried any more.
 - **While a VM runs a try, every `sandbox` run on it goes through the
