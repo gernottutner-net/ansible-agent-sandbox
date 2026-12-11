@@ -106,6 +106,17 @@ agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 agentbox_yolo_projects: []
 agentbox_yolo_managed_settings_path: /etc/agentbox/managed-settings-yolo.json
 
+# A managed CLAUDE.md that tells every session's agent where it runs: the
+# container, what lasts, the inner sandbox, the allowlist, the tokens. Written
+# on the host, owned by root, and mounted read-only into every session at
+# agentbox_claude_md_target, the path Claude Code's documentation gives for a
+# managed CLAUDE.md. Guidance, not a control: an agent can ignore it.
+# agentbox_claude_md_extra is appended as it is, Markdown, for a deployment's
+# own lines. See the README, "The managed CLAUDE.md".
+agentbox_claude_md_path: /etc/agentbox/CLAUDE.md
+agentbox_claude_md_target: /etc/claude-code/CLAUDE.md
+agentbox_claude_md_extra: ""
+
 # Claude Code's status line, a shell command rendered into the managed settings
 # as statusLine. Claude Code runs it itself, outside its sandbox, with the login
 # readable: review it, and write the whole command here, never a path to a

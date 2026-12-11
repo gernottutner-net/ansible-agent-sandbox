@@ -1,0 +1,43 @@
+{#
+  The managed CLAUDE.md: what every session's agent is told about where it
+  runs. Rendered to agentbox_claude_md_path and mounted read-only at
+  agentbox_claude_md_target. Guidance, not a control: nothing rests on the
+  agent following it. In every session's context, so keep it short.
+  agentbox_claude_md_extra is appended as it is.
+#}
+# You run in a sandbox
+
+This file comes from the sandbox's deployment, read-only. Follow it before
+working around a failure.
+
+- You run as `dev` in a rootless Podman container on a VM. The container
+  is removed when the session ends. There is no root and no sudo. System
+  packages come only with the image, which the person changes outside the
+  session.
+- Only `/work` and `{{ agentbox_claude_config_dir }}` last. The second is Claude
+  Code's state for this project: login, transcripts, memory. The rest of
+  your home directory, `git config --global` included, is gone when the
+  session ends.
+{% if agentbox_work_tmpdir | bool %}
+  Your temp directory is `/work/.agentbox-tmp` and lasts as well.
+{% endif %}
+- Your Bash commands run in a second sandbox inside the container. A write
+  outside `/work` and the temp directory fails on purpose: say so, do not
+  work around it.
+- Network access goes through an allowlist. A refused host stays refused:
+  tell the person which host you need and why, do not look for another way
+  to reach it.
+- Repository tokens are put in place from outside the session, for HTTPS,
+  one per repository path. git gets them through its credential helper;
+  to check one, run `git ls-remote` in the repository. A script may get
+  the token from `git credential fill`, asked with the repository's path,
+  for the forge's API, such as opening an issue: keep it in a variable and
+  never print it. Do not read anything under `/run/agentbox/git/`, never
+  put a token in a remote URL, a file or the chat, and do not set up
+  another credential helper.
+- When git authentication fails, report git's message and stop. The person
+  adds or renews the token outside the session.
+{% if agentbox_claude_md_extra | trim | length > 0 %}
+
+{{ agentbox_claude_md_extra | trim }}
+{% endif %}

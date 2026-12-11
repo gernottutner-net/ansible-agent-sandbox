@@ -11,6 +11,7 @@ in [docs/release-tests.md](../docs/release-tests.md), which run on a new VM.
 ## Contents
 
 - [Install the working tree apart](#install-the-working-tree-apart)
+- [Unfinished features on branches](#unfinished-features-on-branches)
 - [Run it](#run-it)
 - [Going back](#going-back)
 - [Caveats](#caveats)
@@ -36,6 +37,32 @@ ansible-galaxy collection install "$repo" -p "$try" --force
 
 `--force` replaces what an earlier try left there. Run it again after each
 change in the working tree.
+
+## Unfinished features on branches
+
+A try from the working tree takes whatever the working tree holds at that
+moment, and is lost with `/tmp` at the next reboot. Once a feature is
+committed, install the try from a branch instead: it builds what the
+branch holds, at any time, whatever the working tree holds:
+
+```bash
+repo=/path/to/ansible-agent-sandbox
+try=/tmp/agent-sandbox-try
+ansible-galaxy collection install "git+file://$repo,<branch>" -p "$try" --force
+```
+
+- **Each unfinished feature on a branch of its own.** `main` holds
+  finished work only, so that a release can be cut from it at any time; a
+  feature is merged into `main` once its tests have run. Small fixes and
+  docs go to `main` directly.
+- **Each feature branch has an issue, labelled `branch`, and a line in
+  [branches.md](branches.md)**, which says where it stands.
+- **Two unfinished features on one VM:** a throwaway branch that merges
+  both, installed as above, and deleted once neither is tried any more.
+- **While a VM runs a try, every `sandbox` run on it goes through the
+  try.** A run with the released collection puts the released roles back,
+  and the feature is gone from the VM without a word. Keep a note of which
+  branch each VM runs ([The version stamp](#the-version-stamp)).
 
 ## Run it
 

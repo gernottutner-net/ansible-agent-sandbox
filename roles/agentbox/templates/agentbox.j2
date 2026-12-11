@@ -14,8 +14,10 @@
 # Claude Code's login and settings for the project persist in
 # {{ _agentbox_state_dir }}/<project>, outside /work so they never end up in the
 # project's repository; its managed settings come read-only from
-# {{ agentbox_managed_settings_path }}. The run policy is fixed here, not taken
-# from the environment or the command line, so no session can forget a limit.
+# {{ agentbox_managed_settings_path }}, and a CLAUDE.md that tells the agent
+# where it runs from {{ agentbox_claude_md_path }}. The run policy is fixed
+# here, not taken from the environment or the command line, so no session can
+# forget a limit.
 {% if agentbox_work_tmpdir | bool %}
 # Claude Code's temp directory is /work/.agentbox-tmp, kept between sessions.
 {% endif %}
@@ -234,6 +236,9 @@ podman image exists {{ _agentbox_image | quote }} \
 [ -r "$settings" ] \
     || die "Claude Code policy $settings is missing; run the sandbox playbook with --tags agentbox"
 
+[ -r {{ agentbox_claude_md_path | quote }} ] \
+    || die "managed {{ agentbox_claude_md_path }} is missing; run the sandbox playbook with --tags agentbox"
+
 # Optional: without the secret, Claude Code uses the login kept in the state
 # directory.
 if podman secret exists {{ agentbox_api_key_secret | quote }}; then
@@ -450,6 +455,7 @@ podman run --rm --interactive ${tty:+"$tty"} \
     --volume "$workdir:/work" --workdir /work \
     --volume "$statedir:{{ agentbox_claude_config_dir }}" \
     --volume "$settings:{{ agentbox_managed_settings_target }}:ro" \
+    --volume {{ (agentbox_claude_md_path ~ ':' ~ agentbox_claude_md_target ~ ':ro') | quote }} \
     ${permanent_tokens:+"$permanent_tokens"} \
     ${session_tokens:+"$session_tokens"} \
 {% if agentbox_peer_links %}

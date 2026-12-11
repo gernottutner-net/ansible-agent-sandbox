@@ -13,6 +13,7 @@
 - dev/diagrams.md
 - dev/linting.md
 - dev/testing.md
+- dev/branches.md
 - CHANGES.md
 
 ## Public repository
@@ -27,7 +28,7 @@
 ## Rules
 - Answer my questions first, at the top of the final message. If one can't be answered yet, name it and say what it waits for.
 - Don't record something in the docs as fact until a test, a run or I have confirmed it. Open points go to "What is open" in docs/design.md or "Not covered yet" in docs/release-tests.md.
-- Open points stay in the docs, which are versioned with the code. A GitHub issue is opened only for one that calls for work, such as a regression, a fix, or a feature to weigh; the doc item links it ("Issue #NN"). When the issue closes, the item changes to its result, or moves to "What was tested", in the commit that closes it.
+- Open points stay in the docs, which are versioned with the code. A GitHub issue is opened only for one that calls for work, such as a regression, a fix, or a feature to weigh; every feature branch is one (dev/branches.md); the doc item links it ("Issue #NN"). When the issue closes, the item changes to its result, or moves to "What was tested", in the commit that closes it.
 - Commands in the docs are copy-pasteable and must work in plain bash. They must not depend on a particular user's shell or its configuration.
 - All doc files, except CHANGES.md, get a TOC.
 - Never automatically commit. Every `git commit`, every push, every GitHub release (create or edit), and every write to the remote issue tracker (issue bodies, comments, labels, state) gets its own explicit ask, with the content shown first — regardless of what was approved earlier in the same task. A "do it" for a task is not a yes for the recorded actions inside it. A yes to a commit includes staging the files shown.

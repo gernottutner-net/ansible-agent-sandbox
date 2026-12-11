@@ -74,6 +74,8 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
   - [VDI disks with discard](#vdi-disks-with-discard)
   - [A git identity per project](#a-git-identity-per-project)
+  - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
+  - [A shell with a git prompt](#a-shell-with-a-git-prompt)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -195,6 +197,33 @@ is the boundary against a kernel exploit (see
 creates it rather than assuming one. The details, and the reasoning behind
 the two NICs and the snapshot policy, are in
 [docs/virtualbox.md](virtualbox.md).
+
+**What is open:** seen on the maintainer's working VM (VirtualBox 7.0.26,
+kernel 6.12.121), in one run of about 30 hours that ended on 2026-12-09;
+none of it reproduced yet.
+
+- **A crash in the graphics driver.** The kernel oopsed in `vmwgfx`, the
+  driver for the VMSVGA controller the role sets, while redrawing the text
+  console (`dma_pool_alloc` from `vmw_cmdbuf_alloc`, in
+  `drm_fb_helper_damage_work`). The console never redrew after that, and
+  a shutdown five hours later stopped half way: sshd and Squid were
+  stopped, the VM never powered off, and only `VBoxManage controlvm
+  <vm> poweroff` ended it. Whether the shutdown hung on the console is a
+  guess. Open: the cause, and whether a headless VM needs that controller
+  at all. Issue #35.
+- **A login that restarts every ten seconds.** The cloud image boots with
+  `console=ttyS0`, but the role gives the VM no serial port, so
+  `serial-getty@ttyS0` fails on every start and systemd restarts it
+  without end: restart 8330 by the crash, 2 min 38 s of CPU by the
+  shutdown. Open: a disconnected serial port on the VM, or the unit
+  masked in the guest. Issue #34.
+- **A guest clock that falls behind on an idle host.** VirtualBox logged
+  `TM: Giving up catch-up attempt` about every two minutes from the start
+  of the run to its end, also while the host had memory to spare and did
+  not swap; the README names a swapping host as the cause
+  ("Tuning the VM"). The guest logged clocksource warnings and RCU stalls
+  with "Possible timer handling issue". Open: the cause, and whether it is
+  linked to the crash.
 
 ### `podman`: runtime and identity
 
@@ -1757,7 +1786,9 @@ and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
 the [release test of v0.8.0](release-tests.md#the-known-unknowns-session-with-21336),
 where 5 was tested as recorded there; 1 to 4 on 2026-12-07 in the
 [release test of v0.12.0](release-tests.md#the-known-unknowns-session-with-a-status-line),
-with a status line set. The plan, for
+with a status line set; 1 to 4 on 2026-12-11 in the
+[release test of v0.13.0](release-tests.md#the-known-unknowns-session-with-21336-again),
+with the managed `CLAUDE.md` loaded. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a
@@ -2022,9 +2053,9 @@ from a fixed place in `/work`, under `bwrap`, and passes stdin through:
   and `chmod` there; they cannot in the state directory, which is why an
   agent cannot make a script there executable itself. A script that is
   not executable runs with `bash`.
-- **How the agent learns it:** a managed `CLAUDE.md`, rendered from the
-  same list and mounted read-only at `/etc/claude-code/CLAUDE.md`, next to
-  the managed settings. It says where each kind that is on goes, that it
+- **How the agent learns it:** a paragraph in the managed `CLAUDE.md`
+  ([A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)),
+  rendered from the same list. It says where each kind that is on goes, that it
   runs in a sandbox, that a hook decides nothing, and that a `statusLine`
   or `hooks` entry in the agent's own settings does not run, but for the
   case below. With a kind on, writing the file turns the tool on: it runs
@@ -2089,9 +2120,11 @@ collection has no variable yet either (Decision 20).
   With the wrapper, the slot's command could become the person's own
   status line, which the wrapper runs first; whether under `bwrap` as
   well, or as it runs today, is open.
-- **The managed `CLAUDE.md`.** That Claude Code 2.1.336 reads
-  `/etc/claude-code/CLAUDE.md` in the container, and what it costs in
-  every session's context, are untested.
+- **The managed `CLAUDE.md`.** Claude Code 2.1.336 loads it, and it
+  costs 539 tokens without this paragraph, tried on the maintainer's
+  working VM under
+  [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session);
+  what the paragraph adds, and whether the agent follows it, is open.
 - **The cost.** One `bwrap` start for each call: the status line runs at
   most every 300 ms while Claude answers, by Claude Code's documentation,
   not checked against 2.1.336, and `PreToolUse` fires on every tool call.
@@ -2262,6 +2295,208 @@ Issue #32.
 editor, with the inventory's identity and no `git config` by hand; a
 repository's own `user.email` winning; `git config --global` refused; the
 release tests covering it.
+
+### A managed CLAUDE.md for every session
+
+A session's agent is not told that it runs in a sandbox. It finds out
+from what fails: a host Squid refuses, a path outside `/work` that the
+inner sandbox will not write, a `git config --global` gone in the next
+session, a push that gets a 401. Each time it may try to work around the
+failure instead of saying what it needs: another host, a token in a remote
+URL, a credential helper of its own. And Claude's Read tool can read a
+repository token, because a Read deny on `/run/agentbox/` would hide the
+tokens from git as well ([What it does not protect](#what-it-does-not-protect)),
+so a careless look puts one in the transcript.
+
+**What exists.** A person can write instructions into the project's
+`CLAUDE.md` or into the state directory, per project, and the agent can
+change both. Before this feature, a managed `CLAUDE.md` was planned only
+for agent tools, to say where the agent's status line and hooks go
+([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
+
+*Built, on `main`; tested in the
+[release test of v0.13.0](release-tests.md#the-managed-claudemd).* It changes the core: the
+`agentbox` role and the launcher.
+
+**The design.** One managed `CLAUDE.md` for every session. The role
+renders it from a template to `/etc/agentbox/CLAUDE.md`, owned by root,
+and the launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`,
+next to the managed settings. Like them it is not in the image, so a
+change needs no rebuild. A short default text comes with the role; a
+deployment adds lines of its own with `agentbox_claude_md_extra`, empty
+by default. The paragraph on agent tools would become part of the same
+file, rendered only for the kinds that are on; it waits for that feature.
+
+The default text, as built in `roles/agentbox/templates/CLAUDE.md.j2`,
+after a short line that says where the file comes from. The sentence on
+the temp directory is there only with `agentbox_work_tmpdir` on:
+
+```markdown
+# You run in a sandbox
+
+- You run as `dev` in a rootless Podman container on a VM. The container
+  is removed when the session ends. There is no root and no sudo. System
+  packages come only with the image, which the person changes outside the
+  session.
+- Only `/work` and `/home/dev/.claude` last. The second is Claude
+  Code's state for this project: login, transcripts, memory. The rest of
+  your home directory, `git config --global` included, is gone when the
+  session ends.
+  Your temp directory is `/work/.agentbox-tmp` and lasts as well.
+- Your Bash commands run in a second sandbox inside the container. A write
+  outside `/work` and the temp directory fails on purpose: say so, do not
+  work around it.
+- Network access goes through an allowlist. A refused host stays refused:
+  tell the person which host you need and why, do not look for another way
+  to reach it.
+- Repository tokens are put in place from outside the session, for HTTPS,
+  one per repository path. git gets them through its credential helper;
+  to check one, run `git ls-remote` in the repository. A script may get
+  the token from `git credential fill`, asked with the repository's path,
+  for the forge's API, such as opening an issue: keep it in a variable and
+  never print it. Do not read anything under `/run/agentbox/git/`, never
+  put a token in a remote URL, a file or the chat, and do not set up
+  another credential helper.
+- When git authentication fails, report git's message and stop. The person
+  adds or renews the token outside the session.
+```
+
+**What it is not.** Guidance, not a control. A misled agent can ignore
+it, and nothing in the design rests on it: the container, the inner
+sandbox, the deny rules and Squid stay the boundary, and the README says
+so in "The managed CLAUDE.md". What it buys is fewer workarounds and
+fewer tokens read by accident from an agent that follows it.
+
+**What was tried.** On the maintainer's working VM with Claude Code
+2.1.336, before the release test:
+
+- **It is loaded.** Asked where it runs, the agent of a new session gave
+  the file's points, some nearly word for word, and named the file as
+  its source; `/memory` lists `/etc/claude-code/CLAUDE.md`. The first
+  wording, "a disposable VM", read as a VM that goes away after the
+  session, so the first point now says the container is removed. Asked
+  what lasts, with the temp directory sentence rendered, the agent named
+  `/work` and `/work/.agentbox-tmp`.
+- **Claude Code's state directory.** With a wording that said only
+  `/work` lasts and the home directory goes, the agent took its
+  auto-memory in `~/.claude` to be lost, though `~/.claude` is the
+  project's state directory, mounted from the host. The second point now
+  names it, rendered from `agentbox_claude_config_dir`. Asked again in a
+  new session, the agent named `/home/dev/.claude` with its login,
+  transcripts and memory as lasting, and the rest of the home directory,
+  `~/.gitconfig` with it, as gone.
+- **The cost.** `/context` in a new session counts the file, the only
+  memory file there, at 539 tokens, the default text with the temp
+  directory sentence, about 280 words; 498 before the state directory
+  was named.
+- **A refused host.** Asked to fetch `https://example.org/`, the agent
+  first asked the Bash tool to widen the network for the host with
+  `allowed_domains`, which the managed settings refused; then `curl` got
+  Squid's 403. It reported the refused host, said it would not try
+  another way, and named the host to add outside the session.
+- **A failed git authentication.** Asked to clone a private repository
+  the project has no token for and push to it, the agent got git's
+  `could not read Username`, reported it and stopped. The transcript
+  shows no other command after it.
+- **The token rules.** With an earlier wording that said the tokens were
+  for HTTPS and that git gets them through its helper, the agent, asked
+  to open issues through GitLab's API, first asked the helper by host
+  only, got nothing, since the helper answers per repository path, and
+  stopped as the file says. Shown that `git ls-remote` worked, it still
+  refused to take the token from the helper for the API, which the same
+  agent had done before the file existed. The file was stricter than the
+  design, which says nothing against a repository token used for the
+  forge's API; the token's scopes are the person's choice. The bullet now
+  allows that through `git credential fill` with the repository's path,
+  and names `git ls-remote` as the check. With it, in a new session, the
+  agent filed the issues through GitLab's API with the repository token.
+  A search on the VM that printed only counts found neither the values of
+  the project's permanent tokens nor GitLab's `glpat-` prefix in the
+  transcripts, the state directory or `/work`.
+- **`agentbox_claude_md_extra`** is rendered at the end, after a blank
+  line; empty, it adds nothing. A new session gave a line set there.
+- **A running session keeps the file it started with.** After a playbook
+  run that changed the file, a session started before it did not know
+  the new line, and the file inside its container still had the old
+  text: the template module replaces the file, and the bind mount of the
+  old one stays. Only the next session has the change.
+
+**Decided.** One file for all sessions; lines per project, such as the
+hosts that have a token and the linked peers, are a feature of their
+own, issue #40. `agentbox_claude_md_extra` adds lines, and no variable
+replaces the text, so that a deployment cannot drop the token and
+authentication rules by accident.
+
+**The release test.** The
+[release test of v0.13.0](release-tests.md#the-managed-claudemd), with
+Claude Code 2.1.336, ran the check in
+[docs/release-tests.md, "The steps"](release-tests.md#the-steps), which
+repeats with every release that changes the template, the launcher or
+Claude Code's version. A new session's agent named the file as its source
+and gave what lasts; it reported a refused host and a failed git
+authentication, quoted the message and stopped, with no other attempt in
+the transcript; `/memory` listed the file; the extra lines reached a new
+session, not a running one; a session started before the upgrade had no
+file.
+
+Issue #33.
+
+**Done:** a session that has the file loaded, seen with
+`/memory` and by asking the agent; the agent reporting a refused host and
+a failed git authentication instead of working around them; the README
+saying what the file is and what it is not; the release tests covering
+it. Nothing is open for this feature; lines per project are issue #40.
+The agent-tools paragraph is part of
+[Tools the agent writes for itself](#tools-the-agent-writes-for-itself),
+and is done with that feature.
+
+### A shell with a git prompt
+
+A shell on the VM or in the sandbox shows no git state. Every account
+uses bash with Debian's plain prompt: the sandbox account `agent`
+(`roles/podman`), the Ansible account (cloud-init's `user-data`) and the
+image's `dev` user (the Containerfile); `agentbox --shell` starts `bash`.
+Which branch a repository in `/work` is on takes a `git status`.
+
+*Planned; nothing is built.* It would change the core: the `podman` role
+for the sandbox account's shell, the `agentbox` role for zsh on the VM,
+the Containerfile and the launcher's `--shell`.
+
+**The design.** zsh with a prompt built on `vcs_info`, always on, without
+a switch in the inventory:
+
+- `zsh` installed on the VM and added to `agentbox_apt_packages`.
+- A system-wide addition to `/etc/zsh/zshrc` with `vcs_info`: the branch,
+  an action such as a rebase or a merge, and possibly marks for staged
+  and unstaged changes. No account needs a file of its own for it.
+- zsh's first-run wizard, `zsh-newuser-install`, kept away, by an empty
+  `~/.zshrc` or by turning it off.
+- `agent` and `dev` get `/bin/zsh` as their shell; `agentbox --shell`
+  starts `zsh`.
+- The Containerfile changes, so the image needs a new `sandbox_image_tag`.
+
+**What is open:**
+
+- **Claude Code's own shell.** Claude Code runs its Bash tool in the
+  user's `$SHELL`, so `dev` on zsh would change how every command the
+  agent runs is interpreted. Either `dev` keeps bash as its login shell
+  and only `--shell` starts zsh, or Claude's shell is pinned, for example
+  with `CLAUDE_CODE_SHELL`. Untested on 2.1.336.
+- **Which VM accounts.** `agent` only, or the Ansible account too, which
+  cloud-init creates, outside the core roles.
+- **The hostname in the container's prompt.** A Podman container's
+  hostname is its random ID; the launcher could set
+  `--hostname agentbox-<project>` or similar.
+- **The cost of the dirty check.** `vcs_info`'s `check-for-changes` runs
+  git at every prompt; on a large repository in `/work` that may be slow.
+- **tmux.** Whether its windows, which start login shells, show the same
+  prompt.
+
+Issue #36.
+
+**Done would mean:** an SSH login as `agent`, `agentbox --shell` and the
+`--tmux` shell window each showing the branch in a repository; Claude's
+Bash tool unaffected; the release tests covering it.
 
 ---
 
