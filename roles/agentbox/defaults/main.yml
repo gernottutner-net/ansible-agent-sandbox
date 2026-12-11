@@ -78,8 +78,9 @@ agentbox_work_tmpdir: true
 
 # A second tmux window, "shell", in every --tmux session: agentbox --shell, a
 # shell in a container of its own on the project's /work, with the session's
-# image and limits, and without Claude Code's state, the repository tokens
-# or the API key. Closed with the session when Claude exits. false: one
+# image and limits and the project's repository tokens, a session token
+# while a session holds it, and without Claude Code's state or the API key.
+# Closed with the session when Claude exits. false: one
 # window, as before; agentbox --shell <project> works either way.
 agentbox_tmux_shell: true
 agentbox_work_gitignore_path: /etc/agentbox/gitignore

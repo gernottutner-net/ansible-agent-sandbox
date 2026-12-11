@@ -584,10 +584,12 @@ session.
 
 A shell in the project's sandbox, beside Claude: a container of its own,
 `agentbox-<project>-shell`, on the same `/work`, from the session's image,
-with its limits and behind the same Squid. It has none of the session's
-credentials: no Claude login, no repository tokens, no API key. What you
-run there cannot read them, so a project's scripts, an `npm install` or a
-build are fine there too.
+with its limits and behind the same Squid. It has the project's
+[repository tokens](#repository-tokens), read-only as in the session, so
+git there can push; none of the session's other credentials: no Claude
+login, no API key. There is no inner sandbox in the shell: whatever you
+run there, a project's scripts, an `npm install` or a build, can read
+those tokens.
 
 Under `--tmux` it is already open, as the tmux session's second window:
 
@@ -629,8 +631,14 @@ git log --oneline -10
   of `--tmux` also ends when Claude does; one started with `--shell`
   from another login does not, and stays until you exit it. A lost
   connection ends it, as it ends a session.
-- **No pushes.** Without the repository tokens, git there cannot push or
-  clone a private repository: do that in the session.
+- **Pushes.** git there pushes, pulls and clones with the project's
+  tokens. A `permanent` one is always there; a `session` one while a
+  session holds it, from the session's start to its end, whether the
+  shell opened first or not. The shell names those it has at its start;
+  under `--tmux` that is before the session takes its `session` token,
+  which the shell then gets without a line. Without a session, git in
+  the shell asks for a username where only a `session` token would
+  answer: the token waits for the next session.
 - **One git at a time.** git in the shell and Claude's git at the same
   moment can collide on `.git/index.lock`, as with the editor: commit in
   one place at a time.
@@ -911,6 +919,9 @@ single repository, or both. Each has a lifetime:
 - `permanent`: for every session of the project, until removed. Kept on
   the VM's disk, in `~agent/.agentbox-tokens/<project>/`, and so in every
   snapshot taken while it is there.
+
+The project's [shell](#a-shell-beside-claude) gets both: a `permanent`
+token always, a `session` token while the session holds it.
 
 Either way, the token stays valid at GitHub or GitLab until it expires or
 you revoke it there. Create it as narrow as the work allows: a GitHub

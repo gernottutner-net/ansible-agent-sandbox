@@ -613,7 +613,7 @@ podman run --rm --interactive [--tty] \
   --env DISABLE_TELEMETRY=1 \
   [--env=ENABLE_CLAUDEAI_MCP_SERVERS=false] \
   [--volume=/home/agent/.agentbox-tokens/$project:/run/agentbox/git/permanent:ro] \
-  [--volume=/run/user/<uid>/agentbox/tokens/session/.run-$project-<pid>:/run/agentbox/git/session:ro] \
+  --volume=/run/user/<uid>/agentbox/tokens/session/.run-$project:/run/agentbox/git/session:ro \
   [--secret=anthropic_api_key,type=env,target=ANTHROPIC_API_KEY] \
   localhost/agentbox:0.2.0 "$@"
 ```
@@ -721,9 +721,13 @@ the launcher, `--no-editor` is accepted and `--editor` refused.
 **The shell.** `agentbox --shell <project> [command ...]` runs `bash`, or
 the command, in `agentbox-<project>-shell`: a container of its own on the
 project's `/work`, from the session's image, with the session's limits
-and the git ignore file, and without Claude Code's state, the repository
-tokens or the API key. What runs there cannot read them, so it needs no
-inner sandbox; Squid holds as for every container. It refuses a project
+and the git ignore file, and the project's repository tokens, read-only
+as in the session, so that git there can push (issue #37): the
+`permanent` directory, and the session's directory of `session` tokens
+in use, `.run-<project>`, which holds a token while a session does
+([Repository tokens, "In the session"](#in-the-session)). No inner
+sandbox: whatever runs there can read those tokens. Without Claude Code's
+state or the API key; Squid holds as for every container. It refuses a project
 whose directory does not exist, so that a mistyped name makes none, and
 a second shell in the same project. It needs no session and does not end
 with one; podman's client waits in the background, and a lost terminal
@@ -900,17 +904,26 @@ its size from the client last active anywhere on the tmux server, here
 another session's at 213×54 (`window-size latest`); shown, it takes the
 attached client's size, 120×39, and the shell sees that.
 
-**What is open:** a shell that can push. The shell window has no
-repository tokens (Decision 22), so git there asks for a username on a
-push, and on a pull or clone of a private repository; the README says to
-push from the session. Seen on the maintainer's working VM on 2026-12-10,
-in a repository nested in `/work`: a push asked for a username in the
-shell window, and went through in the session. Open whether the shell
-gets the project's tokens, mounted read-only as in the session, at the
-price that whatever runs in it can read them, with no inner sandbox in
-between; or stays without, and pushing stays the session's job. The
-editor has no tokens either; the same question would follow for it.
-Issue #37.
+**A shell that can push** (issue #37). The first version had no
+repository tokens, so git there asked for a username on a push, and on a
+pull or clone of a private repository. Seen on the maintainer's working
+VM on 2026-12-10, in a repository nested in `/work`: a push asked for a
+username in the shell window, and went through in the session. Decided
+on 2026-12-11: the shell gets the project's tokens, mounted read-only as
+in the session, at the price that whatever runs in it can read them,
+with no inner sandbox in between (Decision 22). A `session` token too,
+while a session holds it: the shell mounts the directory the session
+takes it into, not the token, so the order does not matter. The shell
+window starts beside the session's launcher, before it has taken the
+token, and sees it once it has. The editor stays without tokens
+(Decision 24). Not tested yet
+([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
+
+**What is open:** a session killed past its trap, by `kill -9` on the
+launcher, leaves its `session` token in `.run-<project>` until the
+project's next session empties it, or a reboot clears the tmpfs; a shell
+opened meanwhile sees it. Not seen; before issue #37 such a token stayed
+on the VM the same way, but nothing mounted it.
 
 `examples/agentbox-remote` on the controller runs the launcher over
 `ssh -t` as `sudo -u agent -H -- sh -c 'cd && exec agentbox "$@"'`, not
@@ -1073,15 +1086,23 @@ meant for.
 - **The launcher.** It first refuses to start if the project's session is
   already running, which would otherwise lose its `session` token to a
   start that `podman` then refuses. If the project has a `session` token
-  directory, the launcher renames it to one for this run, mounts it read-only at
-  `/run/agentbox/git/session/`, and deletes it when the container exits;
+  directory, the launcher renames it, so that a token written meanwhile
+  waits for the next session, and moves its tokens into the project's
+  directory of tokens in use, `.run-<project>` beside it, emptied first
+  of what a session killed past its trap left. That directory is mounted
+  read-only at `/run/agentbox/git/session/`, the directory itself, so that
+  `agentbox --shell`, which mounts it too, sees a `session` token exactly
+  while a session holds it. The launcher empties it when the container
+  exits, and keeps the directory, which an open shell's mount holds;
   on `SIGHUP`, `SIGINT` and `SIGTERM` it stops the container first
   ([the launcher contract](#the-launcher-contract)). A token written while a session runs
   waits for the next one. A `permanent` token directory is mounted
   read-only at `/run/agentbox/git/permanent/`, the directory itself, so
   `git_token` rotating a `permanent` token reaches a running session at
   its next git command; a project without one at the start has no mount
-  until the next session. In keeping with the
+  until the next session. `agentbox --shell` mounts it the same way
+  ([The launcher contract](#the-launcher-contract)).
+  In keeping with the
   visibility rule ([Extensions and the security boundary](#extensions-and-the-security-boundary)),
   the launcher prints each token's host, or host and repository, and its
   lifetime at the start, never its value.
@@ -2822,8 +2843,13 @@ decision that is revised keeps its number and says so.
     one command on the controller, outside the collection's roles.
     The tmux session's second window, `shell` (`agentbox_tmux_shell`, on
     by default), is `agentbox --shell`: a shell in a container of its own
-    on `/work`, with the session's image and limits and none of its
-    credentials. A shell on the VM was tried first and dropped: it is what
+    on `/work`, with the session's image and limits, and of its
+    credentials only the project's repository tokens, so that git there
+    can push (issue #37); a shell without them sent every
+    push back to the session, and a shell is where a person runs git. The
+    price: whatever runs in the shell can read the tokens, with no inner
+    sandbox in between, as on the person's own machine; a token as narrow
+    as the work allows limits it. A shell on the VM was tried first and dropped: it is what
     an SSH login as `agent` gives anyway, with every project's login and
     tokens in reach and no limits, so it added only convenience. A shell
     inside the session's container, with `podman exec`, would run outside
@@ -2865,7 +2891,9 @@ decision that is revised keeps its number and says so.
     container. A container of its own rather than inside the session's,
     so that the editor and anything in it get `/work` and nothing of
     Claude Code's state, and no repository tokens: pushes go through the
-    session. On by default for an interactive session once installed,
+    session or the shell. Weighed again with issue #37, when the shell got
+    the tokens, and kept: the editor does not need them (decided
+    2026-12-11). On by default for an interactive session once installed,
     because an editor that has to be asked for each time goes unused; the
     licence, which is Microsoft's and binds the user, is what has to be
     asked for, so the role installs nothing until
