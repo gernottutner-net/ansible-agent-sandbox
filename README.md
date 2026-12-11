@@ -1429,8 +1429,7 @@ Not yet tested, and not claimed:
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
 5. **Software for one project.** Tried on the maintainer's working VM,
-   not yet in a release test; the rebuild after a new
-   `sandbox_image_tag` is not tried at all.
+   not yet in a release test.
 
 ## Verifying a release
 

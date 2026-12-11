@@ -1980,7 +1980,7 @@ from a `pass`-backed credential helper on the controller, named by
   shell of that project, and not in another project; a package's
   Recommends with `recommends: true` only; a changed list under the old
   tag refused; a new `sandbox_image_tag` building the project image again
-  without a change to its `tag`, not tried at all
+  without a change to its `tag`
   ([docs/design.md, "Software per project"](design.md#software-per-project)).
   Issue #43.
 - The shell window with Claude Code in the pane ended by `/exit`: the

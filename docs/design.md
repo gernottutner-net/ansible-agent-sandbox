@@ -1729,10 +1729,17 @@ A session and a shell in `probe` named the project's image and had `tree`,
 `rh1-arge`, a YOLO project, had none of them, and was still in bypass
 mode. The project's layer: 2.48 MB, on a session image of 870 MB.
 
+Then a new `sandbox_image_tag`, `0.12.0-cc2.1.336-rbt`, as an extra var,
+with the same session recipe: the session image built under it, the
+project's recipe `FROM` it, and
+`localhost/agentbox-probe:0.12.0-cc2.1.336-rbt-2` built without a change
+to `probe`'s tag, `changed=4`, then `changed=0`; a session in `probe`
+named that image and had `tree`, one in `rh1-arge` did not. Back to the
+old tag, the old project image was still there: the recipe and the
+launcher changed, nothing was built.
+
 ### What is open
 
-- **A new `sandbox_image_tag`** building the project image again,
-  without a change to its `tag`: reasoning, not tried.
 - **A release test.**
 
 Issue #43.
