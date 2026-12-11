@@ -1639,7 +1639,8 @@ message appears.
 image, so every project gets what any project needs, and a change for one
 project is a new tag for all. `agentbox_project_packages` gives a project
 an image of its own instead. Built on the branch `project-software`,
-issue #43, checked locally, not yet tried on a VM.
+issue #43, tried on the maintainer's working VM, not yet in a release
+test.
 
 ### The pieces
 
@@ -1712,16 +1713,27 @@ entry, a mapping without `name`, a key `recommend`, `recommends: "yes"`,
 and `jq` both plain and with `recommends: true`; and passing `g++`, a
 mapping with only `name`, and a list of only `recommends: true` entries.
 
+On the maintainer's working VM, 2026-12-11, with Claude Code 2.1.336, the
+branch merged into `yolo-projects` for the try, its session image
+`0.12.0-cc2.1.336`, and `probe` given `tree` and `procps` with
+`recommends: true` as extra vars. `--check --diff` with the image not yet
+built passed, with the recipe and the launcher as its only changes. The
+first build ran `USER rootRUN apt-get …`: a Jinja comment with `{#-` had
+taken the newline before `RUN`, so nothing was installed, and the check
+after the build failed the run on `tree`; the comment is a Containerfile
+comment now. A run under the same tag was then refused, the image built
+from another recipe, and the message asked for a bump of `probe`'s tag.
+Under tag `2`: the build, `changed=2` with the launcher, then `changed=0`.
+A session and a shell in `probe` named the project's image and had `tree`,
+`ps` and `killall`, `psmisc` coming as a Recommends of `procps` only;
+`rh1-arge`, a YOLO project, had none of them, and was still in bypass
+mode. The project's layer: 2.48 MB, on a session image of 870 MB.
+
 ### What is open
 
-- **The run on a VM**: the build and `changed=0` on the next run; a
-  session and a shell with a package the session image lacks, and a
-  project without an entry without it; a changed list under the old tag
-  refused; a new `sandbox_image_tag` building the project image again.
-- **The size** of a project's layer, with `podman system df -v`.
-- **Check mode on a new VM.** The first `--check` run renders the
-  recipes but builds nothing; whether anything after the build fails
-  without the image is untested.
+- **A new `sandbox_image_tag`** building the project image again,
+  without a change to its `tag`: reasoning, not tried.
+- **A release test.**
 
 Issue #43.
 

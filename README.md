@@ -1352,14 +1352,17 @@ agentbox_project_packages:
   first. A package listed both ways is refused. Changing an entry
   changes the recipe, so it needs a new `tag`, as a changed list does.
 - **Size.** Podman keeps the session image's layers once; a project image
-  adds only the layer with its own packages. Not measured yet.
+  adds only the layer with its own packages. `tree`, and `procps` with
+  its Recommends `psmisc` and `linux-sysctl-defaults`, took 2.5 MB on a
+  session image of 870 MB.
 - **The editor** keeps its own image: the packages are not in it.
 - **A project taken out of the list** runs the session image again from
   its next session; its image stays in storage, like every old tag.
 
 The launcher says so at the start when a project runs an image of its
-own. Apply it with `--tags agentbox`, as above. Not tried on a VM yet:
-see [Open questions](#open-questions).
+own. Apply it with `--tags agentbox`, as above. Tried on the
+maintainer's working VM, not yet in a release test: see
+[Open questions](#open-questions).
 
 ## What it protects, and what not
 
@@ -1425,11 +1428,9 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
-5. **Software for one project.** Built and checked locally (the input
-   checks, the rendered launcher and Containerfile), not yet run on a VM:
-   the build, a session and a shell in the project's image, the refusal of
-   a changed list under the old tag, the rebuild after a new
-   `sandbox_image_tag`, and the size of a project's layer.
+5. **Software for one project.** Tried on the maintainer's working VM,
+   not yet in a release test; the rebuild after a new
+   `sandbox_image_tag` is not tried at all.
 
 ## Verifying a release
 

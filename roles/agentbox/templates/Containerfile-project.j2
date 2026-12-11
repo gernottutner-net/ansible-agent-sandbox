@@ -10,7 +10,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 USER root
 
-{#- Two installs: --no-install-recommends holds for a whole apt-get call. #}
+# Two apt-get installs: --no-install-recommends holds for a whole call.
 RUN apt-get update \
 {% if _agentbox_project_apt %}
  && apt-get install -y --no-install-recommends {{ _agentbox_project_apt | join(' ') }} \
