@@ -1803,6 +1803,12 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
+- `agentbox --shell` and the shell window of `--tmux`
+  (`agentbox_tmux_shell`) in a release test, and on a new VM; tested only
+  on the maintainer's working VM
+  ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)).
+  Not tested at all: a shell started while a session holds a `session`
+  token, and the shell's line for it at its start.
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of

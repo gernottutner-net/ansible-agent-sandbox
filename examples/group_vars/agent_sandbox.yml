@@ -89,6 +89,11 @@ agentbox_sandbox_allow_write:
 #   - { from: beta, to: alpha }
 # agentbox_peer_budget: 40
 
+# ---- agentbox --tmux ----------------------------------------------------------
+# A second tmux window, "shell": agentbox --shell, a shell in a container of
+# its own on the project's /work. Read the README, "A shell beside Claude".
+# agentbox_tmux_shell: true
+
 # ---- the editor ---------------------------------------------------------------
 # VS Code in your browser beside each session: read the README, "The editor".
 # Setting this accepts Microsoft's VS Code Server licence,

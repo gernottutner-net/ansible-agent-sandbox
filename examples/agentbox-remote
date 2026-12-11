@@ -2,6 +2,7 @@
 # agentbox-remote: start or attach a sandbox session from the controller.
 #
 #   agentbox-remote [--tmux] [--editor|--no-editor] [--auto] <project> [args ...]
+#   agentbox-remote --shell <project> [command ...]
 #   agentbox-remote --list
 #   agentbox-remote --open-editor <project> [port]
 #
@@ -24,7 +25,7 @@ set -eu
 
 host=${AGENTBOX_HOST:-sandbox-vm}
 user=${AGENTBOX_USER:-agent}
-usage="usage: agentbox-remote [--tmux] [--editor|--no-editor] [--auto] <project> [args ...] | agentbox-remote --list | agentbox-remote --open-editor <project> [port]"
+usage="usage: agentbox-remote [--tmux] [--editor|--no-editor] [--auto] <project> [args ...] | agentbox-remote --shell <project> [command ...] | agentbox-remote --list | agentbox-remote --open-editor <project> [port]"
 
 die() {
     echo "agentbox-remote: $*" >&2

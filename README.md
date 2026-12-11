@@ -38,6 +38,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Sessions](#sessions)
   - [The launcher](#the-launcher)
   - [Sessions that outlive the connection](#sessions-that-outlive-the-connection)
+  - [A shell beside Claude](#a-shell-beside-claude)
   - [From the controller](#from-the-controller)
   - [The editor](#the-editor)
   - [Autonomous mode](#autonomous-mode)
@@ -479,6 +480,7 @@ As `agent` on the VM (`ssh` in as `ansible`, then `sudo -iu agent`):
 ```bash
 agentbox <project>              # Claude Code in /work
 agentbox <project> bash         # a shell instead, e.g. to clone first
+agentbox --shell <project>      # a shell beside a running session
 ```
 
 The options go before the project, in any order: `--auto`
@@ -571,10 +573,86 @@ session.
 - **The output goes with it.** When Claude exits, the tmux session closes,
   and what was on its screen is gone. For an `--auto -p` run, have the task
   write its result into a file in `/work`.
+- **A shell window beside Claude:** see
+  [A shell beside Claude](#a-shell-beside-claude).
 - `--tmux` needs a terminal: over SSH, `ssh -t`.
 - The tmux server runs in a scope of `agent`'s own systemd instance, not in
   the SSH login it was started from, so logging out does not end it. A
   reboot of the VM does.
+
+### A shell beside Claude
+
+A shell in the project's sandbox, beside Claude: a container of its own,
+`agentbox-<project>-shell`, on the same `/work`, from the session's image,
+with its limits and behind the same Squid. It has the project's
+[repository tokens](#repository-tokens), read-only as in the session, so
+git there can push; none of the session's other credentials: no Claude
+login, no API key. There is no inner sandbox in the shell: whatever you
+run there, a project's scripts, an `npm install` or a build, can read
+those tokens.
+
+Under `--tmux` it is already open, as the tmux session's second window:
+
+```bash
+agentbox-remote --tmux <project>   # on the controller
+agentbox --tmux <project>          # or on the VM, as agent
+```
+
+The session starts in the window `claude`; the status bar at the bottom
+shows both, `0:claude* 1:shell-`, with `*` on the one you see.
+
+| Keys | |
+|---|---|
+| `Ctrl-b 1` | to the shell |
+| `Ctrl-b 0` | back to Claude |
+| `Ctrl-b n` | to the next window |
+| `Ctrl-b d` | detach; Claude and the shell go on |
+
+Beside a plain session, or a second time, start one from another login:
+
+```bash
+agentbox-remote --shell <project>  # on the controller
+agentbox --shell <project>         # or on the VM, as agent
+agentbox --shell <project> make test   # a command instead of bash
+```
+
+In the shell, `/work` is the project, as Claude sees it:
+
+```bash
+git status              # what Claude has changed
+git diff
+git log --oneline -10
+```
+
+- **One per project.** A second `--shell` in the same project is refused
+  while one is open; `--list` shows it as `shell`. It needs the project's
+  directory, so start a session there first.
+- **Ending it.** `exit` ends the shell and its container. The shell window
+  of `--tmux` also ends when Claude does; one started with `--shell`
+  from another login does not, and stays until you exit it. A lost
+  connection ends it, as it ends a session.
+- **Pushes.** git there pushes, pulls and clones with the project's
+  tokens. A `permanent` one is always there; a `session` one while a
+  session holds it, from the session's start to its end, whether the
+  shell opened first or not. The shell names those it has at its start;
+  under `--tmux` that is before the session takes its `session` token,
+  which the shell then gets without a line. Without a session, git in
+  the shell asks for a username where only a `session` token would
+  answer: the token waits for the next session.
+- **One git at a time.** git in the shell and Claude's git at the same
+  moment can collide on `.git/index.lock`, as with the editor: commit in
+  one place at a time.
+- **What it shares with the session:** `/work` and the image, nothing
+  else. Everything outside `/work` is gone when it ends (`--rm`), and its
+  memory, CPU and process limits are the session's own values, counted
+  apart from the session's.
+- **A session started before the window came** has none: `--tmux` on a
+  running session only attaches. Exit Claude and start the session again,
+  and `/resume` in Claude picks up the conversation; or open the shell
+  with `--shell` from another login.
+- **Without the window:** `agentbox_tmux_shell: false` leaves it out; the
+  next `sandbox --tags agentbox` brings the launcher without it.
+  `--shell` works either way.
 
 ### From the controller
 
@@ -591,6 +669,7 @@ agentbox-remote <project>                   # agentbox <project>, on the VM
 agentbox-remote --tmux <project>            # start or reattach
 agentbox-remote --tmux --auto <project> -p '<task>'
 agentbox-remote --list
+agentbox-remote --shell <project>           # a shell beside the session
 agentbox-remote --open-editor <project>     # the session's editor in your browser
 ```
 
@@ -840,6 +919,9 @@ single repository, or both. Each has a lifetime:
 - `permanent`: for every session of the project, until removed. Kept on
   the VM's disk, in `~agent/.agentbox-tokens/<project>/`, and so in every
   snapshot taken while it is there.
+
+The project's [shell](#a-shell-beside-claude) gets both: a `permanent`
+token always, a `session` token while the session holds it.
 
 Either way, the token stays valid at GitHub or GitLab until it expires or
 you revoke it there. Create it as narrow as the work allows: a GitHub
