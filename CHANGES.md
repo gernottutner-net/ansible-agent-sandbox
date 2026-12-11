@@ -5,6 +5,17 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-11
+
+#### Added
+
+- `docs/release-tests.md`, "The steps": a check of the managed `CLAUDE.md`, issue #33, for a release that changes its template, the launcher or Claude Code's version. In `--auto -p` runs in a project without a token, the agent gives the file's points and names it as its source, reports a refused host and a failed git authentication and stops, with nothing else tried in the transcript; `/memory` lists the file; a line from `agentbox_claude_md_extra` reaches a new session, not one started before. "Not covered yet" now says the check is written but has not run.
+
+#### Changed
+
+- Headings renamed to name the thing: `docs/design.md`, "A managed CLAUDE.md for every session", was "Telling the agent where it runs"; README, "The managed CLAUDE.md", was "What the agent is told". The links, the TOCs, the comments in `roles/agentbox/defaults/main.yml` and `examples/group_vars/agent_sandbox.yml`, and the earlier entries under `[Unreleased]` follow.
+- `docs/design.md`, "A managed CLAUDE.md for every session": what is open is now only that no release test has run the check. "Done would mean" leaves the agent-tools paragraph to "Tools the agent writes for itself", which already has it, and "What exists" no longer calls the managed `CLAUDE.md` planned only for agent tools.
+
 ### 2026-12-10
 
 #### Added
@@ -12,17 +23,35 @@ level.
 - New `dev/branches.md`: the unfinished features on branches, one line each with its issue and a one-word status (`in work`, `trial`, `ready`), edited on `main` only, so it never conflicts in a merge; the details stay in the branch's issue, which carries the label `branch`. Listed: `yolo-projects` (issue #38), `claude-md` (issue #33) and `tmux-shell` (issue #39), all on trial. `dev/testing.md`, "Unfinished features on branches", points to it; `.claude/CLAUDE.md` lists it as context, and a feature branch gets an issue.
 - `docs/design.md`, "Possible features": "A shell with a git prompt", planned, issue #36. zsh with a `vcs_info` prompt that shows the branch, for the sandbox account on the VM and the image's `dev` user, always on: `zsh` on the VM and in `agentbox_apt_packages`, a system-wide addition to `/etc/zsh/zshrc`, zsh's first-run wizard kept away, `agentbox --shell` starting `zsh`, and a new `sandbox_image_tag`. What is open: Claude Code runs its Bash tool in `$SHELL`, so `dev` may keep bash with only `--shell` on zsh; the Ansible account; the container's hostname in the prompt; the cost of the dirty check; tmux windows.
 
+#### Changed
+
+- Managed `CLAUDE.md`, the second bullet: `/work` and Claude Code's state directory last, rendered from `agentbox_claude_config_dir`, with what it holds (login, transcripts, memory); the rest of the home directory goes. Tried on the maintainer's working VM, the old wording made the agent take its auto-memory to be lost with the home directory; with the new one, a new session named `/home/dev/.claude` with its memory as lasting. The file now costs 539 tokens in `/context`. README, "The managed CLAUDE.md", says so too.
+- README, "The managed CLAUDE.md": a running session keeps the file it started with, even when it reads it again, because the playbook replaces the file and the session's mount still shows the old one; replaces "not tested".
+
+#### Decisions
+
+- Managed `CLAUDE.md`, issue #33: one file for all sessions, lines per project are a feature of their own, issue #40; `agentbox_claude_md_extra` adds lines, and no variable replaces the text, so that a deployment cannot drop the token and authentication rules by accident. Recorded in `docs/design.md`, "A managed CLAUDE.md for every session".
+
+#### Notes
+
+- `docs/design.md`, "A managed CLAUDE.md for every session": "What is open" split into "What was tried", "Decided" and what is still open, from a run on the maintainer's working VM with Claude Code 2.1.336. The file cost 498 tokens in `/context`, the only memory file there; asked what lasts, the agent named `/work/.agentbox-tmp`; asked to fetch a host off the allowlist, it tried the Bash tool's `allowed_domains`, which the managed settings refused, got Squid's 403, reported the host and stopped; asked to clone and push a private repository without a token, it reported git's message and stopped; `agentbox_claude_md_extra` is rendered at the end and a new session gave its line, a running one did not. Still open: a release test step. README, "Open questions", and `docs/release-tests.md`, "Not covered yet", follow. "Tools the agent writes for itself" no longer calls the file's loading and cost open, only what its paragraph adds.
+
 ### 2026-12-09
 
 #### Added
 
 - `docs/design.md`, `virtualbox_vm`, "What is open", from one run on the maintainer's working VM: a kernel oops in `vmwgfx`, the VMSVGA driver, after which the console never redrew and a shutdown stopped half way until a hard poweroff; `serial-getty@ttyS0` restarting every ten seconds, because the image boots with `console=ttyS0` and the VM has no serial port; and VirtualBox's `TM: Giving up catch-up attempt` throughout the run on a host that did not swap, which the README so far puts down to swapping; the crash issue #35, the serial port issue #34.
 
+#### Changed
+
+- Managed `CLAUDE.md`, the token bullet: tokens are one per repository path, `git ls-remote` in the repository is the check, and a script may get the token from `git credential fill`, asked with the repository's path, for the forge's API, kept in a variable and never printed. Tried on the maintainer's working VM, the earlier wording ("for HTTPS", "git gets them through its credential helper") made the agent refuse to use a repository token for GitLab's API, which the design does not rule out. `docs/design.md`, "A managed CLAUDE.md for every session", "Whether the agent follows it", records it, and that with the new wording the agent filed the issues through the API; the token was found neither in the transcripts, the state directory nor `/work`.
+
 ### 2026-12-08
 
 #### Added
 
-- `docs/design.md`, "Possible features": "Telling the agent where it runs", planned, issue #33. One managed `CLAUDE.md` for every session, rendered by the role to `/etc/agentbox/CLAUDE.md` and mounted read-only at `/etc/claude-code/CLAUDE.md`, with a short default text and `agentbox_claude_md_extra` for a deployment's own lines. A draft of the text: a rootless container without root, only `/work` lasts, the inner sandbox, the allowlist, tokens from outside and never read, a failed authentication reported and not worked around. Guidance, not a control. What is open: whether Claude Code 2.1.336 reads the file, its cost in context, one file or one per project, extra lines or a whole text, a running session, whether the agent follows it. "Tools the agent writes for itself" now plans its paragraph in that file instead of a `CLAUDE.md` of its own, and moves the open item there.
+- Managed `CLAUDE.md` for every session, issue #33, on the branch `claude-md`: the `agentbox` role renders `templates/CLAUDE.md.j2` to `agentbox_claude_md_path` (`/etc/agentbox/CLAUDE.md`), owned by root, and the launcher mounts it read-only at `agentbox_claude_md_target` (`/etc/claude-code/CLAUDE.md`) and refuses to start without it. The text is the draft from `docs/design.md`, after a line that says where it comes from; `agentbox_claude_md_extra`, empty by default, is appended for a deployment's own lines. README, "The managed CLAUDE.md", new, with "guidance, not a control", and an item in "Open questions"; an example in `examples/group_vars/agent_sandbox.yml`. `docs/design.md`, "A managed CLAUDE.md for every session": built, tried on the maintainer's working VM, not in a release test; `docs/release-tests.md`, "Not covered yet": what a test has to show. Tried once on the maintainer's working VM, together with the YOLO try: asked where it runs, a new session's agent with Claude Code 2.1.336 gave the file's points, and `/memory` lists `/etc/claude-code/CLAUDE.md`; it read "a disposable VM" as one that goes away after the session, so the first bullet now says the container is removed when the session ends; asked again, the agent said so, and named the file as its source, but took the temp directory in `/work` to be lost, so the second bullet now says it lasts, only with `agentbox_work_tmpdir` on. README: `/memory` lists the file but cannot open it. `docs/release-tests.md`, "Not covered yet": two observations from that try, Claude Code's git status at the start of a session listing `.agentbox-tmp/` as untracked though git ignores it, and the sandbox's `/dev/null` stand-ins listed as untracked inside the sandbox only.
+- `docs/design.md`, "Possible features": "A managed CLAUDE.md for every session", planned, issue #33. One managed `CLAUDE.md` for every session, rendered by the role to `/etc/agentbox/CLAUDE.md` and mounted read-only at `/etc/claude-code/CLAUDE.md`, with a short default text and `agentbox_claude_md_extra` for a deployment's own lines. A draft of the text: a rootless container without root, only `/work` lasts, the inner sandbox, the allowlist, tokens from outside and never read, a failed authentication reported and not worked around. Guidance, not a control. What is open: whether Claude Code 2.1.336 reads the file, its cost in context, one file or one per project, extra lines or a whole text, a running session, whether the agent follows it. "Tools the agent writes for itself" now plans its paragraph in that file instead of a `CLAUDE.md` of its own, and moves the open item there.
 - README, "Browsing the agent's files", new: a file browser on the sandbox account without an SSH login for it, through `sshfs` or `sftp` with the SFTP server started as `agent` by sudo from the account Ansible uses; why to name the directory, why a file manager's own `sftp://` cannot do it, and that mounting all of `/home/agent` shows the logins and tokens. Listed in the table of contents. Tried on the maintainer's working VM: the mount, `.ods` files opened and saved through it, their lock files owned by `agent:agent`; `sftp` starting in the directory its address names.
 - `dev/testing.md`, "Unfinished features on branches": a try installed from a branch with `git+file://<repo>,<branch>`, so it survives a reboot and is independent of the working tree; each unfinished feature on a branch of its own, `main` for finished work, fixes and docs; a throwaway branch that merges two features tried on one VM; and that every `sandbox` run on a VM with a try has to go through the try.
 - `docs/release-tests.md`, "Not covered yet", the item on `.git/config`: a hypothesis from the maintainer's working VM. A sandboxed `git config` in a repository at `/work` failed on `.git/config.lock`, which the sandbox had bound to `/dev/null`; if the sandbox protects the config of the repositories it finds when a command starts, a clone writes its config and a later command cannot, which fits `v0.11.0`.

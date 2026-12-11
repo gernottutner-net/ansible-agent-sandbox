@@ -47,6 +47,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Repository tokens](#repository-tokens)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
   - [A status line](#a-status-line)
+  - [The managed CLAUDE.md](#the-managed-claudemd)
   - [Agent Intercom](#agent-intercom)
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
@@ -1018,6 +1019,43 @@ shows it; one already running keeps what it started with. Empty, the
 default, there is no status line. `agentbox_claude_status_line` needs
 v0.12.0 or later; an earlier release ignores it.
 
+### The managed CLAUDE.md
+
+Without being told, a session's agent finds out that it runs in a sandbox
+from what fails: a host Squid refuses, a write outside `/work`, a push
+that gets a 401. It may then try to work around the failure instead of
+saying what it needs. So every session gets a managed `CLAUDE.md`: the
+role renders it to `/etc/agentbox/CLAUDE.md`, owned by root, and the
+launcher mounts it read-only at `/etc/claude-code/CLAUDE.md`, the path
+Claude Code's documentation gives for a managed `CLAUDE.md`. It says, in
+short: no root, only `/work` and Claude Code's state directory last, a
+refused write or host is reported and not worked around, tokens come from
+outside and are taken only from git's credential helper, for git or the
+forge's API, never printed, and a failed git authentication is reported
+and the agent stops. The text is in
+`roles/agentbox/templates/CLAUDE.md.j2`. In a session, `/memory` lists
+it; opening it from there fails, because it is read-only and the image
+has no editor.
+
+Lines of your own go at the end, in `group_vars/agent_sandbox.yml`:
+
+```yaml
+agentbox_claude_md_extra: |
+  - Write commit messages in English.
+  - Ask before every push.
+```
+
+**It is guidance, not a control.** An agent can ignore it, and nothing in
+the sandbox rests on it: the container, Claude Code's own sandbox, the
+deny rules and Squid stay the boundary. What it buys is fewer workarounds,
+and fewer tokens read by accident, from an agent that follows it. It is in
+every session's context, so keep extra lines short.
+
+Apply it with `sandbox --tags agentbox`. A running session keeps the file
+it started with, even when it reads it again: the playbook replaces the
+file, and the session's mount still shows the old one. Start the session
+again. The file needs a release after v0.12.0.
+
 ### Agent Intercom
 
 Sessions that talk to each other. Off by default. With links in your
@@ -1252,6 +1290,10 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
+5. **The managed `CLAUDE.md`.** Claude Code 2.1.336 loaded it on the
+   maintainer's working VM, and the agent followed its token rules there,
+   reported a refused host and a failed git authentication and stopped;
+   not in a release test.
 
 ## Verifying a release
 

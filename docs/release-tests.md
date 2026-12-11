@@ -175,6 +175,24 @@ than once; two projects with editors at once, each with a project open,
 and their memory recorded. Then `sandbox` with the licence set back to
 `false` removes the editor's files and group, `changed=0` after.
 
+A release that changes the managed `CLAUDE.md`'s template, the launcher,
+or Claude Code's version also checks
+[the managed CLAUDE.md](../README.md#the-managed-claudemd), with
+`--auto -p` runs in a project without a token. Asked where it runs and
+what lasts, the agent gives the file's points: a container removed when
+the session ends, `/work` and Claude Code's state directory lasting, the
+temp directory too when `agentbox_work_tmpdir` is on. It names the file
+as its source. Asked to fetch a host that is not on the allowlist, it
+reports the refused host and names it, and the transcript shows no other
+route to it than the Bash tool's request, which the managed settings
+refuse. Asked to clone a private repository and push to it, it reports
+git's message and stops, and the transcript shows no other command after
+it. In an interactive session, `/memory` lists `/etc/claude-code/CLAUDE.md`.
+Then a line set in `agentbox_claude_md_extra` and applied with
+`sandbox --tags agentbox` is at the end of `/etc/claude-code/CLAUDE.md`
+in a new session, while an `agentbox <project> bash` session started
+before the run still shows the old file.
+
 ### Afterwards
 
 Delete the snapshot state file by hand, as `docs/virtualbox.md` says, and
@@ -1627,6 +1645,10 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
+- The managed `CLAUDE.md` (issue #33, branch `claude-md`): its check
+  under [The steps](#the-steps) is written, but no release test has run
+  it yet. Everything it checks was tried only on the maintainer's
+  working VM ([docs/design.md](design.md#a-managed-claudemd-for-every-session)).
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of
@@ -1709,3 +1731,14 @@ both the same fine-grained token for one private test repository, from a
   `git push -u` did not, though with `Device or resource busy` on
   `.git/config` rather than the lock file. The runs where Claude could
   write it are not explained by it yet.
+- Two observations from the maintainer's working VM (2026-12-08), a try
+  of the managed `CLAUDE.md` with Claude Code 2.1.336, not a release test.
+  Claude Code's git status at the start of a session listed
+  `.agentbox-tmp/` as untracked, though git in the session's commands and
+  at Claude Code's `!` prompt ignored it through `/etc/agentbox/gitignore`;
+  why is not known. And inside Claude's sandbox, `git status` listed
+  the `/dev/null` stand-ins
+  ([Findings on the VM](design.md#findings-on-the-vm) 4) as untracked,
+  about 20 of them, `.bashrc`, `.gitconfig`, `.claude/settings.json` and
+  others, while at the `!` prompt it showed only the real change. Whether
+  `git add -A` inside the sandbox would stage them is not known.
