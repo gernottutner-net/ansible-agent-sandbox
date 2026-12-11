@@ -1338,8 +1338,10 @@ agentbox_project_packages:
   tag, so each one is built again on the new session image without a
   change to its own `tag`.
 - **The name.** The project's name becomes part of the image's name, which
-  allows less than a project name does: lower case letters and digits,
-  with a single `.`, `_` or `-` between them. The run refuses others.
+  allows less than a project name does: only `a-z` and `0-9`, with `.`,
+  `_` or `-` only between them, never two in a row. `rh1-arge`, `web.v2`
+  and `my_app` pass; `MyProj`, `-app`, `app-`, `my--app` and `a._b` are
+  refused.
 - **Debian packages only**, as for `agentbox_apt_packages_extra`; what is
   in that list is in every project image too.
 - **Recommends, per package.** apt installs with

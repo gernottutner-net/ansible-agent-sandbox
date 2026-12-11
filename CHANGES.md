@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Changed
+
+- Software per project, issue #43: a project's name in `agentbox_project_packages` may hold only `a-z` and `0-9`, with `.`, `_` or `-` only between them, never two in a row. The check allowed `__` and a run of `-` as well, as image names do, which the docs' "single" did not say; stricter now, so the rule fits in a line. The error message, the role default's comment, README "Software for one project", with names that pass and names that are refused, and `docs/design.md`, "Software per project", say so; `examples/group_vars/agent_sandbox.yml` says it beside the project's name.
+
 ### 2026-12-11
 
 #### Added

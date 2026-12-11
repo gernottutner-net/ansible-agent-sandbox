@@ -1650,9 +1650,10 @@ test.
   Recommends are installed too. Empty, nothing is built and the
   rendered launcher is the same as without the variable (compared byte
   for byte).
-- **The checks.** The project's name has to be a valid image name, lower
-  case with single `.`, `_` or `-` between letters and digits, which is
-  less than a project name allows; the tag letters, digits, `.`, `_` and
+- **The checks.** The project's name only `a-z` and `0-9`, with `.`, `_`
+  or `-` only between them, never two in a row: a valid image name, and
+  stricter than one, which allows `__` and a run of `-`, for a rule that
+  fits in a line; less than a project name allows; the tag letters, digits, `.`, `_` and
   `-`, the whole tag at most 128 characters; each entry a name or a
   mapping with only `name` and `recommends`, `recommends` true or false;
   each package a Debian package name, since the list goes into a `RUN`
@@ -1707,11 +1708,12 @@ list with a duplicate, which is dropped: with plain entries and one with
 `recommends: true`, two calls, the first with `--no-install-recommends`,
 an entry with `recommends: false` in the first; with plain entries or only
 `recommends: true`, one call. The checks refusing a name with an upper
-case letter, `a..b`, a missing tag, a string for the list, an empty list,
-a package `jq; rm -rf /`, also as a mapping's `name`, a number as an
-entry, a mapping without `name`, a key `recommend`, `recommends: "yes"`,
-and `jq` both plain and with `recommends: true`; and passing `g++`, a
-mapping with only `name`, and a list of only `recommends: true` entries.
+case letter, `a..b`, `my--app`, `my__app`, `-app`, a missing tag, a string
+for the list, an empty list, a package `jq; rm -rf /`, also as a mapping's
+`name`, a number as an entry, a mapping without `name`, a key `recommend`,
+`recommends: "yes"`, and `jq` both plain and with `recommends: true`; and
+passing `rh1-arge`, `web.v2`, `my_app`, `g++`, a mapping with only `name`,
+and a list of only `recommends: true` entries.
 
 On the maintainer's working VM, 2026-12-11, with Claude Code 2.1.336, the
 branch merged into `yolo-projects` for the try, its session image

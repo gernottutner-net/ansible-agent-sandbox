@@ -77,7 +77,7 @@
   ansible.builtin.assert:
     that:
       - item.key is string
-      - item.key is match('^[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*$')
+      - item.key is match('^[a-z0-9]+([._-][a-z0-9]+)*$')
       - item.value is mapping
       - item.value.tag is defined
       - item.value.tag | string is match('^[A-Za-z0-9_.-]+$')
@@ -94,9 +94,9 @@
       - _names | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
       - _with | intersect(_without) | length == 0
     fail_msg: >-
-      agentbox_project_packages[{{ item.key }}]: the project's name must be a
-      valid image name (lower case, digits, single '.', '_' or '-' between
-      them), with a tag of letters, digits, '.', '_' and '-' and a list
+      agentbox_project_packages[{{ item.key }}]: the project's name may hold
+      only a-z and 0-9, with '.', '_' or '-' only between them, never two in
+      a row; with a tag of letters, digits, '.', '_' and '-' and a list
       apt_packages, not empty, of Debian package names, or of mappings with
       a name and recommends: true or false; a package listed with and
       without its Recommends is refused. Got: {{ item.value }}

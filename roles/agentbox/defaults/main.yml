@@ -44,9 +44,9 @@ agentbox_apt_packages_extra: []
 # Debian packages for one project only: each project listed gets an image of
 # its own, localhost/agentbox-<project>:<sandbox_image_tag>-<tag>, built FROM
 # the session image with these packages on top, and its sessions and shells
-# run that image. Other projects keep the session image. A project's name has
-# to be a valid image name here: lower case, digits and single '.', '_' or
-# '-' between them. A changed list needs a new tag for that project; a new
+# run that image. Other projects keep the session image. A project's name
+# becomes part of an image name, so here it may hold only a-z and 0-9, with
+# '.', '_' or '-' only between them, never two in a row. A changed list needs a new tag for that project; a new
 # sandbox_image_tag gives every project image a new tag, and a build, by
 # itself. Old tags stay in storage. apt installs with --no-install-recommends,
 # as for the session image; an entry { name: <package>, recommends: true }
