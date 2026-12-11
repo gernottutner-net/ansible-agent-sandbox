@@ -29,8 +29,7 @@ releases:
         about: >-
           the second tmux window, "shell", of every --tmux session:
           agentbox --shell; on by default, false for one window as before
-    scripts:
-      - examples/agentbox-remote
+    scripts: [agentbox-remote]
     note: >-
       A shell beside Claude: agentbox --shell <project>, a container of its
       own on the project's /work with the project's repository tokens; see

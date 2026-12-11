@@ -944,9 +944,11 @@ stopped both containers within 10 s, `podman stop`'s timeout with
 launcher; `--tmux` with one window, named `sh` by tmux as before the
 shell window; `exit` in it and `tmux kill-session` each stopping the
 container, the latter within 10 s; `agentbox --shell` working on its
-own. Not tested: a shell started while a session holds a `session`
-token, and its line for it
-([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
+own. In the [release test of v0.14.0](release-tests.md#the-shell-beside-claude),
+on a new VM: a shell started while a session held a `session` token named
+it, "(session, while the session holds it)", and pushed with it; it lost
+the token at the session's end, by `exit` and by `tmux kill-session`, and
+stayed open.
 
 **What is open:** a session killed past its trap, by `kill -9` on the
 launcher, leaves its `session` token in `.run-<project>` until the
