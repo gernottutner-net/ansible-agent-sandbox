@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11 — A Shell beside Claude
+
 ### 2026-12-11
 
 #### Added
@@ -15,6 +17,7 @@ level.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.14.0`. README "A shell beside Claude": the shell needs v0.14.0 or later.
 - After the release test: `meta/updates.yml`, the entry for 0.14.0, names the controller script `agentbox-remote`, as every earlier entry does, instead of `examples/agentbox-remote`, which `update_check` reported as a second script, not installed. `docs/design.md`, "Sessions that outlive the connection": a shell started while a session holds a `session` token is tested, no longer "not tested". `docs/release-tests.md`, "Not covered yet": the shell's item becomes `/exit` in the pane with the shell window, tested on the maintainer's working VM only; the item on the known-unknowns session adds the launcher of `v0.14.0`.
 - `tmux-shell` merged into `main`, issue #39. `dev/branches.md` drops its line; `docs/design.md` no longer names the branch. `docs/release-tests.md`, "Not covered yet": whether `git add -A` inside Claude's sandbox stages the `/dev/null` stand-ins links issue #41.
 
