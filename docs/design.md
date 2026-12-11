@@ -2197,7 +2197,7 @@ change both. Before this feature, a managed `CLAUDE.md` was planned only
 for agent tools, to say where the agent's status line and hooks go
 ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
 
-*Built on the branch `claude-md`, not released; tried on the
+*Built, on `main`, not released; tried on the
 maintainer's working VM, not in a release test.* It changes the core: the
 `agentbox` role and the launcher.
 

@@ -19,7 +19,6 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 | Branch          | Feature                                         | Issue | Status |
 |-----------------|-------------------------------------------------|-------|--------|
 | `yolo-projects` | YOLO projects: an agent that may change its own harness | #38 | trial |
-| `claude-md`     | Managed `CLAUDE.md`: the agent told where it runs | #33 | trial |
 | `tmux-shell`    | `agentbox --shell`, the shell window of `--tmux` | #39 | trial |
 
 Status, one word:

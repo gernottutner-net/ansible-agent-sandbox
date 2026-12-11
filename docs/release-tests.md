@@ -1645,7 +1645,7 @@ both the same fine-grained token for one private test repository, from a
 
 ## Not covered yet
 
-- The managed `CLAUDE.md` (issue #33, branch `claude-md`): its check
+- The managed `CLAUDE.md` (issue #33): its check
   under [The steps](#the-steps) is written, but no release test has run
   it yet. Everything it checks was tried only on the maintainer's
   working VM ([docs/design.md](design.md#a-managed-claudemd-for-every-session)).
