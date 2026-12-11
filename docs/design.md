@@ -925,8 +925,27 @@ self-hosted GitLab and no `session` token, under `--tmux`: the shell
 window named both tokens at its start, as `permanent`; a push from it
 went through; the shell's container had
 `/run/agentbox/git/permanent` and `/run/agentbox/git/session` mounted
-read-only, as had the session's; `.run-<project>` was there, empty. The
-rest is not tested yet
+read-only, as had the session's; `.run-<project>` was there, empty.
+On the same VM and day, with a GitHub token for a private test
+repository, `bash` as the command and `git push --dry-run`, which
+authenticates and writes nothing: with a `permanent` token, the shell
+named it at its start and cloned and pushed. With a `session` token, a
+shell opened first could not clone, git asking for a username, and the
+waiting directory stayed untouched; the session then took the token
+into `.run-<project>`, the waiting directory gone, and named it; the
+shell, without a line, saw it, cloned and pushed, and so did the
+session; the session's end by `exit` emptied `.run-<project>`, and the
+shell's push failed again. Under `--tmux`, with a new `session` token:
+the shell window pushed with the token the session took after the
+window had started; `tmux kill-session` with the shell window open
+stopped both containers within 10 s, `podman stop`'s timeout with
+`bash` in the pane, and left `.run-<project>` empty. With
+`agentbox_tmux_shell: false` deployed: no `AGENTBOX_TMUX_SESSION` in the
+launcher; `--tmux` with one window, named `sh` by tmux as before the
+shell window; `exit` in it and `tmux kill-session` each stopping the
+container, the latter within 10 s; `agentbox --shell` working on its
+own. Not tested: a shell started while a session holds a `session`
+token, and its line for it
 ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
 
 **What is open:** a session killed past its trap, by `kill -9` on the

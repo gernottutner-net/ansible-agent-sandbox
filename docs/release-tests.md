@@ -1807,14 +1807,8 @@ both the same fine-grained token for one private test repository, from a
   (`agentbox_tmux_shell`) in a release test, and on a new VM; tested only
   on the maintainer's working VM
   ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)).
-  Not tested at all: `agentbox_tmux_shell: false`, a `session` token
-  deleted by `tmux kill-session` with the shell window open, and of the
-  project's tokens in the shell (issue #37), all but `permanent` ones
-  named at the start and a push with one: a push from the shell with a
-  `session` token, the start's line for one, the `session` token gone
-  from the shell at the session's end, and a shell opened before the
-  session getting it; the session's own `session` tokens after the
-  change to `.run-<project>`.
+  Not tested at all: a shell started while a session holds a `session`
+  token, and the shell's line for it at its start.
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of
