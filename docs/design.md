@@ -919,7 +919,7 @@ token, and sees it once it has. The editor stays without tokens
 (Decision 24).
 
 Tested on 2026-12-11 on the maintainer's working VM, with Claude Code
-2.1.336, the launcher deployed from a try of this branch, in a project
+2.1.336, the launcher deployed from a try of the feature branch, in a project
 with two `permanent` repository tokens for single repositories on a
 self-hosted GitLab and no `session` token, under `--tmux`: the shell
 window named both tokens at its start, as `permanent`; a push from it

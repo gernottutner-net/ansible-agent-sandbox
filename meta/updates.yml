@@ -14,6 +14,29 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.14.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          renders the launcher with agentbox --shell and the shell window of
+          --tmux, and the shell's and the session's new handling of the
+          repository tokens; a running session keeps the launcher it started
+          with
+    image: false
+    variables:
+      - name: agentbox_tmux_shell
+        about: >-
+          the second tmux window, "shell", of every --tmux session:
+          agentbox --shell; on by default, false for one window as before
+    scripts:
+      - examples/agentbox-remote
+    note: >-
+      A shell beside Claude: agentbox --shell <project>, a container of its
+      own on the project's /work with the project's repository tokens; see
+      the README, "A shell beside Claude". Copy agentbox-remote again for
+      its usage text only.
+
   - version: "0.13.0"
     run:
       - playbook: sandbox

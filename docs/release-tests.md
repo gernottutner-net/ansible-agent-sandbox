@@ -1901,4 +1901,5 @@ both the same fine-grained token for one private test repository, from a
   ([Findings on the VM](design.md#findings-on-the-vm) 4) as untracked,
   about 20 of them, `.bashrc`, `.gitconfig`, `.claude/settings.json` and
   others, while at the `!` prompt it showed only the real change. Whether
-  `git add -A` inside the sandbox would stage them is not known.
+  `git add -A` inside the sandbox would stage them is not known. Issue
+  #41.
