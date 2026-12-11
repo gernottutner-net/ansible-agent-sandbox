@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-11 — Managed CLAUDE.md
+
 ### 2026-12-11
 
 #### Added
@@ -15,6 +17,7 @@ level.
 
 #### Changed
 
+- `galaxy.yml` and the README's pinned install examples at `v0.13.0`. README "The managed CLAUDE.md": the file needs v0.13.0 or later.
 - After the release test, issue #33: `docs/design.md`, "A managed CLAUDE.md for every session", says tested, "What is open" becomes the release test's result and "Done would mean" becomes "Done", nothing open; "How they were tested" adds 1 to 4 on 2026-12-11. README, "Open questions", drops the managed `CLAUDE.md`; `docs/release-tests.md`, "Not covered yet", drops its item.
 - `claude-md` merged into `main`, issue #33; `dev/branches.md` drops its line, and `docs/design.md` and `docs/release-tests.md` no longer name the branch.
 - Headings renamed to name the thing: `docs/design.md`, "A managed CLAUDE.md for every session", was "Telling the agent where it runs"; README, "The managed CLAUDE.md", was "What the agent is told". The links, the TOCs, the comments in `roles/agentbox/defaults/main.yml` and `examples/group_vars/agent_sandbox.yml`, and the earlier entries under `[Unreleased]` follow.
