@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- `.claude/CLAUDE.md`, "Rules": where the README tells you to run or apply a playbook, it gives the complete `ansible-playbook tutner.agent_sandbox.<playbook>` command, in a bash block where the sentence is an instruction; a mention that only names a playbook may stay short.
 - README: wherever it tells you to run or apply a playbook, it gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, not `sandbox --tags agentbox` or `--tags agentbox` alone: the session limits in "Tuning the VM", the shell window, the editor's licence, its removal and VS Code's update, the status line, the managed `CLAUDE.md`, the Agent Intercom's links and their removal, extra packages, and `update_check`'s stamp after a run with `--tags`.
 
 ## [0.14.0] - 2026-12-11 — A Shell beside Claude
