@@ -1672,7 +1672,9 @@ and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
 the [release test of v0.8.0](release-tests.md#the-known-unknowns-session-with-21336),
 where 5 was tested as recorded there; 1 to 4 on 2026-12-07 in the
 [release test of v0.12.0](release-tests.md#the-known-unknowns-session-with-a-status-line),
-with a status line set. The plan, for
+with a status line set; 1 to 4 on 2026-12-11 in the
+[release test of v0.13.0](release-tests.md#the-known-unknowns-session-with-21336-again),
+with the managed `CLAUDE.md` loaded. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a
@@ -2197,8 +2199,8 @@ change both. Before this feature, a managed `CLAUDE.md` was planned only
 for agent tools, to say where the agent's status line and hooks go
 ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
 
-*Built, on `main`, not released; tried on the
-maintainer's working VM, not in a release test.* It changes the core: the
+*Built, on `main`; tested in the
+[release test of v0.13.0](release-tests.md#the-managed-claudemd).* It changes the core: the
 `agentbox` role and the launcher.
 
 **The design.** One managed `CLAUDE.md` for every session. The role
@@ -2251,7 +2253,7 @@ so in "The managed CLAUDE.md". What it buys is fewer workarounds and
 fewer tokens read by accident from an agent that follows it.
 
 **What was tried.** On the maintainer's working VM with Claude Code
-2.1.336, not in a release test:
+2.1.336, before the release test:
 
 - **It is loaded.** Asked where it runs, the agent of a new session gave
   the file's points, some nearly word for word, and named the file as
@@ -2310,20 +2312,26 @@ own, issue #40. `agentbox_claude_md_extra` adds lines, and no variable
 replaces the text, so that a deployment cannot drop the token and
 authentication rules by accident.
 
-**What is open:**
-
-- **The release tests.** The check is written, in
-  [docs/release-tests.md, "The steps"](release-tests.md#the-steps), for
-  a release that changes the template, the launcher or Claude Code's
-  version; no release test has run it yet.
+**The release test.** The
+[release test of v0.13.0](release-tests.md#the-managed-claudemd), with
+Claude Code 2.1.336, ran the check in
+[docs/release-tests.md, "The steps"](release-tests.md#the-steps), which
+repeats with every release that changes the template, the launcher or
+Claude Code's version. A new session's agent named the file as its source
+and gave what lasts; it reported a refused host and a failed git
+authentication, quoted the message and stopped, with no other attempt in
+the transcript; `/memory` listed the file; the extra lines reached a new
+session, not a running one; a session started before the upgrade had no
+file.
 
 Issue #33.
 
-**Done would mean:** a session that has the file loaded, seen with
-`/memory` or by asking the agent; the agent reporting a refused host and
+**Done:** a session that has the file loaded, seen with
+`/memory` and by asking the agent; the agent reporting a refused host and
 a failed git authentication instead of working around them; the README
 saying what the file is and what it is not; the release tests covering
-it. The agent-tools paragraph is part of
+it. Nothing is open for this feature; lines per project are issue #40.
+The agent-tools paragraph is part of
 [Tools the agent writes for itself](#tools-the-agent-writes-for-itself),
 and is done with that feature.
 

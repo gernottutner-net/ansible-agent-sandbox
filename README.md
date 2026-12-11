@@ -1290,10 +1290,6 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
-5. **The managed `CLAUDE.md`.** Claude Code 2.1.336 loaded it on the
-   maintainer's working VM, and the agent followed its token rules there,
-   reported a refused host and a failed git authentication and stopped;
-   not in a release test.
 
 ## Verifying a release
 
