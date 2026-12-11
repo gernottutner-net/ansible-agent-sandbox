@@ -5,6 +5,13 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Changed
+
+- YOLO projects, issue #38: README "YOLO projects" gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, too, for naming the projects and for making one guarded again, as the rest of the README does since the change below.
+- README: wherever it tells you to run or apply a playbook, it gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, not `sandbox --tags agentbox` or `--tags agentbox` alone: the session limits in "Tuning the VM", the shell window, the editor's licence, its removal and VS Code's update, the status line, the managed `CLAUDE.md`, the Agent Intercom's links and their removal, extra packages, and `update_check`'s stamp after a run with `--tags`.
+
 ### 2026-12-11
 
 #### Changed

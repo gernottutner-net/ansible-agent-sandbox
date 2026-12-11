@@ -19,6 +19,7 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 | Branch          | Feature                                         | Issue | Status |
 |-----------------|-------------------------------------------------|-------|--------|
 | `yolo-projects` | YOLO projects: an agent that may change its own harness | #38 | trial |
+| `project-software` | Software per project: an image per project with its own Debian packages | #43 | in work |
 
 Status, one word:
 
