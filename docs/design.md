@@ -916,7 +916,17 @@ while a session holds it: the shell mounts the directory the session
 takes it into, not the token, so the order does not matter. The shell
 window starts beside the session's launcher, before it has taken the
 token, and sees it once it has. The editor stays without tokens
-(Decision 24). Not tested yet
+(Decision 24).
+
+Tested on 2026-12-11 on the maintainer's working VM, with Claude Code
+2.1.336, the launcher deployed from a try of this branch, in a project
+with two `permanent` repository tokens for single repositories on a
+self-hosted GitLab and no `session` token, under `--tmux`: the shell
+window named both tokens at its start, as `permanent`; a push from it
+went through; the shell's container had
+`/run/agentbox/git/permanent` and `/run/agentbox/git/session` mounted
+read-only, as had the session's; `.run-<project>` was there, empty. The
+rest is not tested yet
 ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
 
 **What is open:** a session killed past its trap, by `kill -9` on the
