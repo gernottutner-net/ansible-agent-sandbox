@@ -9,6 +9,8 @@ level.
 
 #### Changed
 
+- Software per project, issue #43: README "Software for one project" gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, too, as the rest of the README does since the change below.
+- README: wherever it tells you to run or apply a playbook, it gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, not `sandbox --tags agentbox` or `--tags agentbox` alone: the session limits in "Tuning the VM", the shell window, the editor's licence, its removal and VS Code's update, the status line, the managed `CLAUDE.md`, the Agent Intercom's links and their removal, extra packages, and `update_check`'s stamp after a run with `--tags`.
 - Software per project, issue #43: a project's name in `agentbox_project_packages` may hold only `a-z` and `0-9`, with `.`, `_` or `-` only between them, never two in a row. The check allowed `__` and a run of `-` as well, as image names do, which the docs' "single" did not say; stricter now, so the rule fits in a line. The error message, the role default's comment, README "Software for one project", with names that pass and names that are refused, and `docs/design.md`, "Software per project", say so; `examples/group_vars/agent_sandbox.yml` says it beside the project's name.
 
 ### 2026-12-11
