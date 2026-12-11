@@ -47,7 +47,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Repository tokens](#repository-tokens)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
   - [A status line](#a-status-line)
-  - [What the agent is told](#what-the-agent-is-told)
+  - [The managed CLAUDE.md](#the-managed-claudemd)
   - [Agent Intercom](#agent-intercom)
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
@@ -1019,7 +1019,7 @@ shows it; one already running keeps what it started with. Empty, the
 default, there is no status line. `agentbox_claude_status_line` needs
 v0.12.0 or later; an earlier release ignores it.
 
-### What the agent is told
+### The managed CLAUDE.md
 
 Without being told, a session's agent finds out that it runs in a sandbox
 from what fails: a host Squid refuses, a write outside `/work`, a push

@@ -99,7 +99,7 @@ agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 # agentbox_claude_md_target, the path Claude Code's documentation gives for a
 # managed CLAUDE.md. Guidance, not a control: an agent can ignore it.
 # agentbox_claude_md_extra is appended as it is, Markdown, for a deployment's
-# own lines. See the README, "What the agent is told".
+# own lines. See the README, "The managed CLAUDE.md".
 agentbox_claude_md_path: /etc/agentbox/CLAUDE.md
 agentbox_claude_md_target: /etc/claude-code/CLAUDE.md
 agentbox_claude_md_extra: ""
