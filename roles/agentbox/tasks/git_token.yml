@@ -34,7 +34,7 @@
 
 # ---- remove --------------------------------------------------------------------
 
-# A session token in use is already renamed by the launcher and goes when the
+# A session token in use is already taken by the launcher and goes when the
 # session ends; this removes the one waiting for the next session.
 - name: Remove the project's tokens
   ansible.builtin.file:

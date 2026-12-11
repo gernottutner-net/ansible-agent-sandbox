@@ -624,7 +624,7 @@ podman run --rm --interactive [--tty] \
   --env DISABLE_TELEMETRY=1 \
   [--env=ENABLE_CLAUDEAI_MCP_SERVERS=false] \
   [--volume=/home/agent/.agentbox-tokens/$project:/run/agentbox/git/permanent:ro] \
-  [--volume=/run/user/<uid>/agentbox/tokens/session/.run-$project-<pid>:/run/agentbox/git/session:ro] \
+  --volume=/run/user/<uid>/agentbox/tokens/session/.run-$project:/run/agentbox/git/session:ro \
   [--secret=anthropic_api_key,type=env,target=ANTHROPIC_API_KEY] \
   localhost/agentbox:0.2.0 "$@"
 ```
@@ -732,6 +732,33 @@ into the launcher like the session's, with limits of its own; see
 [The editor](#the-editor). Without the licence accepted, none of it is in
 the launcher, `--no-editor` is accepted and `--editor` refused.
 
+**The shell.** `agentbox --shell <project> [command ...]` runs `bash`, or
+the command, in `agentbox-<project>-shell`: a container of its own on the
+project's `/work`, from the session's image, with the session's limits
+and the git ignore file, and the project's repository tokens, read-only
+as in the session, so that git there can push (issue #37): the
+`permanent` directory, and the session's directory of `session` tokens
+in use, `.run-<project>`, which holds a token while a session does
+([Repository tokens, "In the session"](#in-the-session)). No inner
+sandbox: whatever runs there can read those tokens. Without Claude Code's
+state or the API key; Squid holds as for every container. It refuses a project
+whose directory does not exist, so that a mistyped name makes none, and
+a second shell in the same project. It needs no session and does not end
+with one; podman's client waits in the background, and a lost terminal
+stops it, as for a session. Under `--tmux` it is the tmux session's
+second window ([below](#sessions-that-outlive-the-connection)).
+
+**One run policy.** The session's, the shell's and the editor's
+`podman run` lines take what they share from two Jinja macros in the
+launcher's template: `run_policy` (`--init`, `--pull=never`, the memory,
+CPU and process limits, `--cap-drop=ALL`, `no-new-privileges`,
+`--userns=keep-id`, the `/work` mount) and `git_ignore` (the git ignore
+file and its `core.excludesFile`). The limits are the macro's arguments,
+because the editor has its own. A container added later takes the policy
+from the same place, and none can forget an option. Rendered, the
+session's and the editor's lines are the same as before the macros, but
+for the place of `CLAUDE_CODE_TMPDIR` in the session's.
+
 **The API key** is optional. If `agent` has a Podman secret
 `anthropic_api_key` (`agentbox_api_key_secret`), the launcher passes it as
 `ANTHROPIC_API_KEY`; without one it passes nothing. What that means for
@@ -781,8 +808,11 @@ Notes on the specifics:
 `agentbox --tmux [--auto] <project> [args ...]` runs the launcher again,
 unchanged, inside a tmux session, or attaches to that session if it is
 there. tmux wraps the launcher, not the reverse, so the run policy stays in
-the one `podman run` line above, and a session under tmux is the same as
-one without.
+the launcher's `podman run` lines, and a session under tmux is the same as
+one without. With `agentbox_tmux_shell`, on by default, the tmux session
+gets a second window, `shell`, which runs `agentbox --shell <project>`:
+a shell in a container of its own on the project's `/work`
+([The shell](#the-launcher-contract)).
 
 - **Name.** `agentbox-<project>`, with `.` as `+`: tmux turns `.` and `:`
   in session names into `_`, which would make `my.app` and `my_app` one
@@ -806,6 +836,22 @@ one without.
   client, and with the client in the foreground the trap waited for it
   forever (seen 2026-11-15). When the command in the pane ends, so does the
   tmux session, with its screen.
+- **The shell window.** The launcher starts the tmux session detached, at
+  the terminal's size, opens `shell` beside it, then attaches to the
+  session with `claude` current. The window's command is the launcher
+  again, `--shell <project>`; the project's directory is made before, so
+  that it does not wait for the session's launcher. The tmux session's
+  end hangs up that launcher too, which stops the shell's container. The launcher stays the pane's own command,
+  and so its session leader, for the hangup above; a wrapper such as
+  `sh -c` around it would be the leader instead, and take the hangup in
+  its place. The launcher learns the tmux session's name from
+  `AGENTBOX_TMUX_SESSION`, set for its pane with `new-session -e` and
+  removed from the session's environment at once, so that no other window
+  inherits it: a launcher started in the shell window, for another
+  project, would end this session when it exits. An EXIT trap, set before
+  the first refusal, kills the tmux session when the launcher ends, so
+  that the shell window does not keep a session open whose Claude is
+  gone; `podman run` is not touched by it.
 - **Where the tmux server runs.** `systemd-run --user --scope` puts it in a
   scope of `agent`'s systemd user instance, which exists because `agent`
   lingers, rather than in the login session of the account that ran
@@ -827,6 +873,102 @@ status with and without a terminal, piped stdin, `kill -9` on the `ssh`
 client, and `SIGTERM`, `SIGINT` and `SIGHUP` to the launcher on the VM,
 each stopping the container and deleting a session token. Not tested: a
 linked session under `--tmux`.
+
+The tmux side of the shell window was tested on 2026-12-09 on the
+maintainer's working VM, Debian 13 with tmux 3.5a, with a first version
+whose window was a shell on the VM, not `--shell`. Driven over `ssh -t`
+in a 120×40 terminal, with `bash` in the session's container and then
+Claude Code 2.1.336 with the editor: both windows, `claude` current, the
+container seeing 39×120, the status line taking the 40th row;
+`AGENTBOX_TMUX_SESSION` gone from the session's environment and from the
+second window; a detach, `--list` with `running tmux`, and a reattach
+with both windows; `exit` in the second window leaving the session and
+its container; the launcher's end with the second window open, by `exit`
+in the pane, ending the tmux session and the container, the tmux server
+with it; `tmux kill-session` stopping the container, after the 10 s of
+`podman stop` with `bash` as the command; a plain launcher started in the
+second window for another project leaving the session as it was; the
+launcher refused with `AGENTBOX_TMUX_SESSION` naming a tmux session of
+its own, which the early trap ended; `true` as the command, ending at
+once with nothing left. With Claude: its screen at 120 columns from the
+start, the editor's line on the screen at the attach, keys reaching the
+prompt, `/exit` ending the tmux session, the container and the editor.
+`--shell` and the launcher with the macros, tested on 2026-12-09 on the
+same VM, with Claude Code 2.1.336: refused for a missing project, which
+it did not create, with another option, and for a name with `/`; its
+container with the session's limits (2 GiB without swap, 1.5 CPUs, 256
+processes), every capability dropped, `no-new-privileges` and `--init`;
+only `/work` and the git ignore file mounted, `core.excludesFile` set;
+no `~/.claude`, no `/run/agentbox`, no `/etc/claude-code`, and in its
+environment no API key and nothing of `agentbox_claude_env`; through
+Squid `example.com` refused with 403 and `api.anthropic.com` let
+through; `--list` with `shell`; a second shell refused; `kill -9` on its
+`ssh` client stopping it within a second. Beside a plain session with
+the editor: the session, the editor and the shell each with their own
+limits, the editor's 1 GiB and 1.0 CPU, the session with its mounts and
+`CLAUDE_CODE_TMPDIR` as before; a file the session wrote seen in the
+shell; the session's end, by `kill -9` on its `ssh` client, leaving the
+shell open. Under `--tmux`: the window's command `agentbox --shell`;
+`exit` in it ending its container and leaving the session; the
+launcher's end and `tmux kill-session` each stopping both containers;
+with Claude, `/exit` ending the session, the editor and the shell. For a
+moment after its container stopped, `--list` still showed `shell`,
+while `--rm` removed it. A window created before the first attach takes
+its size from the client last active anywhere on the tmux server, here
+another session's at 213×54 (`window-size latest`); shown, it takes the
+attached client's size, 120×39, and the shell sees that.
+
+**A shell that can push** (issue #37). The first version had no
+repository tokens, so git there asked for a username on a push, and on a
+pull or clone of a private repository. Seen on the maintainer's working
+VM on 2026-12-10, in a repository nested in `/work`: a push asked for a
+username in the shell window, and went through in the session. Decided
+on 2026-12-11: the shell gets the project's tokens, mounted read-only as
+in the session, at the price that whatever runs in it can read them,
+with no inner sandbox in between (Decision 22). A `session` token too,
+while a session holds it: the shell mounts the directory the session
+takes it into, not the token, so the order does not matter. The shell
+window starts beside the session's launcher, before it has taken the
+token, and sees it once it has. The editor stays without tokens
+(Decision 24).
+
+Tested on 2026-12-11 on the maintainer's working VM, with Claude Code
+2.1.336, the launcher deployed from a try of the feature branch, in a project
+with two `permanent` repository tokens for single repositories on a
+self-hosted GitLab and no `session` token, under `--tmux`: the shell
+window named both tokens at its start, as `permanent`; a push from it
+went through; the shell's container had
+`/run/agentbox/git/permanent` and `/run/agentbox/git/session` mounted
+read-only, as had the session's; `.run-<project>` was there, empty.
+On the same VM and day, with a GitHub token for a private test
+repository, `bash` as the command and `git push --dry-run`, which
+authenticates and writes nothing: with a `permanent` token, the shell
+named it at its start and cloned and pushed. With a `session` token, a
+shell opened first could not clone, git asking for a username, and the
+waiting directory stayed untouched; the session then took the token
+into `.run-<project>`, the waiting directory gone, and named it; the
+shell, without a line, saw it, cloned and pushed, and so did the
+session; the session's end by `exit` emptied `.run-<project>`, and the
+shell's push failed again. Under `--tmux`, with a new `session` token:
+the shell window pushed with the token the session took after the
+window had started; `tmux kill-session` with the shell window open
+stopped both containers within 10 s, `podman stop`'s timeout with
+`bash` in the pane, and left `.run-<project>` empty. With
+`agentbox_tmux_shell: false` deployed: no `AGENTBOX_TMUX_SESSION` in the
+launcher; `--tmux` with one window, named `sh` by tmux as before the
+shell window; `exit` in it and `tmux kill-session` each stopping the
+container, the latter within 10 s; `agentbox --shell` working on its
+own. In the [release test of v0.14.0](release-tests.md#the-shell-beside-claude),
+on a new VM: a shell started while a session held a `session` token named
+it, "(session, while the session holds it)", and pushed with it; it lost
+the token at the session's end, by `exit` and by `tmux kill-session`, and
+stayed open.
+
+**What is open:** a session killed past its trap, by `kill -9` on the
+launcher, leaves its `session` token in `.run-<project>` until the
+project's next session empties it, or a reboot clears the tmpfs; a shell
+opened meanwhile sees it. Not seen; before issue #37 such a token stayed
+on the VM the same way, but nothing mounted it.
 
 `examples/agentbox-remote` on the controller runs the launcher over
 `ssh -t` as `sudo -u agent -H -- sh -c 'cd && exec agentbox "$@"'`, not
@@ -989,15 +1131,23 @@ meant for.
 - **The launcher.** It first refuses to start if the project's session is
   already running, which would otherwise lose its `session` token to a
   start that `podman` then refuses. If the project has a `session` token
-  directory, the launcher renames it to one for this run, mounts it read-only at
-  `/run/agentbox/git/session/`, and deletes it when the container exits;
+  directory, the launcher renames it, so that a token written meanwhile
+  waits for the next session, and moves its tokens into the project's
+  directory of tokens in use, `.run-<project>` beside it, emptied first
+  of what a session killed past its trap left. That directory is mounted
+  read-only at `/run/agentbox/git/session/`, the directory itself, so that
+  `agentbox --shell`, which mounts it too, sees a `session` token exactly
+  while a session holds it. The launcher empties it when the container
+  exits, and keeps the directory, which an open shell's mount holds;
   on `SIGHUP`, `SIGINT` and `SIGTERM` it stops the container first
   ([the launcher contract](#the-launcher-contract)). A token written while a session runs
   waits for the next one. A `permanent` token directory is mounted
   read-only at `/run/agentbox/git/permanent/`, the directory itself, so
   `git_token` rotating a `permanent` token reaches a running session at
   its next git command; a project without one at the start has no mount
-  until the next session. In keeping with the
+  until the next session. `agentbox --shell` mounts it the same way
+  ([The launcher contract](#the-launcher-contract)).
+  In keeping with the
   visibility rule ([Extensions and the security boundary](#extensions-and-the-security-boundary)),
   the launcher prints each token's host, or host and repository, and its
   lifetime at the start, never its value.
@@ -1460,6 +1610,11 @@ message appears.
 
 ### What is open
 
+- **Container names that collide.** A project named `x-editor` or
+  `x-shell` has a session container named like the editor or the shell
+  of a project `x`; whichever starts second is refused by podman. Not
+  seen, and nothing worse than the refusal is expected; the launcher does
+  not forbid such names.
 - **Two projects with editors under load:** language servers and builds
   beside two sessions were not measured.
 - **Built-in extensions with `extensions.allowed: {"*": false}`:** the
@@ -2826,12 +2981,30 @@ decision that is revised keeps its number and says so.
     session goes on, with a name `--list` shows and `tmux kill-session`
     ends. tmux on the VM, not in the container, where it would run inside
     the limits and the inner sandbox and be gone with `--rm`; behind the
-    launcher, not in it, so the `podman run` line stays the one place of
-    the run policy. A browser terminal was considered instead, and left
+    launcher, not in it, so the run policy stays in the launcher's
+    `podman run` lines and the macro they share. A browser terminal was considered instead, and left
     out: it would need a web service holding a way into every session, a
     WebSocket and a JavaScript terminal, for little more than what
     `ssh -t` and tmux give. Getting there is `examples/agentbox-remote`,
     one command on the controller, outside the collection's roles.
+    The tmux session's second window, `shell` (`agentbox_tmux_shell`, on
+    by default), is `agentbox --shell`: a shell in a container of its own
+    on `/work`, with the session's image and limits, and of its
+    credentials only the project's repository tokens, so that git there
+    can push (issue #37); a shell without them sent every
+    push back to the session, and a shell is where a person runs git. The
+    price: whatever runs in the shell can read the tokens, with no inner
+    sandbox in between, as on the person's own machine; a token as narrow
+    as the work allows limits it. A shell on the VM was tried first and dropped: it is what
+    an SSH login as `agent` gives anyway, with every project's login and
+    tokens in reach and no limits, so it added only convenience. A shell
+    inside the session's container, with `podman exec`, would run outside
+    Claude Code's inner sandbox with the login and the tokens in reach. A
+    container of its own costs about 30 MB (measured 2026-12-09: `pasta`
+    about 28 MB, `conmon` about 2 MB) and a fifth of a second to start;
+    the price in the code was a third `podman run` line, paid by moving
+    what the lines share into one macro (see
+    [One run policy](#the-launcher-contract)).
 23. **An update is reported, not applied, beyond what the roles own**
     (`update_check`, README,
     [What an update needs](../README.md#what-an-update-needs)). The roles
@@ -2864,7 +3037,9 @@ decision that is revised keeps its number and says so.
     container. A container of its own rather than inside the session's,
     so that the editor and anything in it get `/work` and nothing of
     Claude Code's state, and no repository tokens: pushes go through the
-    session. On by default for an interactive session once installed,
+    session or the shell. Weighed again with issue #37, when the shell got
+    the tokens, and kept: the editor does not need them (decided
+    2026-12-11). On by default for an interactive session once installed,
     because an editor that has to be asked for each time goes unused; the
     licence, which is Microsoft's and binds the user, is what has to be
     asked for, so the role installs nothing until

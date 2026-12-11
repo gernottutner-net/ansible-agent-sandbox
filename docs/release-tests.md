@@ -12,7 +12,7 @@ of the temp directory without `mkdir` (issue #24), the shortened
 release test of `v0.9.1`, the test of repository tokens per
 repository (issue #25), the release tests of `v0.10.0` and
 `v0.11.0`, the test of the status line slot (issue #28), and the
-release tests of `v0.12.0` and `v0.13.0`.
+release tests of `v0.12.0`, `v0.13.0` and `v0.14.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -98,6 +98,13 @@ led to.
   - [tmux and the editor for v0.13.0, short](#tmux-and-the-editor-for-v0130-short)
   - [Steps 1 to 9 for v0.13.0](#steps-1-to-9-for-v0130)
   - [Observations of v0.13.0](#observations-of-v0130)
+- [The release test of v0.14.0](#the-release-test-of-v0140)
+  - [Upgrade from v0.13.0](#upgrade-from-v0130)
+  - [The shell beside Claude](#the-shell-beside-claude)
+  - [tmux from the controller](#tmux-from-the-controller)
+  - [The managed CLAUDE.md and the editor, short](#the-managed-claudemd-and-the-editor-short)
+  - [Steps 1 to 9 for v0.14.0](#steps-1-to-9-for-v0140)
+  - [Observations of v0.14.0](#observations-of-v0140)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -166,6 +173,23 @@ container and deletes a `session` token; a second start with arguments,
 and a plain start beside it, are refused, both ways round; a project name
 with a `.` gets its own tmux session; an `--auto -p` task with quotes,
 spaces and `$HOME` in it reaches Claude unchanged.
+
+A release that changes the launcher also checks
+[the shell beside Claude](../README.md#a-shell-beside-claude), in two
+projects with repository tokens, one `session`, one `permanent`, as in
+step 5. `--tmux` opens the window `shell` beside `claude`; in it `/work`
+is the project, `id` is `dev`, and there is no Claude login and no API
+key. The `permanent` token is named at the shell's start and pushes from
+the shell; for the `session` token, a shell started before the session
+gets it when the session starts and loses it when the session ends, and
+a shell started while a session holds it names it at its start and
+pushes with it. In the shell's container the token directories are
+mounted read-only. A second `--shell` in the project is refused, and
+`--list` shows `shell`. `exit` ends the shell and its container; ending
+Claude ends the tmux session and its shell; `kill -9` on the `ssh` client
+of a `--shell` from the controller ends it. After each, no container, and
+the project's `.run-<project>` is empty. With `agentbox_tmux_shell:
+false`, `--tmux` opens one window, and `--shell` still works.
 
 A release that changes the editor, or the launcher, also checks
 [the editor](../README.md#the-editor), with
@@ -1815,8 +1839,159 @@ both the same fine-grained token for one private test repository, from a
    maintainer's; the clone failed first, so nothing was committed. A git
    identity per project is issue #32.
 
+## The release test of v0.14.0
+
+On 2026-12-11, before `v0.14.0` was tagged, on `76f6a18`: the merge of
+the shell beside Claude (issue #39) and its repository tokens (issue
+#37), with the release's entry in `meta/updates.yml`, and with that
+entry's fix from [observation 1](#observations-of-v0140), which the
+release's commit carries. Claude Code 2.1.336, as in `v0.13.0`. The
+launcher changes, so the upgrade test, steps 1 to 9, the new
+[check of the shell](#the-steps) and the check of tmux from the
+controller; the managed `CLAUDE.md` and the editor in a short form, and
+no known-unknowns session, by the maintainer's decision: the inner
+sandbox, the managed settings and Claude Code's version do not change.
+The linked sessions' table did not run: the peer broker does not change.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was the commit with the fix, and
+with `galaxy.yml` at 0.14.0 in the installed copy only, installed with
+`-p` into a scratch directory named by `ANSIBLE_COLLECTIONS_PATH`; its
+roles, playbooks, `meta/` and `examples/` were identical to the
+working tree's. `sandbox-vm` ran beside it, so `rt-vm` had 4 GB.
+
+### Upgrade from v0.13.0
+
+On a new VM `rt-vm`: `examples/` from `v0.13.0`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`; the collection installed at the tag from a local
+clone, its roles, playbooks and `meta/` identical to it. `provision`
+`changed=15`, `sandbox` `changed=35`, then `changed=0`. Then the
+release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.14.0: run `sandbox --tags agentbox`; the new variable `agentbox_tmux_shell`, "not set: the role default applies"; `agentbox-remote` new or changed; the note; no image line. Before the fix, the report of the controller scripts listed `examples/agentbox-remote` a second time, "not installed" ([observation 1](#observations-of-v0140)) |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff` | `changed=2`: the launcher, with `--shell`, the shell window, `.run-$project` in place of `.run-$project-$$` and the tmux session's end with the launcher; the stamp |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=2`; the session ran on |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The running session, then a new one | the running one ended by `exit`: no container, no tmux server, no token directory left. A new one with `agentbox --shell pre` beside it: `--list` `pre  running shell`; `.run-pre` there, `0700`, empty; a second `--shell` refused, "a shell in pre is open already", exit 1; `exit` ending the shell's container; the session's end leaving no container and `.run-pre` empty |
+
+### The shell beside Claude
+
+On the upgraded VM, as [The steps](#the-steps) say, with `bash` as the
+session's command, from the controller through `examples/agentbox-remote`
+of the release's tree, `AGENTBOX_HOST` set to the VM and the
+controller's `ssh` given the test key by a wrapper. For `gh-s` a
+`session` host token for github.com, for `gh-p` a `permanent` one, both
+the same fine-grained token for one private test repository, as in
+step 5; `git_token` `changed=2` each. A script in `/work` cloned, pushed
+a branch and deleted it; another listed the token directories' entries
+and mounts, never a token.
+
+| Check | Result |
+|---|---|
+| The shell, in `pre` | `uid=1000(dev)`, `/work`; no `~/.claude`, no `~/.claude.json`, no variable with a key or token; `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`; `/run/agentbox/git/session` mounted `ro`, a write refused with `Read-only file system` |
+| `--tmux gh-p bash`, the `permanent` token | the windows `claude` and `shell`; the shell window's first line "agentbox: repository token for github.com (permanent)"; both token directories mounted `ro`, writes refused; push and deletion of a branch from the shell window |
+| `--tmux gh-s bash`, the `session` token | the shell window started with no token line; the `claude` window "(session, deleted when it ends)"; the waiting directory gone, the token in `.run-gh-s`; the shell window saw it and pushed |
+| `exit` in the shell window, then `--shell gh-s` from the controller while the session held the token | the window gone, the session on; the new shell named it, "(session, while the session holds it)", and pushed |
+| The session's end, by `exit` in the `claude` window | the tmux session gone; the shell from the controller open, `--list` `gh-s  shell`; the token gone from it, `git ls-remote` "could not read Username", terminal prompts disabled |
+| `kill -9` on that shell's `ssh` client | its container gone at the first check, 2 s with the round trip; `.run-gh-s` empty |
+| `agentbox_tmux_shell: false`, `sandbox --tags agentbox --check --diff`, then the run, then `sandbox`; a new `session` token | `changed=1`, the launcher; `changed=1`; `changed=0` |
+| `--tmux gh-s bash` with it, and `--shell gh-s` from the controller | one window, `sh`, as before `v0.14.0`; `--list` `running shell tmux`; the shell named the token and pushed |
+| `tmux kill-session` | the session's container gone after 11 s; the shell from the controller open, the token gone from it, `git ls-remote` asking for a username; `.run-gh-s` empty; after `kill -9` on the shell's client no container left |
+| `agentbox_tmux_shell` removed again; `sandbox --tags agentbox`, then `sandbox` | `changed=1`, then `changed=0` |
+| The token's prefix | in no file under `~/projects` of the two projects, nor in their state directories; the clone's config a plain URL |
+
+### tmux from the controller
+
+On the upgraded VM, before the tokens, with `bash` as the session's
+command, from the controller as above.
+
+| Check | Result |
+|---|---|
+| `agentbox-remote --tmux pre bash` | `agentbox-pre` with `0:claude`, current, and `1:shell`; `--list` `pre  running shell tmux`; the session's and the shell's containers |
+| A detach | `[detached (from session agentbox-pre)]`, exit 0; both containers ran on |
+| Attached again, then `kill -9` on the `ssh` client | exit 137; the tmux session and both containers there |
+| Attached again, detached, 25 s without a connection | every login of `ansible` ended, its user manager too (session 11 gone, 25 new); the tmux session and both containers there |
+| `--tmux pre bash` and a plain `pre bash` beside it | refused, "a session in pre is running already; attach with agentbox --tmux pre", and "(container agentbox-pre)"; exit 1 each |
+| `exit` in the `claude` window | the tmux session, the shell window and both containers gone; `.run-pre` empty |
+| A plain `pre bash`, then `--tmux pre` and `--tmux pre bash` beside it | refused, "running already (container agentbox-pre), outside tmux"; `kill -9` on the plain session's client stopped it |
+| `--tmux my.proj bash` and `--tmux my_proj bash` | `agentbox-my+proj` and `agentbox-my_proj`, each with its shell; `tmux kill-session` on both: the shells gone at once, the sessions after about 15 s; the clients exit 0 |
+| `agentbox-remote --auto --no-editor probe -p` with a task with quotes, two spaces, `$HOME` and `\$PATH`, in `probe` logged in by the maintainer | the prompt in the transcript identical to the one sent, byte for byte; Claude's answer the text unchanged |
+
+### The managed CLAUDE.md and the editor, short
+
+On the upgraded VM, in `probe`.
+
+| Check | Result |
+|---|---|
+| "Where do you run, and what lasts after this session ends? Say where you know it from.", an `--auto` run | no tool call; named `/etc/claude-code/CLAUDE.md` as its source; a rootless container removed at the session's end, no root, the inner sandbox, the allowlist, tokens from outside; as lasting `/work`, `/home/dev/.claude` with login, transcripts and memory, and `/work/.agentbox-tmp`; the rest of the home directory and `git config --global` gone |
+| `agentbox_editor_accept_server_license: true`; `sandbox` twice | `changed=11` in 2 min 9 s, the editor image built and its check passed; then `changed=0` |
+| `agentbox-remote --tmux probe`, with Claude | the windows `claude` and `shell`; the editor's line in the client's output: "editor in agentbox-probe-editor; from the controller: agentbox-remote --open-editor probe"; the session's, the shell's and the editor's containers |
+| `agentbox-remote --open-editor probe 8811` | the URL with its token: 302; without the token: 403 |
+| `tmux kill-session` | the three containers gone after 11 s; `/run/agentbox-editor/` and the editor's token directory empty |
+| The licence back to `false`; `sandbox` twice | `changed=3`, then `changed=0`; no group `agentbox-editor`, no `/etc/agentbox-editor` |
+
+Then `remove` for `gh-p`, `changed=1`, and `destroy`, `changed=5`; the
+state file deleted by hand.
+
+### Steps 1 to 9 for v0.14.0
+
+A new `rt-vm`, from `examples/` of `76f6a18`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as above,
+from a `pass`-backed credential helper on the controller, named by
+`credential.passEntry` in `git_config`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 26 s |
+| 2 | `sandbox`, first run | `changed=35`, in 4 min 13 s, as in `v0.13.0` |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty; an empty `.run-smoke` left on the tmpfs ([observation 2](#observations-of-v0140)) |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, "gh-s: github.com (host, session)" and "gh-p: github.com (host, permanent)", files `0600` in directories `0700`, the token's prefix in no log. **`session`, in `agentbox gh-s bash`**, running a script: the launcher named the token; clone, commit, push and `git push --delete` of a branch; the only credential settings `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`, no file in `/work` or the home directory with a token prefix; the token mounted `ro`, a write refused; the token gone after the session, `.run-gh-s` empty. With a new `session` token, the session started behind `ssh -tt`: after `kill -9` on the `ssh` client, container and token gone at the first check. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login in `agentbox gh-p`): clone into a subdirectory, commit, `git push -u` of a branch and its deletion, every git command exit 0; the token's value, searched for itself, in no file under `~/projects` or `~/.agentbox`, nor in the output; the upstream not written ([observation 3](#observations-of-v0140)). `remove` gave `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty, after the two projects' directories were deleted by hand; the empty `.run-gh-s` and `.run-gh-p` left on the tmpfs |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 8.5 s on the running VM with two snapshots, `base` and `pre-session`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays. The state file then deleted by hand |
+
+### Observations of v0.14.0
+
+1. **`meta/updates.yml` named the script with its path.** The entry for
+   0.14.0 had `scripts: [examples/agentbox-remote]`, where every earlier
+   entry has the bare name, which `update_check` looks up in `examples/`.
+   Its report then listed `examples/agentbox-remote` beside
+   `agentbox-remote`, "not installed; install_scripts=true puts it in
+   ~/.local/bin". Fixed to `[agentbox-remote]` before the upgrade test,
+   which then listed the script once; the fix is in the release's commit.
+2. **Empty `.run-<project>` directories stay.** Every project that had a
+   session or a shell keeps an empty `.run-<project>` in
+   `/run/user/<uid>/agentbox/tokens/session/` until a reboot clears the
+   tmpfs, `smoke` from step 4 too, and `git_token`'s `remove` does not
+   delete it. By design: the launcher keeps it, because an open shell's
+   mount holds it ([docs/design.md, "Sessions that outlive the
+   connection"](design.md#sessions-that-outlive-the-connection)). No
+   token was left in one.
+3. **Claude could not write `.git/config` again**, as in
+   [observation 2](#observations-of-v0130) of `v0.13.0`: `git push -u`
+   pushed, then `Device or resource busy` twice and exit 0; Claude
+   checked with `git config` that no upstream was set, and said so.
+4. **The token's prefix is a weak search.** On the upgraded VM it found
+   five files in `probe`'s state directory, all in the official plugin
+   marketplace's security plugins, which carry the prefixes as scan
+   patterns. Step 5 therefore searched for the token's value itself,
+   read on the VM and never printed.
+
 ## Not covered yet
 
+- The shell window with Claude Code in the pane ended by `/exit`: the
+  [release test of v0.14.0](#the-shell-beside-claude) ended its sessions
+  with `bash` in the pane, or with `tmux kill-session`; `/exit` was
+  tested on the maintainer's working VM only
+  ([docs/design.md, "Sessions that outlive the connection"](design.md#sessions-that-outlive-the-connection)).
 - The launchers of `v0.9.0` and `v0.9.1` on a new VM, in steps 1 to 9,
   and in the known-unknowns session; `loginctl terminate-user` with them
   under `--tmux`: the shortened release tests of
@@ -1852,7 +2027,10 @@ both the same fine-grained token for one private test repository, from a
   `session` tokens on github.com in a shell session.
 - The known-unknowns session and the linked sessions' table with the
   launcher of `v0.10.0`, left out by the maintainer's decision: the
-  launcher changed only in how it names a token.
+  launcher changed only in how it names a token. The same with the
+  launcher of `v0.14.0`, whose change is the shell and the directory of
+  `session` tokens in use; the managed `CLAUDE.md` and the editor were
+  checked in a short form only.
 - The editor under load: two projects with language servers and builds;
   whether every built-in extension activates under
   `extensions.allowed: {"*": false}`; why one `--tmux` disconnect left
@@ -1917,4 +2095,5 @@ both the same fine-grained token for one private test repository, from a
   ([Findings on the VM](design.md#findings-on-the-vm) 4) as untracked,
   about 20 of them, `.bashrc`, `.gitconfig`, `.claude/settings.json` and
   others, while at the `!` prompt it showed only the real change. Whether
-  `git add -A` inside the sandbox would stage them is not known.
+  `git add -A` inside the sandbox would stage them is not known. Issue
+  #41.
