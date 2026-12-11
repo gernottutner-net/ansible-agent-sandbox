@@ -52,6 +52,18 @@ agentbox_claude_code_version: "2.1.336"
 #   - python3-venv            # Python is there; venv and pip are not
 #   - jq
 
+# Debian packages for one project only: an image of its own for each project
+# listed, on top of the one above, so other projects do not get them. A
+# changed list needs a new tag for that project. Read the README, "Software
+# for one project".
+# agentbox_project_packages:
+#   myproj:
+#     tag: "1"
+#     apt_packages:
+#       - build-essential
+#       - name: texlive-latex-base   # with its Recommends
+#         recommends: true
+
 # Claude Code's status line. Claude Code runs it outside its sandbox, where it
 # can read the login: write the whole command here, reviewed, never a path to
 # a script the agent could change. Read the README, "A status line", first.

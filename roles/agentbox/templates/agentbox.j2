@@ -34,6 +34,10 @@
 # Under --tmux it is the tmux session's second window, "shell".
 {% endif %}
 # --list shows the projects and which of them run.
+{% if agentbox_project_packages %}
+# A project with packages of its own runs its own image instead, in the
+# session and in --shell: {{ agentbox_project_packages.keys() | sort | join(', ') }}.
+{% endif %}
 {% if _agentbox_editor_on %}
 # The editor: VS Code Server for the browser in agentbox-<project>-editor, a
 # container beside the session on the same /work, with limits of its own
@@ -109,6 +113,20 @@ check_name() {
 token_name() {
     printf '%s' "${1##*/}" | sed -e 's|%2F|/|g' -e 's/%25/%/g'
 }
+{% if agentbox_project_packages %}
+
+# The image a project runs: its own, with the packages of
+# agentbox_project_packages on top of the session image, or the session
+# image. The same for the session and the shell.
+project_image() {
+    case $1 in
+{%   for name, entry in agentbox_project_packages | dictsort %}
+        {{ name | quote }}) printf '%s\n' {{ ('localhost/agentbox-' ~ name ~ ':' ~ sandbox_image_tag ~ '-' ~ entry.tag) | quote }} ;;
+{%   endfor %}
+        *) printf '%s\n' {{ _agentbox_image | quote }} ;;
+    esac
+}
+{% endif %}
 
 # sudo -i does not set it, and rootless Podman finds the user's systemd
 # instance through it.
@@ -194,8 +212,17 @@ if [ -n "$shell" ]; then
     [ $# -gt 0 ] || set -- bash
     workdir={{ _agentbox_projects_dir | quote }}/$project
     [ -d "$workdir" ] || die "no project $project in {{ _agentbox_projects_dir }}; start a session there first"
+{% if agentbox_project_packages %}
+    image=$(project_image "$project")
+    podman image exists "$image" \
+        || die "image $image is missing; run the sandbox playbook with --tags agentbox"
+    if [ "$image" != {{ _agentbox_image | quote }} ]; then
+        echo "agentbox: the project's own image $image" >&2
+    fi
+{% else %}
     podman image exists {{ _agentbox_image | quote }} \
         || die "image {{ _agentbox_image }} is missing; run the sandbox playbook with --tags agentbox"
+{% endif %}
 {% if agentbox_work_tmpdir | bool %}
     [ -r {{ agentbox_work_gitignore_path | quote }} ] \
         || die "{{ agentbox_work_gitignore_path }} is missing; run the sandbox playbook with --tags agentbox"
@@ -237,7 +264,7 @@ if [ -n "$shell" ]; then
 {% if agentbox_work_tmpdir | bool %}
         {{ git_ignore('        ') }}
 {% endif %}
-        {{ _agentbox_image | quote }} "$@" 0<&3 3<&- &
+        {{ '"$image"' if agentbox_project_packages else _agentbox_image | quote }} "$@" 0<&3 3<&- &
     shell_pid=$!
     exec 3<&-
     status=0
@@ -360,8 +387,17 @@ fi
 
 check_name "$project"
 
+{% if agentbox_project_packages %}
+image=$(project_image "$project")
+podman image exists "$image" \
+    || die "image $image is missing; run the sandbox playbook with --tags agentbox"
+if [ "$image" != {{ _agentbox_image | quote }} ]; then
+    echo "agentbox: the project's own image $image" >&2
+fi
+{% else %}
 podman image exists {{ _agentbox_image | quote }} \
     || die "image {{ _agentbox_image }} is missing; run the sandbox playbook with --tags agentbox"
+{% endif %}
 
 [ -r {{ agentbox_managed_settings_path | quote }} ] \
     || die "Claude Code policy {{ agentbox_managed_settings_path }} is missing; run the sandbox playbook with --tags agentbox"
@@ -587,7 +623,7 @@ podman run --rm --interactive ${tty:+"$tty"} \
     ${auto:+{{ ('--env=' ~ name ~ '=' ~ value) | quote }}} \
 {% endfor %}
     ${secret:+"$secret"} \
-    {{ _agentbox_image | quote }} "$@" 0<&3 3<&- &
+    {{ '"$image"' if agentbox_project_packages else _agentbox_image | quote }} "$@" 0<&3 3<&- &
 podman_pid=$!
 exec 3<&-
 status=0

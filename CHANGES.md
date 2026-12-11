@@ -5,6 +5,16 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-11
+
+#### Added
+
+- Software per project, on the branch `project-software`, issue #43: `agentbox_project_packages`, empty by default, gives a project an image of its own, `localhost/agentbox-<project>:<sandbox_image_tag>-<tag>`, built `FROM` the session image with the project's Debian packages on top, from `/etc/agentbox/projects/<project>/Containerfile` and with the session image's one-tag-one-build rule; its sessions and its shell run it, and the launcher says so at the start. apt installs with `--no-install-recommends`, as for the session image; an entry `{ name: <package>, recommends: true }` installs that package's Recommends too, in a second `apt-get install`, and a package listed both ways is refused. A changed list needs a new `tag` for that project; a new `sandbox_image_tag` builds every project image again by itself. The run refuses a project name that is no valid image name, a bad tag and anything that is not a Debian package name, and checks each image for its uid and packages after the build. A project taken out loses its recipe, not its image. Empty, nothing is built and the launcher renders as before, byte for byte. README, "Software for one project", new, and an open question; `docs/design.md`, "Software per project", new, with the image bullet, "The policy surface" and Extension points 3; `docs/release-tests.md`, "Not covered yet"; an example in `examples/group_vars/agent_sandbox.yml`. Checked locally, not yet on a VM.
+
+#### Decisions
+
+- Software per project: an image per project `FROM` the session image, rather than one image with every project's packages; Debian packages only, no build steps of the inventory's own; `--no-install-recommends` by default, Recommends chosen per package, not per project; the tag is the session image's tag, `-`, and the project's own, bumped by hand only for a changed list. Decided with the maintainer, recorded in `docs/design.md`, "Software per project". Issue #43.
+
 ## [0.14.0] - 2026-12-11 — A Shell beside Claude
 
 ### 2026-12-11

@@ -41,6 +41,28 @@ agentbox_apt_packages:
 # a changed list is a changed recipe and needs a new sandbox_image_tag.
 agentbox_apt_packages_extra: []
 
+# Debian packages for one project only: each project listed gets an image of
+# its own, localhost/agentbox-<project>:<sandbox_image_tag>-<tag>, built FROM
+# the session image with these packages on top, and its sessions and shells
+# run that image. Other projects keep the session image. A project's name has
+# to be a valid image name here: lower case, digits and single '.', '_' or
+# '-' between them. A changed list needs a new tag for that project; a new
+# sandbox_image_tag gives every project image a new tag, and a build, by
+# itself. Old tags stay in storage. apt installs with --no-install-recommends,
+# as for the session image; an entry { name: <package>, recommends: true }
+# installs that package's Recommends too. Empty, nothing is built and the launcher
+# is as before. See the README, "Software for one project".
+#
+#   agentbox_project_packages:
+#     myproj:
+#       tag: "1"
+#       apt_packages:
+#         - python3-venv
+#         - jq
+#         - name: texlive-latex-base
+#           recommends: true
+agentbox_project_packages: {}
+
 # The non-root user inside the image. The launcher maps the sandbox user onto
 # this uid (--userns=keep-id:uid=...,gid=...), so files it writes to /work
 # belong to the sandbox user on the host.

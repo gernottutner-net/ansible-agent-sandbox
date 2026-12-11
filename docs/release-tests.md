@@ -1973,6 +1973,15 @@ from a `pass`-backed credential helper on the controller, named by
 
 ## Not covered yet
 
+- Software per project, `agentbox_project_packages`, on the branch
+  `project-software`: not yet run on a VM. A release test has to show the
+  project's image built, then `changed=0`; a package the session image
+  lacks in a session and a shell of that project, and not in another
+  project; a changed list under the old tag refused; a new
+  `sandbox_image_tag` building the project image again without a change
+  to its `tag`; the size of its layer
+  ([docs/design.md, "Software per project"](design.md#software-per-project)).
+  Issue #43.
 - The shell window with Claude Code in the pane ended by `/exit`: the
   [release test of v0.14.0](#the-shell-beside-claude) ended its sessions
   with `bash` in the pane, or with `tmux kill-session`; `/exit` was

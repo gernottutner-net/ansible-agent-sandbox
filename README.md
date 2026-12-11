@@ -53,6 +53,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
 - [Software in the image](#software-in-the-image)
+  - [Software for one project](#software-for-one-project)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
 - [Verifying a release](#verifying-a-release)
@@ -258,7 +259,8 @@ playbooks of your own needed. Then adapt it:
 - `group_vars/all.yml`: sudo for the `ansible` account cloud-init creates.
 - `group_vars/agent_sandbox.yml`: the policy: the allowlist, the limits
   (memory, CPUs, processes), the image tag and Claude Code's version, the
-  image's packages ([Software in the image](#software-in-the-image)),
+  image's packages, for every project or for one
+  ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
   credentials there, and optionally a [status line](#a-status-line).
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
@@ -1310,6 +1312,55 @@ Apply it as in [Updating Claude Code](#updating-claude-code), with
 same image, and so does every project on it: whatever is in the image is
 available to every session.
 
+### Software for one project
+
+What only one project needs goes into an image of that project's own,
+through `agentbox_project_packages`. Each project listed there gets
+`localhost/agentbox-<project>:<sandbox_image_tag>-<tag>`, built `FROM`
+the session image with its packages on top, and its sessions and its
+shell (`agentbox --shell`, the `shell` window of `--tmux`) run that image.
+Every other project keeps the session image:
+
+```yaml
+agentbox_project_packages:
+  myproj:
+    tag: "1"            # bump when the list changes
+    apt_packages:
+      - build-essential
+      - python3-venv
+      - name: texlive-latex-base   # with its Recommends
+        recommends: true
+```
+
+- **The tag.** A changed list is a changed recipe: bump that project's
+  `tag`, as for `sandbox_image_tag`, or the run fails and says so. A new
+  `sandbox_image_tag` changes the first part of every project image's
+  tag, so each one is built again on the new session image without a
+  change to its own `tag`.
+- **The name.** The project's name becomes part of the image's name, which
+  allows less than a project name does: lower case letters and digits,
+  with a single `.`, `_` or `-` between them. The run refuses others.
+- **Debian packages only**, as for `agentbox_apt_packages_extra`; what is
+  in that list is in every project image too.
+- **Recommends, per package.** apt installs with
+  `--no-install-recommends`, as for the session image, so a package comes
+  without what it only recommends. An entry with a `name` and
+  `recommends: true` installs that package's Recommends too: more
+  software, and a larger layer. apt applies the option to a whole call,
+  so those packages get a second `apt-get install` of their own, which
+  brings the Recommends of the packages it names, not of those in the
+  first. A package listed both ways is refused. Changing an entry
+  changes the recipe, so it needs a new `tag`, as a changed list does.
+- **Size.** Podman keeps the session image's layers once; a project image
+  adds only the layer with its own packages. Not measured yet.
+- **The editor** keeps its own image: the packages are not in it.
+- **A project taken out of the list** runs the session image again from
+  its next session; its image stays in storage, like every old tag.
+
+The launcher says so at the start when a project runs an image of its
+own. Apply it with `--tags agentbox`, as above. Not tried on a VM yet:
+see [Open questions](#open-questions).
+
 ## What it protects, and what not
 
 It keeps a session away from the controller's SSH keys, from other
@@ -1374,6 +1425,11 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
+5. **Software for one project.** Built and checked locally (the input
+   checks, the rendered launcher and Containerfile), not yet run on a VM:
+   the build, a session and a shell in the project's image, the refusal of
+   a changed list under the old tag, the rebuild after a new
+   `sandbox_image_tag`, and the size of a project's layer.
 
 ## Verifying a release
 

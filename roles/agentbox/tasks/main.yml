@@ -54,6 +54,103 @@
     _image_file: "{{ agentbox_build_dir }}/Containerfile"
     _image_tag_var: sandbox_image_tag
 
+# ---- project images -------------------------------------------------------------
+
+# A project's name becomes an image name, which allows less than a project
+# name does; the packages go into a RUN line. An entry of apt_packages is a
+# package's name, or a mapping with its name and recommends: true, for a
+# package whose Recommends are installed too.
+- name: Check agentbox_project_packages
+  vars:
+    _pk: "{{ item.value.apt_packages }}"
+    _names: >-
+      {{ (_pk | select('string') | list)
+         + (_pk | select('mapping') | map(attribute='name', default='') | list) }}
+    _with: >-
+      {{ _pk | select('mapping') | selectattr('recommends', 'defined')
+         | selectattr('recommends', 'true') | map(attribute='name') | list }}
+    _without: >-
+      {{ (_pk | select('string') | list)
+         + (_pk | select('mapping') | rejectattr('recommends', 'defined') | map(attribute='name', default='') | list)
+         + (_pk | select('mapping') | selectattr('recommends', 'defined') | rejectattr('recommends', 'true')
+            | map(attribute='name', default='') | list) }}
+  ansible.builtin.assert:
+    that:
+      - item.key is string
+      - item.key is match('^[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*$')
+      - item.value is mapping
+      - item.value.tag is defined
+      - item.value.tag | string is match('^[A-Za-z0-9_.-]+$')
+      - (sandbox_image_tag ~ '-' ~ item.value.tag) | length <= 128
+      - item.value.apt_packages is defined
+      - item.value.apt_packages is sequence
+      - item.value.apt_packages is not string
+      - item.value.apt_packages | length > 0
+      - _pk | reject('string') | reject('mapping') | list | length == 0
+      - _pk | select('mapping') | map('dict2items') | flatten(levels=1) | map(attribute='key')
+          | difference(['name', 'recommends']) | length == 0
+      - _pk | select('mapping') | selectattr('recommends', 'defined') | map(attribute='recommends')
+          | reject('boolean') | list | length == 0
+      - _names | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
+      - _with | intersect(_without) | length == 0
+    fail_msg: >-
+      agentbox_project_packages[{{ item.key }}]: the project's name must be a
+      valid image name (lower case, digits, single '.', '_' or '-' between
+      them), with a tag of letters, digits, '.', '_' and '-' and a list
+      apt_packages, not empty, of Debian package names, or of mappings with
+      a name and recommends: true or false; a package listed with and
+      without its Recommends is refused. Got: {{ item.value }}
+    quiet: true
+  loop: "{{ agentbox_project_packages | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# After the session image, which each of them is built FROM.
+- name: Build the project images, unless their tags exist
+  ansible.builtin.include_tasks:
+    file: project_image.yml
+    apply:
+      tags: [agentbox]
+  vars:
+    _agentbox_project: "{{ item.key }}"
+    _agentbox_project_tag: "{{ item.value.tag | string }}"
+    # Without their Recommends, and with them.
+    _agentbox_project_apt: >-
+      {{ ((item.value.apt_packages | select('string') | list)
+          + (item.value.apt_packages | select('mapping') | rejectattr('recommends', 'defined')
+             | map(attribute='name') | list)
+          + (item.value.apt_packages | select('mapping') | selectattr('recommends', 'defined')
+             | rejectattr('recommends', 'true') | map(attribute='name') | list)) | unique }}
+    _agentbox_project_apt_recommends: >-
+      {{ item.value.apt_packages | select('mapping') | selectattr('recommends', 'defined')
+         | selectattr('recommends', 'true') | map(attribute='name') | unique }}
+  loop: "{{ agentbox_project_packages | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# The recipes of projects no longer listed; their images stay in storage,
+# like every old tag.
+- name: Find the build directories of project images
+  ansible.builtin.find:
+    paths: "{{ agentbox_build_dir }}/projects"
+    file_type: directory
+  register: _agentbox_project_dirs
+
+- name: Remove the build directories of projects no longer listed
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _agentbox_project_dirs.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: item.path | basename not in agentbox_project_packages
+
+- name: Remove the directory of project recipes when there are none
+  ansible.builtin.file:
+    path: "{{ agentbox_build_dir }}/projects"
+    state: absent
+  when: agentbox_project_packages | length == 0
+
 # Before the launcher, which starts the editor if it is installed. Removes it
 # again while the licence is not accepted.
 - name: Set up the editor, or remove it

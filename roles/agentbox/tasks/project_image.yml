@@ -1,0 +1,84 @@
+---
+# The image of one project in agentbox_project_packages, built FROM the
+# session image with the project's packages on top. Included once per
+# project from main.yml, after the session image.
+#
+#   _agentbox_project:      the project's name
+#   _agentbox_project_tag:  its tag, after sandbox_image_tag and a '-'
+#   _agentbox_project_apt:  its Debian packages, without their Recommends
+#   _agentbox_project_apt_recommends: those installed with their Recommends
+
+- name: Record the image of project {{ _agentbox_project }}
+  ansible.builtin.set_fact:
+    _agentbox_project_image: >-
+      localhost/agentbox-{{ _agentbox_project }}:{{ sandbox_image_tag }}-{{ _agentbox_project_tag }}
+    # Rendered on the controller, as for the session image, so the check in
+    # image.yml also works under --check.
+    _agentbox_project_sha256: >-
+      {{ lookup('ansible.builtin.template', 'Containerfile-project.j2') | hash('sha256') }}
+
+- name: Ensure the build directory of project {{ _agentbox_project }} exists
+  ansible.builtin.file:
+    path: "{{ agentbox_build_dir }}/projects/{{ _agentbox_project }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the Containerfile of project {{ _agentbox_project }}
+  ansible.builtin.template:
+    src: Containerfile-project.j2
+    dest: "{{ agentbox_build_dir }}/projects/{{ _agentbox_project }}/Containerfile"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Build the image of project {{ _agentbox_project }}, unless its tag exists
+  ansible.builtin.import_tasks: image.yml
+  vars:
+    _image: "{{ _agentbox_project_image }}"
+    _image_sha: "{{ _agentbox_project_sha256 }}"
+    _image_file: "{{ agentbox_build_dir }}/projects/{{ _agentbox_project }}/Containerfile"
+    _image_tag_var: "the tag of {{ _agentbox_project }} in agentbox_project_packages"
+
+# As the launcher runs it, minus the mounts: the image user, and every
+# package of the list installed.
+- name: Ask the image of project {{ _agentbox_project }} for its uid and packages
+  ansible.builtin.command:
+    argv: "{{ _argv + _agentbox_project_apt + _agentbox_project_apt_recommends }}"
+  vars:
+    _argv:
+      - podman
+      - run
+      - --rm
+      - --pull=never
+      - --cap-drop=ALL
+      - --security-opt=no-new-privileges
+      - "--userns=keep-id:uid={{ agentbox_image_uid }},gid={{ agentbox_image_uid }}"
+      - "{{ _agentbox_project_image }}"
+      - sh
+      - -c
+      - id -u && dpkg-query -W -f '${db:Status-Status}\n' "$@"
+      - sh
+  become: true
+  become_user: "{{ sandbox_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ _sandbox_uid }}"
+  register: _agentbox_project_probe
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Assert the image of project {{ _agentbox_project }} has its packages
+  vars:
+    _all: "{{ _agentbox_project_apt + _agentbox_project_apt_recommends }}"
+  ansible.builtin.assert:
+    that:
+      - _agentbox_project_probe.stdout_lines[0] == agentbox_image_uid | string
+      - _agentbox_project_probe.stdout_lines[1:] | unique == ['installed']
+    fail_msg: >-
+      Expected uid {{ agentbox_image_uid }} and {{ _all | join(', ') }}
+      installed in {{ _agentbox_project_image }}, got: {{ _agentbox_project_probe.stdout_lines }}
+    success_msg: >-
+      {{ _agentbox_project_image }}: uid {{ _agentbox_project_probe.stdout_lines[0] }},
+      {{ _all | join(', ') }} installed
+  when: _agentbox_project_probe.stdout is defined

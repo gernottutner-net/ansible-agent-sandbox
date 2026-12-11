@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# The image of the project {{ _agentbox_project }}: the session image with the
+# project's own Debian packages on top (agentbox_project_packages). Built
+# rootless as {{ sandbox_user }}, through Squid like the session image, and
+# like it without a proxy baked in.
+
+FROM localhost/agentbox:{{ sandbox_image_tag }}
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+USER root
+
+{#- Two installs: --no-install-recommends holds for a whole apt-get call. #}
+RUN apt-get update \
+{% if _agentbox_project_apt %}
+ && apt-get install -y --no-install-recommends {{ _agentbox_project_apt | join(' ') }} \
+{% endif %}
+{% if _agentbox_project_apt_recommends %}
+ && apt-get install -y {{ _agentbox_project_apt_recommends | join(' ') }} \
+{% endif %}
+ && rm -rf /var/lib/apt/lists/*
+
+USER {{ agentbox_image_user }}
+WORKDIR /work
