@@ -184,8 +184,8 @@ A new release is installed the same way, over the old one:
 6. Check: `update_check` now reports "Up to date" for the VM. After a run
    with `--tags`, as the report's own lines suggest since 0.9.0, it still
    lists the release, since only the selected roles are stamped (Issue #26):
-   run `sandbox` once without `--tags`, which changes nothing but the
-   stamp. A controller
+   run `ansible-playbook tutner.agent_sandbox.sandbox` once without
+   `--tags`, which changes nothing but the stamp. A controller
    script it reports as different, such as `agentbox-remote`, stays so
    until `update_check -e install_scripts=true` replaces it, with a backup
    of your copy.
@@ -219,8 +219,10 @@ ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true
 
 - **On the VM**, which release last applied each role. Every `sandbox`
   run records it in `/etc/agent-sandbox/deployed.json`, for the roles it
-  ran: after `--tags agentbox`, only for `agentbox`. A VM that a release
-  before 0.6.0 set up has no such record yet; one `sandbox` run writes it.
+  ran: after
+  `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, only
+  for `agentbox`. A VM that a release before 0.6.0 set up has no such
+  record yet; one `sandbox` run writes it.
 - **For every release since**: the playbooks to run, in order; whether
   the image recipe changed, so that `sandbox_image_tag` needs a new value,
   with yours and the new default; the new variables, each with whether
@@ -420,10 +422,10 @@ each session's, set in `group_vars/agent_sandbox.yml`.
 | `vm_memory_mb` | `6144` | `host_vars` | next `provision` that finds the VM off |
 | `vm_cpus` | `4` | `host_vars` | next `provision` that finds the VM off |
 | `vm_disk_size` | `"40G"` | `host_vars` | only when the VM is created |
-| `sandbox_memory` | `2g`, no swap | `group_vars` | next session, after `sandbox --tags agentbox` |
-| `sandbox_cpus` | `1.5` | `group_vars` | next session, after `sandbox --tags agentbox` |
-| `sandbox_pids_limit` | `256` | `group_vars` | next session, after `sandbox --tags agentbox` |
-| `agentbox_editor_memory`, `_cpus`, `_pids_limit` | `1g`, `1.0`, `256` | `group_vars` | next session's [editor](#the-editor), after `sandbox --tags agentbox` |
+| `sandbox_memory` | `2g`, no swap | `group_vars` | next session, after `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox` |
+| `sandbox_cpus` | `1.5` | `group_vars` | next session, after `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox` |
+| `sandbox_pids_limit` | `256` | `group_vars` | next session, after `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox` |
+| `agentbox_editor_memory`, `_cpus`, `_pids_limit` | `1g`, `1.0`, `256` | `group_vars` | next session's [editor](#the-editor), after `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox` |
 
 **The VM's memory and CPUs.** VirtualBox changes them only while the VM is
 off, and `provision` never shuts a guest down for it. Change the value,
@@ -651,7 +653,8 @@ git log --oneline -10
   and `/resume` in Claude picks up the conversation; or open the shell
   with `--shell` from another login.
 - **Without the window:** `agentbox_tmux_shell: false` leaves it out; the
-  next `sandbox --tags agentbox` brings the launcher without it.
+  next `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`
+  brings the launcher without it.
   `--shell` works either way.
 
 The shell needs v0.14.0 or later.
@@ -715,8 +718,14 @@ allows one user and your own use, no sharing:
 agentbox_editor_accept_server_license: true
 ```
 
-Then run `sandbox --tags agentbox`. It downloads the server build on the
-VM, checks it against the pinned SHA-256, and builds
+Then run:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+It downloads the server build on the VM, checks it against the pinned
+SHA-256, and builds
 `localhost/agentbox-editor:<agentbox_editor_image_tag>` (about 950 MB). From
 then on a session started on a terminal gets an editor and says so:
 
@@ -724,9 +733,10 @@ then on a session started on a terminal gets an editor and says so:
 agentbox: editor in agentbox-<project>-editor; from the controller: agentbox-remote --open-editor <project>
 ```
 
-Set back to `false`, the next `sandbox --tags agentbox` removes the
-editor's files and group. The image stays, like every old tag, and so do
-the editors' settings and state in `~agent/.agentbox-editor`; delete them
+Set back to `false`, the next
+`ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`
+removes the editor's files and group. The image stays, like every old
+tag, and so do the editors' settings and state in `~agent/.agentbox-editor`; delete them
 by hand if you do not want them back.
 
 On the controller, with [`agentbox-remote`](#from-the-controller):
@@ -795,7 +805,11 @@ already open. `Ctrl-C` ends the tunnel, not the editor.
 together, from
 `https://update.code.visualstudio.com/api/versions/<version>/server-linux-x64-web/stable`
 (`version` there is the commit, `sha256hash` the checksum), and a new
-`agentbox_editor_image_tag`; then `sandbox --tags agentbox`.
+`agentbox_editor_image_tag`; then:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
 
 Why not VS Code's Remote-SSH into the VM: it trusts the remote side, which
 here is the untrusted one, and its server would run outside every
@@ -1098,9 +1112,14 @@ the full window. Compaction starts before the first number reaches 100%:
 Claude Code's documentation puts it at about 367k tokens. Both count input tokens only, the cached ones
 included.
 
-Apply it with `sandbox --tags agentbox`. A session started after that
-shows it; one already running keeps what it started with. Empty, the
-default, there is no status line. `agentbox_claude_status_line` needs
+Apply it with:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+A session started after that shows it; one already running keeps what
+it started with. Empty, the default, there is no status line. `agentbox_claude_status_line` needs
 v0.12.0 or later; an earlier release ignores it.
 
 ### The managed CLAUDE.md
@@ -1135,9 +1154,15 @@ deny rules and Squid stay the boundary. What it buys is fewer workarounds,
 and fewer tokens read by accident, from an agent that follows it. It is in
 every session's context, so keep extra lines short.
 
-Apply it with `sandbox --tags agentbox`. A running session keeps the file
-it started with, even when it reads it again: the playbook replaces the
-file, and the session's mount still shows the old one. Start the session
+Apply it with:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+A running session keeps the file it started with, even when it reads it
+again: the playbook replaces the file, and the session's mount still
+shows the old one. Start the session
 again. The file needs v0.13.0 or later.
 
 ### Agent Intercom
@@ -1152,8 +1177,14 @@ agentbox_peer_links:
   - { from: beta, to: alpha }
 ```
 
-Run `sandbox --tags agentbox`, and start both sessions, each in a terminal
-of its own, leaving them open:
+Apply them with:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+Then start both sessions, each in a terminal of its own, leaving them
+open:
 
 ```bash
 agentbox alpha
@@ -1203,7 +1234,9 @@ Worth knowing:
 - Everything sent is in the journal, as `ansible` on the VM:
   `sudo journalctl -u agentbox-peer`.
 
-Remove the links and run the play again, and everything is gone.
+Remove the links and run
+`ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox` again,
+and everything is gone.
 [docs/design.md](docs/design.md#agent-intercom) has how
 it works, what it costs, and what was tested.
 
@@ -1304,11 +1337,16 @@ Without the list, or with it empty, the image is built from the same recipe
 as before, so the tag stays. `agentbox_apt_packages_extra` needs v0.11.0 or
 later; an earlier release ignores it.
 
-Apply it as in [Updating Claude Code](#updating-claude-code), with
-`--tags agentbox`. The packages come from Debian, through Squid, so
-`.debian.org` has to stay on the allowlist. Every VM in the group gets the
-same image, and so does every project on it: whatever is in the image is
-available to every session.
+Apply it as in [Updating Claude Code](#updating-claude-code):
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+The packages come from Debian, through Squid, so `.debian.org` has to
+stay on the allowlist. Every VM in the group gets the same image, and so
+does every project on it: whatever is in the image is available to every
+session.
 
 ## What it protects, and what not
 
