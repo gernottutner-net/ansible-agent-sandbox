@@ -1394,7 +1394,8 @@ agentbox_project_packages:
 - **Size.** Podman keeps the session image's layers once; a project image
   adds only the layer with its own packages. `tree`, and `procps` with
   its Recommends `psmisc` and `linux-sysctl-defaults`, took 2.5 MB on a
-  session image of 870 MB.
+  session image of 870 MB; `libreoffice-calc-nogui` and `python3-uno`
+  took about 790 MB.
 - **The editor** keeps its own image: the packages are not in it.
 - **A project taken out of the list** runs the session image again from
   its next session; its image stays in storage, like every old tag.

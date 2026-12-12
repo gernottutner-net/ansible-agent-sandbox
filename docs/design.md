@@ -1740,6 +1740,19 @@ named that image and had `tree`, one in `rh1-arge` did not. Back to the
 old tag, the old project image was still there: the recipe and the
 launcher changed, nothing was built.
 
+On the same VM, 2026-12-12, from a scratch merge of the branch at
+`e22c96c` into `yolo-projects` at `6d2919a`: `rh1-arge`, a YOLO project,
+given `libreoffice-calc-nogui` and `python3-uno` under tag `1`, in the
+inventory's `group_vars`. Its image,
+`localhost/agentbox-rh1-arge:0.12.0-cc2.1.336-1`, is 1.66 GB on the
+session image of 870 MB. A session in it ran that image with
+`claude --dangerously-skip-permissions` and the YOLO managed settings,
+`/etc/agentbox/managed-settings-yolo.json`, mounted; its shell ran the
+same image, and the packages were there in the session. The launcher's
+lines at the start were not read. `probe`, left out of that list, lost
+its mapping in the launcher, and its image stayed, as for a project
+taken out.
+
 ### What is open
 
 - **A release test.**
