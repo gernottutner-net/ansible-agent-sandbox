@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12 — YOLO projects ¯\\(°_o)/¯
+
 ### 2026-12-12
 
 #### Added
