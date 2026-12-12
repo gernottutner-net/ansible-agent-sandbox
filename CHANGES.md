@@ -7,6 +7,10 @@ level.
 
 ### 2026-12-12
 
+#### Added
+
+- `docs/design.md`, "Possible features": "Unix sockets in the sandbox". The commands Claude runs cannot create a Unix socket, which headless LibreOffice needs for its pipe, besides a writable `/tmp` or `/var/tmp`; tried on the maintainer's working VM with `/var/tmp` in `agentbox_sandbox_allow_write` and `allowAllUnixSockets` added to the managed settings by hand. The sockets that listen in a session container, all Claude Code's. Open: the scope, for the whole deployment or per project, what Claude Code's socket for messages between sessions accepts, whether a YOLO agent can switch it on itself, `/tmp` in the write list, and other tools. Issue #44.
+
 #### Changed
 
 - `dev/testing.md`, "Two features on one VM", new: two unfinished features are tried together through an uncommitted merge in a worktree under the clone's `tmp/`, which `.gitignore` keeps out, installed from that worktree into `tmp/agent-sandbox-try`, where the try outlasts a reboot; conflicts in `roles/`, `playbooks/` and `meta/` resolved by hand, those in `CHANGES.md` and the docs left; a new commit on either branch needs a new merge. It replaces the throwaway branch that merged both. `dev/branches.md` calls them scratch merges, still not listed.
