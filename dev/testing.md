@@ -12,6 +12,7 @@ in [docs/release-tests.md](../docs/release-tests.md), which run on a new VM.
 
 - [Install the working tree apart](#install-the-working-tree-apart)
 - [Unfinished features on branches](#unfinished-features-on-branches)
+  - [Two features on one VM](#two-features-on-one-vm)
 - [Run it](#run-it)
 - [Going back](#going-back)
 - [Caveats](#caveats)
@@ -57,12 +58,52 @@ ansible-galaxy collection install "git+file://$repo,<branch>" -p "$try" --force
   docs go to `main` directly.
 - **Each feature branch has an issue, labelled `branch`, and a line in
   [branches.md](branches.md)**, which says where it stands.
-- **Two unfinished features on one VM:** a throwaway branch that merges
-  both, installed as above, and deleted once neither is tried any more.
+- **Two unfinished features on one VM:** a scratch merge of both,
+  installed from a worktree of its own
+  ([Two features on one VM](#two-features-on-one-vm)).
 - **While a VM runs a try, every `sandbox` run on it goes through the
   try.** A run with the released collection puts the released roles back,
   and the feature is gone from the VM without a word. Keep a note of which
   branch each VM runs ([The version stamp](#the-version-stamp)).
+
+### Two features on one VM
+
+Each branch alone drops the other's feature, so a VM that runs two
+unfinished features runs a merge of both. The merge needs no branch and
+no commit: it is made in a worktree of its own, in the clone's `tmp/`,
+which `.gitignore` keeps out of the repository. The try goes beside it,
+in `tmp/` as well, where it lasts across reboots, unlike `/tmp`:
+
+```bash
+repo=/path/to/ansible-agent-sandbox
+merge=$repo/tmp/agent-sandbox-merge
+try=$repo/tmp/agent-sandbox-try
+git -C "$repo" worktree add --detach "$merge" <first-branch>
+git -C "$merge" merge --no-commit <second-branch>
+git -C "$merge" status --short
+```
+
+- **Conflicts:** resolve those in `roles/`, `playbooks/` and `meta/` by
+  hand, so that both features are kept; `git -C "$merge" status --short`
+  shows them as `UU`. Conflicts in `CHANGES.md` and the docs may stay as
+  they are: they do not matter for a run.
+- **Install from the worktree**, which builds the files as they are,
+  the resolved conflicts included, then run as in [Run it](#run-it) with
+  `try` as above:
+
+  ```bash
+  ansible-galaxy collection install "$merge" -p "$try" --force
+  ```
+
+- **A new commit on either branch** reaches the VM only through a new
+  merge: remove the worktree, make it again, resolve the same conflicts,
+  install, and run `sandbox`.
+- **Done**, when neither feature is tried any more, or both are on
+  `main`: remove the worktree. Keep the try while the VM runs it.
+
+  ```bash
+  git -C "$repo" worktree remove --force "$merge"
+  ```
 
 ## Run it
 
