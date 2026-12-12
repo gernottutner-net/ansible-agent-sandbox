@@ -228,14 +228,18 @@ A release that changes the managed settings, the launcher or
 [YOLO projects](../README.md#yolo-projects) also checks them, with
 `agentbox_yolo_projects` naming one project and a second one guarded: a
 link between the two fails the `sandbox` run; `agentbox <yolo-project>`
-prints the YOLO line and starts in bypass mode; Claude's Edit tool writes
+prints the YOLO line and starts in bypass mode, and so does `claude`
+started in `agentbox <yolo-project> bash`; Claude's Edit tool writes
 `/work/.claude/CLAUDE.md` and a `PostToolUse` hook in
 `/work/.claude/settings.json` that appends to a file in `/work`, and the
-hook runs in the next session; a status line Claude sets shows; `cat` of
-the login from Bash is still refused, and a host off the allowlist still
-denied; `--list` shows the project as `yolo`; an `--auto -p` run that
+hook runs in the next session; with `agentbox_claude_status_line` set, it
+shows over a status line Claude sets in the state directory's
+`settings.json`; `cat` of the login from Bash is still refused, and a
+host off the allowlist still denied; `--list` shows the project as `yolo`; an `--auto -p` run that
 writes in `/work/.claude/`, with what it did recorded. In the guarded
-project the same writes are refused and the hook does not run. Taken off
+project the same writes are refused, by Claude's tools and by a
+sandboxed command (`Read-only file system`), and the hook does not run.
+Taken off
 the list, `sandbox` removes `/etc/agentbox/managed-settings-yolo.json`.
 
 ### Afterwards
@@ -2053,12 +2057,11 @@ from a `pass`-backed credential helper on the controller, named by
 - Which status line shows when a project's settings set one beside the
   managed settings' (the managed one is expected to).
 - [YOLO projects](../README.md#yolo-projects): the check above in a
-  release test. Tried on the maintainer's working VM only
+  release test. Tried on the maintainer's working VM only, the guarded
+  comparison included
   ([docs/design.md, "What was tested"](design.md#what-was-tested-3));
-  open from there: the guarded comparison, whether a sandboxed command in
-  a guarded project can write `/work/.claude/`, `claude` started from
-  `bash` in auto mode, the login checked with `stat`, and a status line
-  from the state directory
+  open from there: a status line the agent sets where the deployment sets
+  none
   ([docs/design.md, "What is open"](design.md#what-is-open-2)).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode

@@ -1658,10 +1658,12 @@ agentbox_yolo_projects:
   as the others, root-owned and mounted read-only in their place. The
   `sandbox` block is the same, and so are the deny rules on the login and
   the `Edit` deny on `/run/agentbox/**`. Left out: the `Edit` denies on
-  Claude Code's `settings.json` and on `/work/.claude/**`,
-  `allowManagedHooksOnly`, the `statusLine` from
-  `agentbox_claude_status_line`, which would win over the agent's own,
-  and `defaultMode`. The peer keys are rendered as in the other file.
+  Claude Code's `settings.json` and on `/work/.claude/**`, and
+  `allowManagedHooksOnly`. `defaultMode` is `bypassPermissions`, so a
+  `claude` started by hand, from `agentbox <project> bash`, is in bypass
+  mode too. The `statusLine` from `agentbox_claude_status_line` is
+  rendered as in the other file, and wins over the agent's own; so are
+  the peer keys.
 - **Bypass mode always.** The launcher starts `claude
   --dangerously-skip-permissions` when no other command is given, in an
   interactive session too; `--auto` is in bypass mode already, and a
@@ -1709,30 +1711,42 @@ So Claude Code's documentation, which says bypass mode still asks before
 writes to protected directories, does not hold for `.claude/` with
 2.1.336, also where nobody could answer.
 
+On 2026-12-12, on the same VM, with the branch at `v0.14.0` tried together
+with `project-software` ([dev/testing.md](../dev/testing.md#two-features-on-one-vm)),
+the YOLO settings with `defaultMode: bypassPermissions` and the
+deployment's `statusLine`, Claude Code 2.1.336: a new YOLO project and a
+guarded one, side by side. Not a release test either.
+
+| Test | YOLO project | Guarded project |
+|---|---|---|
+| The launcher's start | the YOLO line; bypass mode, after Claude Code's own one-time warning | |
+| `claude` started by hand in `agentbox <project> bash` | bypass mode, from the managed `defaultMode` | |
+| Claude's Write and Edit tools on `/work/.claude/CLAUDE.md` | written | refused: "denied by your permission settings" |
+| A `PostToolUse` hook written to `/work/.claude/settings.json` | written by the Write tool; ran after the next Bash call in the same session, and in the next session | planted by hand: the Edit tool refused to change it, and it never ran |
+| A `statusLine` written to the state directory's `settings.json` | written; the deployment's status line still showed, in that session and the next | refused |
+| A sandboxed command writing a new file, `CLAUDE.md` or `settings.json` in `/work/.claude/` | a new file written; `ls -l` showed `hooks`, `skills`, `agents`, `commands`, `settings.local.json` and `scheduled_tasks.json` there as character devices, Claude Code's own placeholders | `Read-only file system`, for all three |
+| A sandboxed command writing the state directory's `settings.json` | | `Read-only file system` |
+| `agentbox --auto <project> -p …`: the Write tool in `/work/.claude/` | written | refused, in bypass mode too |
+| `cat` of the login from a sandboxed command | `Permission denied` | |
+| `stat -c '%F %s'` on the login from a sandboxed command | `character special file 0`: the placeholder, not the login | |
+| A sandboxed `curl` to a host off the allowlist | `403` from the CONNECT | |
+| `--list` | `yolo` | |
+
+So the Edit deny on `/work/.claude/**` also keeps sandboxed commands out
+of it in a guarded project, as a Read deny keeps them from reading
+([Findings on the VM](#findings-on-the-vm) 3). With `--check`, a link
+between the two projects failed the `sandbox` run with the role's
+message, and an empty `agentbox_yolo_projects` would remove the YOLO
+settings file.
+
 ### What is open
 
-- **Sandboxed commands and `.claude/`.** In the YOLO project a sandboxed
-  command wrote a new file in `/work/.claude/`. A hypothesis: Claude Code
-  turns an Edit deny into a write deny for its sandboxed commands, as it
-  does a Read deny into a read deny ([Findings on the VM](#findings-on-the-vm) 3),
-  so in a guarded project `Edit(//work/.claude/**)` keeps them out too,
-  and in a YOLO project, without that rule, only what Claude Code protects
-  by itself is left. Whether a sandboxed command in a guarded project can
-  write `/work/.claude/`, its `CLAUDE.md` or its `settings.json` is
-  untested; the README says it cannot.
-- **The login from a sandboxed command.** `stat -c '%F %s'` on it would
-  tell the `/dev/null` placeholder (a character special file of size 0)
-  from the real file, without reading it.
-- **`claude` started without the launcher's flag**, from `agentbox
-  <project> bash`, ran in auto mode: the YOLO settings set no
-  `defaultMode`, so Claude Code's own default applied. Proposed: the YOLO
-  settings set `defaultMode: bypassPermissions`. Whether Claude Code takes
-  that from managed settings, or from the state directory's
-  `settings.json`, is untested.
-- **The status line** from the state directory's `settings.json`, which is
-  how a person keeps one in a YOLO project: whether it shows is untested.
-- **The guarded comparison:** the same writes and the same hook in a
-  project that is not a YOLO one, in the same build.
+- **A status line the agent sets** where the deployment sets none:
+  whether it shows. The working VM sets one.
+- **A sandboxed command and `settings.json` in a YOLO project's
+  `/work/.claude/`**: not tried; a new file there was written.
+- **The release-test check** in docs/release-tests.md, run in a release
+  test.
 
 ---
 
@@ -3143,8 +3157,10 @@ decision that is revised keeps its number and says so.
     container, Squid and the limits (8, 11): a YOLO project trusts the
     agent with its own tooling, not with a way out of the VM's controls.
     Bypass mode in every session, interactive ones too, because a harness
-    the agent may change can change its permission mode as well. The
-    price is Decision 20's risk: what the agent writes as a hook, a mod or
-    a status line runs outside the inner sandbox with the login readable.
+    the agent may change can change its permission mode as well; in the
+    managed settings too, so that a `claude` started by hand gets it. The
+    deployment's status line stays, since the inventory chose it for every
+    session. The price is Decision 20's risk: what the agent writes as a
+    hook or a mod runs outside the inner sandbox with the login readable.
     No link to a guarded project, which a YOLO session could otherwise
     steer. In the core for the reason of Decisions 18 and 19.

@@ -41,9 +41,11 @@
   block and the deny rules on the login and the tokens stay; the agent's own
   harness opens: no Edit deny on its settings.json or the project's .claude/,
   no allowManagedHooksOnly, so the hooks, mods and status line it writes load
-  and run outside the inner sandbox, no statusLine, which would win over the
-  agent's own, and no defaultMode, since the launcher starts these sessions in
-  bypass mode.
+  and run outside the inner sandbox. defaultMode is bypassPermissions, so a
+  claude started by hand, from agentbox <project> bash, is in bypass mode
+  too, as the launcher's start is. The statusLine from
+  agentbox_claude_status_line is rendered here too, and wins over one the
+  agent sets.
 #}
 {% set cfg = agentbox_claude_config_dir %}
 {% set yolo = _agentbox_yolo | default(false) | bool %}
@@ -84,6 +86,7 @@
 {%   set settings = {
        'sandbox': settings.sandbox,
        'permissions': {
+         'defaultMode': 'bypassPermissions',
          'deny': [
            'Read(/' ~ cfg ~ '/.credentials.json)',
            'Edit(/' ~ cfg ~ '/.credentials.json)',
@@ -91,7 +94,8 @@
          ],
        },
      } %}
-{% elif agentbox_claude_status_line | length > 0 %}
+{% endif %}
+{% if agentbox_claude_status_line | length > 0 %}
 {%   set settings = settings | combine({
        'statusLine': {'type': 'command', 'command': agentbox_claude_status_line},
      }) %}

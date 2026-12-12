@@ -858,23 +858,26 @@ ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
 
 Every session in such a project starts in bypass mode, with
 `--dangerously-skip-permissions`, interactive ones too, and says so as it
-starts:
+starts. A `claude` you start yourself, in `agentbox <project> bash`, is in
+bypass mode too, from the managed settings:
 
 ```text
 agentbox: YOLO project: bypass mode, the agent may change its own settings, hooks and mods; hooks run outside the inner sandbox with the login readable
 ```
 
 Its managed settings, `/etc/agentbox/managed-settings-yolo.json`, differ
-from the others in what they leave out:
+from the others:
 
 - no deny on Claude's Edit tool for Claude Code's `settings.json` and the
   project's `.claude/`, so Claude can write its own settings,
   `CLAUDE.md`, skills, slash commands and subagents;
 - no `allowManagedHooksOnly`, so hooks and mods load from the user's and
   the project's settings, the ones Claude writes included;
-- no status line from `agentbox_claude_status_line`, so the one Claude sets
-  shows instead;
-- no `defaultMode`, since the session is in bypass mode anyway.
+- `defaultMode` is `bypassPermissions`, not `default`.
+
+The [status line](#a-status-line) from `agentbox_claude_status_line` is
+in them too, and wins over one Claude sets. Without the variable, the one
+Claude sets shows.
 
 What stays is everything below the harness: the container, Squid, the
 limits, the VM, and [Claude Code's own sandbox](#claude-codes-own-sandbox),
@@ -901,10 +904,10 @@ next session, which reads both, though without their hooks.
 
 Claude Code in bypass mode writes to `.claude/` without asking, though
 its documentation says it asks for protected directories; so does an
-`--auto -p` run (Claude Code 2.1.336). Commands Claude runs could write
-in `/work/.claude/` in a YOLO project too. What was tested, and what is
-open, such as `claude` started from `agentbox <project> bash`, which runs
-in auto mode: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
+`--auto -p` run (Claude Code 2.1.336). A hook Claude writes runs at once,
+in the same session. Commands Claude runs can write in `/work/.claude/` in
+a YOLO project too; in a guarded one they find it read-only. What was
+tested: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
 
 ### Logging in
 
@@ -1112,8 +1115,8 @@ Claude writes. Such a mod would otherwise turn on without asking in
 the login. The same goes for a status line: one in your or a project's
 settings does not show, and nothing says why. The managed settings can
 carry one: see [A status line](#a-status-line). In a
-[YOLO project](#yolo-projects) all of this is open, and only the sandbox
-itself and the deny rules on the login stay.
+[YOLO project](#yolo-projects) all of this is open but the managed status
+line, and only the sandbox itself and the deny rules on the login stay.
 
 Deny rules keep Claude's Read and Edit tools off the login and the
 settings. Commands you type yourself at Claude Code's `!` prompt are not
@@ -1146,9 +1149,8 @@ agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
 The command gets the session's details as JSON on stdin: the model, the
 directory, Claude Code's version, the cost and the context window, among
 others. It runs in the session's container, as `dev`, in `/work`, and
-**outside Claude Code's sandbox: it can read the login.** In a
-[YOLO project](#yolo-projects) it does not show: the status line there is
-the one Claude sets. So:
+**outside Claude Code's sandbox: it can read the login.** It shows in a
+[YOLO project](#yolo-projects) too, over one Claude sets. So:
 
 - Review the command, as you would a script you run with the login.
 - Write the whole command into the variable. Never point it at a script
