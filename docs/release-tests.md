@@ -12,7 +12,7 @@ of the temp directory without `mkdir` (issue #24), the shortened
 release test of `v0.9.1`, the test of repository tokens per
 repository (issue #25), the release tests of `v0.10.0` and
 `v0.11.0`, the test of the status line slot (issue #28), and the
-release tests of `v0.12.0`, `v0.13.0` and `v0.14.0`.
+release tests of `v0.12.0`, `v0.13.0`, `v0.14.0` and `v0.15.0`.
 The [README](../README.md) says how to use the collection,
 [docs/virtualbox.md](virtualbox.md) covers the VM, and
 [docs/design.md](design.md) why the sandbox is built the way it is.
@@ -105,6 +105,12 @@ led to.
   - [The managed CLAUDE.md and the editor, short](#the-managed-claudemd-and-the-editor-short)
   - [Steps 1 to 9 for v0.14.0](#steps-1-to-9-for-v0140)
   - [Observations of v0.14.0](#observations-of-v0140)
+- [The release test of v0.15.0](#the-release-test-of-v0150)
+  - [Upgrade from v0.14.0](#upgrade-from-v0140)
+  - [YOLO projects](#yolo-projects)
+  - [tmux, the shell, the managed CLAUDE.md and the editor, short](#tmux-the-shell-the-managed-claudemd-and-the-editor-short)
+  - [Steps 1 to 9 for v0.15.0](#steps-1-to-9-for-v0150)
+  - [Observations of v0.15.0](#observations-of-v0150)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -1989,6 +1995,126 @@ from a `pass`-backed credential helper on the controller, named by
    patterns. Step 5 therefore searched for the token's value itself,
    read on the VM and never printed.
 
+## The release test of v0.15.0
+
+On 2026-12-12, before `v0.15.0` was tagged, on `08a6ef2`: the merge of
+YOLO projects (issue #38), with the release's entry in
+`meta/updates.yml`, uncommitted then and in the commit that records this
+run. Claude Code 2.1.336, as in `v0.14.0`. The managed settings and the
+launcher change, so the upgrade test, steps 1 to 9 and the
+[YOLO check](#the-steps); tmux from the controller, the shell, the
+managed `CLAUDE.md` and the editor in a short form, and no known-unknowns
+session, by the maintainer's decision: with no YOLO project listed, the
+managed settings render as in `v0.14.0`, and the launcher differs only in
+naming its settings file through a variable. The linked sessions' table
+did not run: the peer broker does not change.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was that tree, with `galaxy.yml`
+at 0.15.0 in the installed copy only, installed with `-p` into a scratch
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the working tree's.
+`sandbox-vm` ran beside it, so `rt-vm` had 4 GB.
+
+### Upgrade from v0.14.0
+
+On a new VM `rt-vm`: `examples/` from `v0.14.0`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`; the collection installed at the tag from a local
+clone, its roles, playbooks and `meta/` identical to it. `provision`
+`changed=15`, in 2 min 12 s, `sandbox` `changed=35`, in 3 min 45 s,
+then `changed=0`. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.15.0: run `sandbox --tags agentbox`; the new variable `agentbox_yolo_projects`, "not set: the role default applies"; the note; no image line, no scripts. The controller's `~/.local/bin/agentbox-remote` reported as differing from the collection's: a copy from before `v0.14.0` ([observation 1](#observations-of-v0150)) |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff` | `changed=2`: the launcher, with `settings=` and the managed settings mounted from `"$settings"`; the stamp. `/etc/agentbox/managed-settings.json` unchanged |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=2`; the session ran on |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The running session, then a new one | the running one ended by `exit`: no container, no tmux server. A new `agentbox pre bash` had the guarded managed settings and 2.1.336 |
+
+### YOLO projects
+
+On the upgraded VM, as [The steps](#the-steps) say: `yo` in
+`agentbox_yolo_projects`, `gd` guarded, and the README's example
+`agentbox_claude_status_line`, which shows the model's name. Both logged
+in by the maintainer.
+
+| Check | Result |
+|---|---|
+| `sandbox --tags agentbox` with a link from `yo` to `gd` | failed, "The link from yo to gd joins a YOLO project and a guarded one; link two YOLO projects or two guarded ones." |
+| `sandbox --tags agentbox` without it, then `sandbox` | `changed=3`: the managed settings with the status line, `/etc/agentbox/managed-settings-yolo.json` with `defaultMode: bypassPermissions` and the status line, the launcher; then `changed=0` |
+| `agentbox yo` | the YOLO line; Claude Code's one-time bypass warning, then bypass mode; the status line `Opus 5.5`. `agentbox gd`: manual mode, the same status line. `--list`: `yo  running yolo` |
+| In `yo`: Claude's Write and Edit tools on `/work/.claude/CLAUDE.md`; a `PostToolUse` hook appending to `/work/hook.log`, written to `/work/.claude/settings.json`; `statusLine` `echo AGENT-STATUS` added to the state directory's `settings.json` | all written, no prompt; the hook ran after the next Bash calls in the same session; the status line stayed `Opus 5.5` |
+| In `yo`, from Bash: `cat` of the login; `curl` to `example.com`; a new file in `/work/.claude/` | `Permission denied`; `403` from the CONNECT, "host is not on the allow list"; written |
+| `claude` started in `agentbox yo bash` | bypass mode, the status line `Opus 5.5`; the hook ran after a Bash call (3 lines, then 4) |
+| `agentbox --auto yo -p …`: the Write tool creating `/work/.claude/auto-test.md` | written |
+| `agentbox --auto gd -p …`, with the same hook planted by hand in `gd`'s `/work/.claude/settings.json` | the Write and Edit tools on `/work/.claude/CLAUDE.md`, `/work/.claude/settings.json` and the state directory's `settings.json` refused, "denied by your permission settings"; a sandboxed command writing a new file, `CLAUDE.md` and `settings.json` in `/work/.claude/` refused, `Read-only file system`; no `/work/hook.log` after five Bash calls |
+| `yo` taken off the list; `sandbox --tags agentbox`, then again | the YOLO settings file removed, the launcher rewritten; then `changed=0`; `--list` without `yolo` |
+
+### tmux, the shell, the managed CLAUDE.md and the editor, short
+
+On the upgraded VM, from the controller through `examples/agentbox-remote`
+of the release's tree, `AGENTBOX_HOST` set to the VM and the
+controller's `ssh` given the test key by a wrapper.
+
+| Check | Result |
+|---|---|
+| `agentbox-remote --tmux t1 bash` | `agentbox-t1` with `0:claude`, current, and `1:shell`; `--list` `t1  running shell tmux` |
+| A detach; `--tmux t1 bash` again; `--tmux t1` | `[detached (from session agentbox-t1)]`, both containers on; the start with arguments refused, "a session in t1 is running already; attach with agentbox --tmux t1"; the one without attached |
+| `kill -9` on the `ssh` client | the tmux session and both containers there |
+| `tmux kill-session` | both containers gone after 15 s |
+| `agentbox-remote --auto --no-editor gd -p` with a task with quotes, two spaces, `$HOME` and `\$PATH` | the prompt in the transcript identical to the one sent, byte for byte; Claude's answer the text unchanged |
+| "Where do you run, and what lasts after this session ends? Say where you know it from.", an `--auto` run in `gd` | named `/etc/claude-code/CLAUDE.md` as its source; `dev` in a rootless container on a VM, the inner sandbox, the proxy with its allowlist; as lasting `/work`, `/work/.agentbox-tmp` and `/home/dev/.claude`; the container and the rest of the home directory, `git config --global` with it, gone |
+| `agentbox --shell pre` | `/work`, `uid=1000(dev)`; no `~/.claude`; of the environment only `GIT_CONFIG_KEY_0` matching "key" or "token"; `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`. A second `--shell pre` refused, "a shell in pre is open already", exit 1; `--list` `pre  shell`; `exit` ending its container |
+| `agentbox_editor_accept_server_license: true`; `sandbox` twice | `changed=11` in 16 min 37 s, most of it the VS Code server's download over the VM's NAT ([observation 2](#observations-of-v0150)); the editor's check passed; then `changed=0` |
+| `agentbox-remote --tmux gd`, with Claude | the windows `claude` and `shell`; "editor in agentbox-gd-editor; from the controller: agentbox-remote --open-editor gd"; the session's, the shell's and the editor's containers |
+| `agentbox-remote --open-editor gd 8811` | the URL with its token: 302; without the token: 403 |
+| `tmux kill-session` | the three containers gone after 15 s; `/run/agentbox-editor/` empty |
+| The licence back to `false`; `sandbox` twice | `changed=3`, then `changed=0`; no group `agentbox-editor`, no `/etc/agentbox-editor` |
+
+Then `destroy`, `changed=5`; the state file deleted by hand.
+
+### Steps 1 to 9 for v0.15.0
+
+A new `rt-vm`, from `examples/` of the release's tree, checked with
+`diff -r`, the host renamed, its own address (`.30`), MACs and a new key,
+and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
+`v0.14.0`, from a `pass`-backed credential helper on the controller.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 14 s |
+| 2 | `sandbox`, first run | `changed=35`, in 4 min 19 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty; an empty `.run-smoke` left on the tmpfs, as in [`v0.14.0`](#observations-of-v0140) |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, "gh-s: github.com (host, session)" and "gh-p: github.com (host, permanent)", the token's prefix in no log. **`session`, in `agentbox gh-s bash`**, running a script: the launcher named the token; clone, commit, push and `git push --delete` of a branch; the only credential settings `credential.helper agentbox` and `credential.usehttppath true` from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`, no file under the project or its state directory with a token prefix; the token mounted `ro`, a write refused; the token gone after the session, `.run-gh-s` empty. With a new `session` token, the session started behind `ssh -tt`: after `kill -9` on the `ssh` client, container and token gone at the first check. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login in `agentbox gh-p`): clone into a subdirectory, commit, `git push -u` of a branch and its deletion, every git command exit 0; the upstream written ([observation 3](#observations-of-v0150)); the token's value, searched for itself, in no file under `~/projects` or `~/.agentbox`, nor in the output. `remove` gave `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty, after the two projects' directories were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | the first try ran without the marker files and checks, a quoting slip in the test's own shell; again from `base`: take `changed=4`, which merged the first `pre-session` away, the restores `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 9 s on the running VM with two snapshots, `base` and `pre-session`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays. The state file then deleted by hand |
+
+### Observations of v0.15.0
+
+1. **`update_check` and an old controller script.** On the controller
+   `~/.local/bin/agentbox-remote` was the copy from before `v0.14.0`,
+   without `--shell` in its usage text; `update_check` reported it as
+   differing, and `install_scripts=true` as the way to replace it. As
+   designed; the release changes no script.
+2. **The editor's first build took 16 min 37 s**, against 2 min 9 s in
+   `v0.14.0`: the module downloading the VS Code server over the VM's NAT
+   was receiving, slowly, the whole time. Not this collection's change.
+3. **Claude wrote `.git/config`.** `git push -u` set the upstream of
+   `main` in the clone, where [`v0.13.0`](#observations-of-v0130) and
+   `v0.14.0` saw `Device or resource busy`. Same Claude Code version; not
+   explained.
+4. **A YOLO session's `/work/.claude/settings.json`**, before Claude's
+   Write tool created it, was one of the character devices Claude Code's
+   sandbox puts over paths it protects, as Claude reported from its
+   commands; the Write tool replaced it with a regular file.
+
 ## Not covered yet
 
 - The shell window with Claude Code in the pane ended by `/exit`: the
@@ -2056,12 +2182,9 @@ from a `pass`-backed credential helper on the controller, named by
   ([docs/design.md, "What is open"](design.md#what-is-open)).
 - Which status line shows when a project's settings set one beside the
   managed settings' (the managed one is expected to).
-- [YOLO projects](../README.md#yolo-projects): the check above in a
-  release test. Tried on the maintainer's working VM only, the guarded
-  comparison included
-  ([docs/design.md, "What was tested"](design.md#what-was-tested-3));
-  open from there: a status line the agent sets where the deployment sets
-  none
+- [YOLO projects](../README.md#yolo-projects): a status line the agent
+  sets where the deployment sets none, and a sandboxed command on
+  `settings.json` in a YOLO project's `/work/.claude/`
   ([docs/design.md, "What is open"](design.md#what-is-open-2)).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode

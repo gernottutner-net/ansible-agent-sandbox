@@ -14,6 +14,26 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.15.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          renders the launcher, which names its managed settings file through
+          a variable; with agentbox_yolo_projects set, also the YOLO projects'
+          managed settings and the launcher's YOLO parts
+    image: false
+    variables:
+      - name: agentbox_yolo_projects
+        about: >-
+          the projects whose agent may change its own settings, hooks and
+          mods, in bypass mode, with the inner sandbox on; empty by default.
+          Read the README, "YOLO projects", first
+    scripts: []
+    note: >-
+      YOLO projects: see the README, "YOLO projects". Their hooks, mods and
+      status line run outside the inner sandbox with the login readable.
+
   - version: "0.14.0"
     run:
       - playbook: sandbox

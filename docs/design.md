@@ -1737,7 +1737,9 @@ of it in a guarded project, as a Read deny keeps them from reading
 ([Findings on the VM](#findings-on-the-vm) 3). With `--check`, a link
 between the two projects failed the `sandbox` run with the role's
 message, and an empty `agentbox_yolo_projects` would remove the YOLO
-settings file.
+settings file. The check in docs/release-tests.md then ran in the
+[release test of v0.15.0](release-tests.md#yolo-projects), on a VM of its
+own, with the same results.
 
 ### What is open
 
@@ -1745,8 +1747,6 @@ settings file.
   whether it shows. The working VM sets one.
 - **A sandboxed command and `settings.json` in a YOLO project's
   `/work/.claude/`**: not tried; a new file there was written.
-- **The release-test check** in docs/release-tests.md, run in a release
-  test.
 
 ---
 
