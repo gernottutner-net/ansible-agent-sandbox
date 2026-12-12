@@ -76,6 +76,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A git identity per project](#a-git-identity-per-project)
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
+  - [Unix sockets in the sandbox](#unix-sockets-in-the-sandbox)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -2652,6 +2653,78 @@ Issue #36.
 **Done would mean:** an SSH login as `agent`, `agentbox --shell` and the
 `--tmux` shell window each showing the branch in a repository; Claude's
 Bash tool unaffected; the release tests covering it.
+
+### Unix sockets in the sandbox
+
+The commands Claude runs cannot create a Unix domain socket: on Linux,
+Claude Code's sandbox refuses `socket(AF_UNIX, …)` with a seccomp filter.
+Its only switch is `sandbox.network.allowAllUnixSockets`, all or nothing;
+the list of socket paths, `allowUnixSockets`, works on macOS only. The
+managed settings set neither, so the default `false` applies.
+
+*Planned; nothing is built.* It would change the core: a variable in the
+`agentbox` role and the managed settings, and, per project, the launcher.
+
+**What was found.** Headless LibreOffice 26.8 (`libreoffice-calc-nogui`,
+`python3-uno`), tried on 2026-12-12 on the maintainer's working VM in a
+project with software of its own:
+
+- `soffice` needs a writable `/tmp` or `/var/tmp` for its pipe and
+  ignores `TMPDIR` for it: without one, it stops with
+  `ERROR: no valid pipe path found.` The bootstrap variable
+  `OSL_SOCKET_PATH` did not help, tried with LibreOffice 7.3 under
+  `bubblewrap`.
+- The pipe is a Unix socket: with a writable `/var/tmp`, `soffice` still
+  quits without a message.
+- With `/var/tmp` in `agentbox_sandbox_allow_write` and
+  `allowAllUnixSockets: true` added to the managed settings by hand,
+  `/tmp` stayed read-only for commands, a CSV → ODS conversion worked,
+  and a recalculate-and-compare check over 116 formula cells passed.
+
+The sockets that listen in a session container, all Claude Code's, seen
+the same day:
+
+| Socket | Listener |
+|---|---|
+| `/tmp/claude-http-<id>.sock` | `socat` → Claude Code's HTTP proxy on localhost |
+| `/tmp/srt-mux-<n>-0.sock` | `claude`, likely the sandbox's proxy multiplexer |
+| `/work/.agentbox-tmp/cc-socks/<n>.sock` | `claude`, its socket for messages between sessions |
+
+No Docker, Podman, D-Bus or agent socket is mounted. The two proxy
+sockets lead to the allowlist commands already pass through. With
+[Agent Intercom](#agent-intercom) links, the broker's socket is reachable
+too; the broker checks every message, but the seccomp filter is what now
+keeps commands off it.
+
+**What is open:**
+
+- **The scope.** One variable for the whole deployment, off by default,
+  with `false` written explicitly while off; or a setting per project,
+  which needs managed settings per project and the launcher choosing
+  them, alongside the YOLO projects' file.
+- **What `cc-socks/<n>.sock` accepts.** Whether a command could send the
+  running session a message, or start a turn with one.
+- **A YOLO project's own settings.** Whether its agent can set
+  `allowAllUnixSockets` in its own `settings.json`, which the YOLO
+  settings let it edit. Claude Code's docs say only that a repository's
+  `true` is ignored under the managed settings this collection writes.
+- **`/tmp` in `agentbox_sandbox_allow_write`.** The container's `/tmp`
+  holds the two proxy sockets above; whether a command could then remove
+  or replace them is not tried. `/var/tmp` was enough for LibreOffice.
+- **Other tools.** Which common ones need Unix sockets (a local
+  PostgreSQL or MySQL, headless browsers, gpg-agent, tmux inside the
+  sandbox), and which get by with `socketpair()`, if the filter allows
+  that.
+
+Issue #44.
+
+**Done would mean:** headless LibreOffice converting and recalculating
+in a session from settings the role writes, not from a hand edit; the
+switch off by default, with `false` in the managed settings;
+`examples/group_vars/agent_sandbox.yml` showing the switch and `/var/tmp`
+in `agentbox_sandbox_allow_write`, commented, with LibreOffice as the
+reason and a note to leave `/tmp` out; the release tests covering the
+switch, on and off.
 
 ---
 

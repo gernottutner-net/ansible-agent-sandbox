@@ -7,8 +7,17 @@ level.
 
 ### 2026-12-12
 
+#### Added
+
+- `docs/design.md`, "Possible features": "Unix sockets in the sandbox". The commands Claude runs cannot create a Unix socket, which headless LibreOffice needs for its pipe, besides a writable `/tmp` or `/var/tmp`; tried on the maintainer's working VM with `/var/tmp` in `agentbox_sandbox_allow_write` and `allowAllUnixSockets` added to the managed settings by hand. The sockets that listen in a session container, all Claude Code's. Open: the scope, for the whole deployment or per project, what Claude Code's socket for messages between sessions accepts, whether a YOLO agent can switch it on itself, `/tmp` in the write list, and other tools. Issue #44.
+
 #### Changed
 
+- `main` merged into `yolo-projects`, issue #38: the scratch merge for trying two features on one VM (`dev/testing.md`), `tmp` in `build_ignore`, and the possible feature "Unix sockets in the sandbox" (issue #44). Only CHANGES.md conflicted.
+- `docs/design.md`, "Unix sockets in the sandbox": "Done would mean" adds the examples, which show the switch and `/var/tmp` in `agentbox_sandbox_allow_write`, commented, with headless LibreOffice as the reason and a note to leave `/tmp` out. Issue #44.
+- `galaxy.yml`: `tmp` in `build_ignore`. A build or an install from the clone's directory left out only `.git` and `*.tar.gz`, so it packed the ignored scratch directory `tmp/` too, with a try installed there and a scratch merge (`dev/testing.md`, "Two features on one VM"); every install from the clone into `tmp/` carried the one before. Checked with two builds from the same tree, before and after: only `tmp/` drops out.
+- `dev/testing.md`, "Two features on one VM", new: two unfinished features are tried together through an uncommitted merge in a worktree under the clone's `tmp/`, which `.gitignore` keeps out, installed from that worktree into `tmp/agent-sandbox-try`, where the try outlasts a reboot; conflicts in `roles/`, `playbooks/` and `meta/` resolved by hand, those in `CHANGES.md` and the docs left; a new commit on either branch needs a new merge. It replaces the throwaway branch that merged both. `dev/branches.md` calls them scratch merges, still not listed.
+- `.claude/CLAUDE.md`, "Rules": where the README tells you to run or apply a playbook, it gives the complete `ansible-playbook tutner.agent_sandbox.<playbook>` command, in a bash block where the sentence is an instruction; a mention that only names a playbook may stay short.
 - YOLO projects, issue #38: README "YOLO projects" gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, too, for naming the projects and for making one guarded again, as the rest of the README does since the change below.
 - README: wherever it tells you to run or apply a playbook, it gives the complete command, `ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`, not `sandbox --tags agentbox` or `--tags agentbox` alone: the session limits in "Tuning the VM", the shell window, the editor's licence, its removal and VS Code's update, the status line, the managed `CLAUDE.md`, the Agent Intercom's links and their removal, extra packages, and `update_check`'s stamp after a run with `--tags`.
 

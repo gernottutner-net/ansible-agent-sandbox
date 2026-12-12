@@ -26,3 +26,4 @@ issues: https://github.com/gernottutner-net/ansible-agent-sandbox/issues
 build_ignore:
   - .git
   - "*.tar.gz"
+  - tmp

@@ -41,5 +41,5 @@ Status, one word:
   branches in work.
 - **A merged branch** loses its line on `main` once it is merged;
   CHANGES.md records the feature from then on.
-- **Throwaway branches** that merge features only to try them together
-  are not listed.
+- **Scratch merges** of features, made only to try them together
+  ([testing.md](testing.md#two-features-on-one-vm)), are not listed.
