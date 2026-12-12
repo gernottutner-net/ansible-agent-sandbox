@@ -13,6 +13,7 @@ level.
 
 #### Changed
 
+- `docs/design.md`, "Unix sockets in the sandbox": "Done would mean" adds the examples, which show the switch and `/var/tmp` in `agentbox_sandbox_allow_write`, commented, with headless LibreOffice as the reason and a note to leave `/tmp` out. Issue #44.
 - `galaxy.yml`: `tmp` in `build_ignore`. A build or an install from the clone's directory left out only `.git` and `*.tar.gz`, so it packed the ignored scratch directory `tmp/` too, with a try installed there and a scratch merge (`dev/testing.md`, "Two features on one VM"); every install from the clone into `tmp/` carried the one before. Checked with two builds from the same tree, before and after: only `tmp/` drops out.
 - `dev/testing.md`, "Two features on one VM", new: two unfinished features are tried together through an uncommitted merge in a worktree under the clone's `tmp/`, which `.gitignore` keeps out, installed from that worktree into `tmp/agent-sandbox-try`, where the try outlasts a reboot; conflicts in `roles/`, `playbooks/` and `meta/` resolved by hand, those in `CHANGES.md` and the docs left; a new commit on either branch needs a new merge. It replaces the throwaway branch that merged both. `dev/branches.md` calls them scratch merges, still not listed.
 - `.claude/CLAUDE.md`, "Rules": where the README tells you to run or apply a playbook, it gives the complete `ansible-playbook tutner.agent_sandbox.<playbook>` command, in a bash block where the sentence is an instruction; a mention that only names a playbook may stay short.

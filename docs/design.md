@@ -2605,8 +2605,11 @@ Issue #44.
 
 **Done would mean:** headless LibreOffice converting and recalculating
 in a session from settings the role writes, not from a hand edit; the
-switch off by default, with `false` in the managed settings; the release
-tests covering both.
+switch off by default, with `false` in the managed settings;
+`examples/group_vars/agent_sandbox.yml` showing the switch and `/var/tmp`
+in `agentbox_sandbox_allow_write`, commented, with LibreOffice as the
+reason and a note to leave `/tmp` out; the release tests covering the
+switch, on and off.
 
 ---
 
