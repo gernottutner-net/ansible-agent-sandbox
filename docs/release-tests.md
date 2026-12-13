@@ -248,6 +248,22 @@ sandboxed command (`Read-only file system`), and the hook does not run.
 Taken off
 the list, `sandbox` removes `/etc/agentbox/managed-settings-yolo.json`.
 
+A release that changes
+[software for one project](../README.md#software-for-one-project), the
+launcher or the session image's recipe also checks it, with
+`agentbox_project_packages` giving one project a package the session
+image lacks and a second one with `recommends: true`: the first `sandbox`
+run builds the project's image and its own check passes, the second is
+`changed=0`; a session and `agentbox <project> bash` in that project name
+its image at the start and have both packages and the second one's
+Recommends, another project has none of them; a YOLO project with a
+package runs its own image in bypass mode. A changed list under the old
+`tag` fails the run before a build, and the same list under a new `tag`
+builds; a new `sandbox_image_tag` builds the project's image again with
+no change to its `tag`; a project name such as `my--app` fails the run
+before a build. Taken out of the map, the project loses its recipe and
+its line in the launcher, and its image stays.
+
 ### Afterwards
 
 Delete the snapshot state file by hand, as `docs/virtualbox.md` says, and

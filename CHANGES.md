@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`, "The steps": the check of software per project, for a release that changes it, the launcher or the session image's recipe. Not yet run. Issue #43.
 - `docs/design.md`, "Possible features": "Packages from contrib". The image's Debian sources have `main` only, so a package from `contrib` such as `fonts-ibm-plex`, in `contrib` in trixie, cannot be installed. Open: the scope, the session image or per project, the shape, a list of components or a switch, installers in `contrib` that download from hosts off the allowlist, and the new tag a changed list needs. On the branch `apt-contrib`, issue #45; `dev/branches.md` lists it.
 - README, "Software in the image": new part "Which image, and what a package adds". The launcher's `# Runs` line names the image a session starts with, and `podman images` as `agent` lists every image, old tags included. What packages would add shows in a container of the image, as root inside it, removed afterwards: `apt-get install --no-install-recommends --assume-no` lists them and the space they take. Where apt needs nothing beyond the packages named it does not ask, so they are installed, into that container only. Tried on the maintainer's working VM: `build-essential` 48 new packages and 285 MB, `tree` 132 kB.
 
