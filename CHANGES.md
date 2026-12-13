@@ -9,12 +9,16 @@ level.
 
 #### Added
 
+- `docs/design.md`, "Possible features": "Packages from contrib". The image's Debian sources have `main` only, so a package from `contrib` such as `fonts-ibm-plex`, in `contrib` in trixie, cannot be installed. Open: the scope, the session image or per project, the shape, a list of components or a switch, installers in `contrib` that download from hosts off the allowlist, and the new tag a changed list needs. On the branch `apt-contrib`, issue #45; `dev/branches.md` lists it.
 - README, "Software in the image": new part "Which image, and what a package adds". The launcher's `# Runs` line names the image a session starts with, and `podman images` as `agent` lists every image, old tags included. What packages would add shows in a container of the image, as root inside it, removed afterwards: `apt-get install --no-install-recommends --assume-no` lists them and the space they take. Where apt needs nothing beyond the packages named it does not ask, so they are installed, into that container only. Tried on the maintainer's working VM: `build-essential` 48 new packages and 285 MB, `tree` 132 kB.
 
 #### Changed
 
+- `main` merged into `project-software` again, issue #43: `apt-contrib` on trial in `dev/branches.md`, the possible feature "Packages from contrib" (issue #45) in `docs/design.md`, and the rule in `.claude/CLAUDE.md` that a confirmed change covers its git operations. Only CHANGES.md conflicted.
 - `main` merged into `project-software`, issue #43, to bring it up to `v0.15.0`, YOLO projects, and the README's "Which image, and what a package adds". The launcher conflicted, resolved as in the scratch merge that sandbox-vm runs: the YOLO block first, then the project image check, `$settings` checked after both. README and `docs/design.md` conflicted where both added a section: "Which image, and what a package adds" before "Software for one project", "YOLO projects" before "Software per project", so the released anchors stay. The branch's entries stay under `[Unreleased]`, out of `[0.15.0]`.
 - Software for one project, issue #43: README "Software for one project" says which image a project runs, from the launcher's line for it, and how to measure what packages add to a project's image: the command of "Which image, and what a package adds" with the project's image in place of the session image's; for the next image's size over the session image, the session image and the project's whole list, with a second call for entries with `recommends: true`. The launcher's line tried on the maintainer's working VM, as was the measuring with the session image and with `rh1-arge`'s image name.
+- `dev/branches.md`: `apt-contrib` on trial, installed on the maintainer's working VM. Issue #45.
+- `.claude/CLAUDE.md`, "Rules": a yes to a change, its files and commit message shown first, now also covers the git operations it needs afterwards, staging, the commit and the push of that commit to its branch, without a further ask. Not covered: a change not shown, a force push, a rewrite of pushed history and tags. GitHub releases and writes to the issue tracker still get their own ask.
 
 ### 2026-12-12
 

@@ -82,6 +82,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
   - [Unix sockets in the sandbox](#unix-sockets-in-the-sandbox)
+  - [Packages from contrib](#packages-from-contrib)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -2877,6 +2878,45 @@ switch off by default, with `false` in the managed settings;
 in `agentbox_sandbox_allow_write`, commented, with LibreOffice as the
 reason and a note to leave `/tmp` out; the release tests covering the
 switch, on and off.
+
+### Packages from contrib
+
+The image's Debian sources, `/etc/apt/sources.list.d/debian.sources`
+from `debian:trixie-slim`, have `Components: main` only, for trixie,
+trixie-updates and trixie-security, and the collection has no setting
+for more. So no package from Debian's `contrib` component can be
+installed, neither through `agentbox_apt_packages_extra` nor, on the
+branch `project-software`, through `agentbox_project_packages`. Found with
+`fonts-ibm-plex`: in trixie it is in `contrib`, in forky and sid in
+`main`. In a container of the session image, removed afterwards,
+`apt-get install` said "Unable to locate package fonts-ibm-plex"; with
+`contrib` added to the sources in the same container, apt found 6.1.1-1,
+one new package and 42.8 MB.
+
+*Planned, on the branch `apt-contrib`; nothing is built.*
+
+**What is open:**
+
+- **The scope.** For the session image, so every image built `FROM` it
+  has it too; or per project, in `agentbox_project_packages`, which needs
+  `project-software` (issue #43) merged first.
+- **The shape.** A list of components, such as
+  `agentbox_apt_components: [main, contrib]`, or a switch for `contrib`
+  alone. `non-free` stays out unless asked for.
+- **What `contrib` holds.** Packages that depend on software outside
+  Debian, some of them installers that download at install time, such as
+  `ttf-mscorefonts-installer`. Squid lets those downloads through only if
+  their host is on the allowlist; whether such a build then fails, and
+  how, is untested. The README would say what holds.
+- **The recipe.** A changed component list changes the recipe, so it
+  needs a new `sandbox_image_tag`, as a changed package list does.
+
+Issue #45.
+
+**Done would mean:** `fonts-ibm-plex` installed in an image from
+settings the role writes; the default as before, `main` only, so the
+recipe of an existing install does not change; the README and the
+examples showing the setting; the release tests covering it.
 
 ---
 
