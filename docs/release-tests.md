@@ -2285,12 +2285,12 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
 3. **`.cc-writes` in a guarded project.** After the refused writes in
    `gd`, its `/work/.claude/` held a new directory `.cc-writes`, mode
    700, owned by `agent`. Probably Claude Code's own; what it holds and
-   when it appears was not looked into.
+   when it appears was not looked into. Issue #47.
 4. **Claude could not write `.git/config`**: `git push -u` printed
    `could not write config file .git/config: Device or resource busy`,
    as in [`v0.13.0`](#observations-of-v0130) and `v0.14.0`, where
    [`v0.15.0`](#observations-of-v0150) wrote it. Same Claude Code
-   version; see "Not covered yet".
+   version; see "Not covered yet". Issue #48.
 5. **A token prefix that is no token.** A search for token prefixes
    under `~/.agentbox` found one file:
    `plugins/marketplaces/claude-plugins-official/plugins/security-guidance/hooks/key_scan.py`
@@ -2403,7 +2403,10 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
   that fits `v0.11.0`, where the clone wrote its config and the later
   `git push -u` did not, though with `Device or resource busy` on
   `.git/config` rather than the lock file. The runs where Claude could
-  write it are not explained by it yet.
+  write it are not explained by it yet. Issue #48.
+- What `.cc-writes` is, the directory that appeared in a guarded
+  project's `/work/.claude/` after Claude's writes there were refused,
+  in the [release test of v0.16.0](#observations-of-v0160) 3. Issue #47.
 - Two observations from the maintainer's working VM (2026-12-08), a try
   of the managed `CLAUDE.md` with Claude Code 2.1.336, not a release test.
   Claude Code's git status at the start of a session listed

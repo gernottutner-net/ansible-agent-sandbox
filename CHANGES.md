@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-13
+
+#### Added
+
+- `docs/release-tests.md`: two observations of the release test of `v0.16.0` become issues: `.cc-writes` in a guarded project's `/work/.claude/`, a new item in "Not covered yet", issue #47; Claude not able to write `.git/config`, the item already there, issue #48.
+
 ## [0.16.0] - 2026-12-13 — Software per project and from contrib
 
 ### 2026-12-13
