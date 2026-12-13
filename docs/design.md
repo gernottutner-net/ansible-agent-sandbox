@@ -2024,10 +2024,25 @@ image's step leaves them, both lines `main contrib`, exit code 0; with
 `main non-free-firmware` in one entry, or no `Components:` line, exit
 code 1.
 
+Per project on the same VM, 2026-12-13, from a worktree of the branch at
+`4df78b5` with the VM's own patch for issue #44, no scratch merge: the
+session image back on `[main]` under a new `sandbox_image_tag`,
+`0.12.0-cc2.1.336-main`, and `rh1-arge` given `apt_components:
+[main, contrib]` with its packages and its `tag` unchanged. Before the
+change, the try was `changed=0` with `--check`; with it, `--check
+--diff` showed the session image's `contrib` step gone, the project's
+Containerfile `FROM` the new tag with its own step, and the launcher's new
+image names. The run built both images, `changed=5`, the role found
+`fonts-ibm-plex` and the other three packages installed in the project's
+image; the next run was `changed=0`. The session image's sources say
+`Components: main`, twice, and it has no `fonts-ibm-plex`; the project's
+say `Components: main contrib`, twice, and it has `fonts-ibm-plex`
+6.1.1-1, with the session image's extra packages. Sizes as before, the
+session image 870 MB, the project's 1.75 GB. A session of the project,
+running on the old image throughout, was not touched.
+
 ### What is open
 
-- **Per project on a VM.** `apt_components` in a project's entry is
-  built and checked locally, not tried on a VM.
 - **The check in docs/release-tests.md** in a release test.
 - **Installers in `contrib`** that download at install time, such as
   `ttf-mscorefonts-installer`: whether such a build fails through Squid
