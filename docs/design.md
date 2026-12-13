@@ -1776,8 +1776,9 @@ own, with the same results.
 image, so every project gets what any project needs, and a change for one
 project is a new tag for all. `agentbox_project_packages` gives a project
 an image of its own instead. Issue #43, built on the branch
-`project-software` and merged into `main`, not yet released; tried on
-the maintainer's working VM, not yet in a release test.
+`project-software` and merged into `main`; tried on the maintainer's
+working VM, and tested in the
+[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib).
 
 ### The pieces
 
@@ -1892,9 +1893,17 @@ lines at the start were not read. `probe`, left out of that list, lost
 its mapping in the launcher, and its image stayed, as for a project
 taken out.
 
+The [release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib)
+ran the check of [The steps](release-tests.md#the-steps) in full, on an
+upgraded VM: the images, the packages and a package's Recommends in a
+session and a shell, none in another project, a YOLO project on its own
+image in bypass mode, a changed list refused under the old tag and built
+under a new one, a new `sandbox_image_tag`, a refused name, a project
+taken out.
+
 ### What is open
 
-- **A release test.**
+Nothing for the feature itself.
 
 Issue #43.
 
@@ -1913,8 +1922,9 @@ locate package fonts-ibm-plex"; with `contrib` added to the sources in the
 same container, apt found 6.1.1-1, one new package and 42.8 MB.
 `agentbox_apt_components` adds `contrib` to the session image's sources,
 `apt_components` to one project's. Issue #45, built on the branch
-`apt-contrib` and merged into `main`, not yet released; tried on the
-maintainer's working VM, not yet in a release test.
+`apt-contrib` and merged into `main`; tried on the maintainer's working
+VM, and tested in the
+[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib).
 
 ### The pieces
 
@@ -2062,16 +2072,18 @@ exited with 1, apt with 100, and the build and the run failed. No image
 was tagged and the launcher was not written. A run without the extra
 vars removed the project's recipe, `changed=1`.
 
+The check of [The steps](release-tests.md#the-steps) ran in full in the
+[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib),
+and `meta/updates.yml` names both variables in the release's entry.
+
 ### What is open
 
-- **The check in docs/release-tests.md** in a release test.
 - **Installers in `contrib`** that fetch from outside Debian at install
   time: whether and how to support them, with the allowlist shared with
   the sessions; that the tag's recipe does not cover what they fetch; and
   one that went on after a refused download, unseen by the role's check.
   `ttf-mscorefonts-installer` failed the build when Squid refused its
   downloads. Issue #46.
-- **`meta/updates.yml`**: the new variable, in the release's entry.
 
 Issue #45.
 
