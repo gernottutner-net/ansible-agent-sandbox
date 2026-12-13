@@ -71,7 +71,8 @@ Per run, on the VirtualBox host:
   `SHA512SUMS`. It is shared by every VM and treated as immutable.
 - **Per VM:** the image is copied, grown with `qemu-img resize` while it is
   still qcow2, and converted to a dynamically allocated VDI, attached with
-  discard on ([VirtualBox 7.0 specifics](#virtualbox-70-specifics), 6). `user-data`,
+  discard on, to a SATA controller with the host I/O cache on
+  ([VirtualBox 7.0 specifics](#virtualbox-70-specifics), 6). `user-data`,
   `meta-data` and `network-config` are rendered from the host's variables
   into a cloud-init seed ISO. Then `createvm`, `modifyvm`, `storagectl`,
   `storageattach` and `startvm --type headless`.
@@ -309,11 +310,26 @@ Verified against 7.0.26:
 6. The disk is a VDI, `qemu-img convert -O vdi -o static=off`, dynamically
    allocated, and attached with `--discard=on`: by VirtualBox's manual it
    passes the guest's discards on to a VDI only, and compacts and resizes
-   only a VDI. Whether the file on the host then shrinks, with and without
-   a snapshot, is not tried yet
+   only a VDI. The SATA controller has the host I/O cache on: with it
+   off, VirtualBox's default, a discard can hang the disk for good, and
+   the VM with it (VirtualBox issue #897). What a user can expect,
+   tried on 7.0.26
    ([docs/design.md, "VDI disks with discard"](design.md#vdi-disks-with-discard),
-   issue #30). VMs created before have a `monolithicSparse` VMDK, which
-   only grows; `provision` keeps it.
+   issue #30):
+   - Data written and deleted goes from the file on the host within
+     seconds, from the base disk and from a snapshot's differencing
+     image alike; the guest mounts `/` with `discard`, and
+     `fstrim.timer` catches the rest weekly.
+   - Data that was in the base disk when a snapshot was taken stays on
+     the host until the snapshot is deleted and the guest has trimmed
+     again after a reboot. With the rolling snapshot that is the state
+     of the VM at the baseline.
+   - `modifymedium --compact`, with the VM off, frees only blocks that
+     were overwritten with zeros; with discard working there are
+     rarely any.
+
+   VMs created before have a `monolithicSparse` VMDK, which only grows,
+   and the host I/O cache off; `provision` keeps both.
 7. `unregistervm --delete` plus a `closemedium dvd … --delete` for the seed
    ISO, not `--delete-all`. `--delete-all` fails as soon as the seed ISO is
    referenced more than once, by the current state and a snapshot, as on

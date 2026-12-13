@@ -2150,13 +2150,14 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
 
 ## Not covered yet
 
-- VDI disks with discard, on the branch `vdi-disks`: not tried on a VM,
-  not in a release test. A release test has to show a new VM built with a
-  VDI, `provision`, `sandbox`, snapshots, restores and `destroy` as
-  before, and the size of the disk file on the host before and after
-  data is written, deleted and discarded, with and without a snapshot
+- VDI disks with discard, on the branch `vdi-disks`: tried on throwaway
+  VMs and the maintainer's working VM, with the sizes on the host
+  measured there, not in a release test
   ([docs/design.md, "VDI disks with discard"](design.md#vdi-disks-with-discard)).
-  Issue #30.
+  A release test has to show a new VM built with a VDI and the host I/O
+  cache on, `provision`, `sandbox`, snapshots, restores and `destroy` as
+  before, and the size of the disk file on the host after data is
+  written and deleted, with and without a snapshot. Issue #30.
 - Software per project, `agentbox_project_packages`, merged, not yet
   released: tried on the maintainer's working VM, not in a release test.
   Its step is in [The steps](#the-steps), the paragraph after YOLO

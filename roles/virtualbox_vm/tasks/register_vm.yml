@@ -103,6 +103,11 @@
       - "--controller={{ vm_storage_controller_type }}"
       - --portcount=2
       - --bootable=on
+      # Host I/O cache on: with it off, VirtualBox's default for SATA, a
+      # guest's DISCARD on the VDI can hang for good, the disk with it
+      # (VirtualBox issue #897; seen on 7.0.26, issue #30). With it on,
+      # VirtualBox does not use the asynchronous I/O path that hangs.
+      - --hostiocache=on
   changed_when: true
 
 - name: "[{{ vm_name }}] Attach the root disk"
