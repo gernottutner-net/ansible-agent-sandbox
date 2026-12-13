@@ -7,6 +7,16 @@ FROM {{ agentbox_base_image }}
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+{% if 'contrib' in agentbox_apt_components %}
+# Debian's contrib besides main (agentbox_apt_components). The base image's
+# sources name main only; if they ever name something else, the build fails
+# here rather than going on without contrib.
+RUN f=/etc/apt/sources.list.d/debian.sources \
+ && grep -qx 'Components: main' "$f" \
+ && sed -i 's/^Components: main$/Components: main contrib/' "$f" \
+ && ! grep '^Components:' "$f" | grep -vqx 'Components: main contrib'
+
+{% endif %}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends {{ (agentbox_apt_packages + agentbox_apt_packages_extra) | unique | join(' ') }} \
  && rm -rf /var/lib/apt/lists/*

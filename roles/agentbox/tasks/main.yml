@@ -7,6 +7,21 @@
 - name: Look up the sandbox user and its directories
   ansible.builtin.import_tasks: paths.yml
 
+# Before the recipe is rendered: anything else would build an image from
+# sources nobody meant. non-free stays out until asked for.
+- name: Check agentbox_apt_components
+  ansible.builtin.assert:
+    that:
+      - agentbox_apt_components is sequence
+      - agentbox_apt_components is not string
+      - agentbox_apt_components is not mapping
+      - "'main' in agentbox_apt_components"
+      - agentbox_apt_components | difference(['main', 'contrib']) | length == 0
+    fail_msg: >-
+      agentbox_apt_components must be [main] or [main, contrib], got
+      {{ agentbox_apt_components }}.
+    quiet: true
+
 - name: Record the image and its build hash
   ansible.builtin.set_fact:
     _agentbox_image: "localhost/agentbox:{{ sandbox_image_tag }}"
@@ -93,13 +108,20 @@
           | reject('boolean') | list | length == 0
       - _names | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
       - _with | intersect(_without) | length == 0
+      - item.value.apt_components is not defined or (
+          item.value.apt_components is sequence
+          and item.value.apt_components is not string
+          and item.value.apt_components is not mapping
+          and 'main' in item.value.apt_components
+          and item.value.apt_components | difference(['main', 'contrib']) | length == 0)
     fail_msg: >-
       agentbox_project_packages[{{ item.key }}]: the project's name may hold
       only a-z and 0-9, with '.', '_' or '-' only between them, never two in
       a row; with a tag of letters, digits, '.', '_' and '-' and a list
       apt_packages, not empty, of Debian package names, or of mappings with
       a name and recommends: true or false; a package listed with and
-      without its Recommends is refused. Got: {{ item.value }}
+      without its Recommends is refused; apt_components, if set, [main] or
+      [main, contrib]. Got: {{ item.value }}
     quiet: true
   loop: "{{ agentbox_project_packages | dict2items }}"
   loop_control:
@@ -114,6 +136,7 @@
   vars:
     _agentbox_project: "{{ item.key }}"
     _agentbox_project_tag: "{{ item.value.tag | string }}"
+    _agentbox_project_contrib: "{{ 'contrib' in item.value.apt_components | default(['main']) }}"
     # Without their Recommends, and with them.
     _agentbox_project_apt: >-
       {{ ((item.value.apt_packages | select('string') | list)

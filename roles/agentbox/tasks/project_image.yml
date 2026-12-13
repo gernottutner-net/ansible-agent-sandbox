@@ -5,6 +5,7 @@
 #
 #   _agentbox_project:      the project's name
 #   _agentbox_project_tag:  its tag, after sandbox_image_tag and a '-'
+#   _agentbox_project_contrib: whether its sources add Debian's contrib
 #   _agentbox_project_apt:  its Debian packages, without their Recommends
 #   _agentbox_project_apt_recommends: those installed with their Recommends
 

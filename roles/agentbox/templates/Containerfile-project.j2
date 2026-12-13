@@ -10,6 +10,17 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 USER root
 
+{% if _agentbox_project_contrib | bool %}
+# Debian's contrib besides main (apt_components of the project). The session
+# image's sources name main, or main and contrib with agentbox_apt_components;
+# if they name anything else, the build fails here rather than going on
+# without contrib.
+RUN f=/etc/apt/sources.list.d/debian.sources \
+ && sed -i 's/^Components: main$/Components: main contrib/' "$f" \
+ && grep -q '^Components:' "$f" \
+ && ! grep '^Components:' "$f" | grep -vqx 'Components: main contrib'
+
+{% endif %}
 # Two apt-get installs: --no-install-recommends holds for a whole call.
 RUN apt-get update \
 {% if _agentbox_project_apt %}

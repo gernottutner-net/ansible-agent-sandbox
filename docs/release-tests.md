@@ -248,6 +248,23 @@ sandboxed command (`Read-only file system`), and the hook does not run.
 Taken off
 the list, `sandbox` removes `/etc/agentbox/managed-settings-yolo.json`.
 
+A release that changes the session image's Containerfile template or
+[packages from contrib](../README.md#packages-from-contrib) also checks
+them: `agentbox_apt_components: [main, contrib]` with
+`agentbox_apt_packages_extra: [fonts-ibm-plex]` and the old
+`sandbox_image_tag` fails the `sandbox` run, the image built from a
+different recipe; under a new tag the image builds, its own checks pass,
+`dpkg-query -W fonts-ibm-plex` in it as `agent` names the package, and
+`grep ^Components /etc/apt/sources.list.d/debian.sources` gives
+`Components: main contrib` for every entry; the next run is `changed=0`.
+`[contrib]` and `[main, non-free]` fail the run before a build. Then, with
+the session image back on `[main]`, a project of
+`agentbox_project_packages` with `apt_components: [main, contrib]` and
+`fonts-ibm-plex`: its image builds, the role's check of it passes, the
+sources in it say `Components: main contrib` and those of the session
+image `Components: main`; a second project without `apt_components` has
+`main` only. With `contrib` in both, the project's image builds too.
+
 A release that changes
 [software for one project](../README.md#software-for-one-project), the
 launcher or the session image's recipe also checks it, with
@@ -2213,6 +2230,9 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
   sets where the deployment sets none, and a sandboxed command on
   `settings.json` in a YOLO project's `/work/.claude/`
   ([docs/design.md, "What is open"](design.md#what-is-open-2)).
+- [Packages from contrib](../README.md#packages-from-contrib): an
+  installer from `contrib` that downloads at install time, from a host off
+  the allowlist ([docs/design.md, "What is open"](design.md#what-is-open-4)).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

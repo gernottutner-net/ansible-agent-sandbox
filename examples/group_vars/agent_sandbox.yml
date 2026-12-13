@@ -44,6 +44,11 @@ sandbox_pids_limit: 256
 sandbox_image_tag: "0.10.0"
 agentbox_claude_code_version: "2.1.336"
 
+# Debian's contrib besides main, for packages that need something outside
+# Debian, such as fonts-ibm-plex in trixie. Another recipe: bump
+# sandbox_image_tag with it. Read the README, "Packages from contrib", first.
+# agentbox_apt_components: [main, contrib]
+
 # Debian packages added to the image's own. A session has no root and cannot
 # install any, so whatever its projects need goes here. A changed list is a
 # changed recipe: bump sandbox_image_tag with it. The packages come through
@@ -59,6 +64,7 @@ agentbox_claude_code_version: "2.1.336"
 # agentbox_project_packages:
 #   myproj:     # a-z and 0-9; . _ - only between them, never two in a row
 #     tag: "1"
+#     # apt_components: [main, contrib]   # contrib for this project only
 #     apt_packages:
 #       - build-essential
 #       - name: texlive-latex-base   # with its Recommends

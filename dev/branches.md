@@ -18,7 +18,8 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 
 | Branch          | Feature                                         | Issue | Status |
 |-----------------|-------------------------------------------------|-------|--------|
-| `apt-contrib` | Packages from contrib: Debian's `contrib` component for the images | #45 | trial |
+
+No branch at the moment.
 
 Status, one word:
 
