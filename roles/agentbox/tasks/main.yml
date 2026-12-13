@@ -7,6 +7,21 @@
 - name: Look up the sandbox user and its directories
   ansible.builtin.import_tasks: paths.yml
 
+# Before the recipe is rendered: anything else would build an image from
+# sources nobody meant. non-free stays out until asked for.
+- name: Check agentbox_apt_components
+  ansible.builtin.assert:
+    that:
+      - agentbox_apt_components is sequence
+      - agentbox_apt_components is not string
+      - agentbox_apt_components is not mapping
+      - "'main' in agentbox_apt_components"
+      - agentbox_apt_components | difference(['main', 'contrib']) | length == 0
+    fail_msg: >-
+      agentbox_apt_components must be [main] or [main, contrib], got
+      {{ agentbox_apt_components }}.
+    quiet: true
+
 - name: Record the image and its build hash
   ansible.builtin.set_fact:
     _agentbox_image: "localhost/agentbox:{{ sandbox_image_tag }}"

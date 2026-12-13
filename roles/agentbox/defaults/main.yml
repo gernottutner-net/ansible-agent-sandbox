@@ -41,6 +41,14 @@ agentbox_apt_packages:
 # a changed list is a changed recipe and needs a new sandbox_image_tag.
 agentbox_apt_packages_extra: []
 
+# Debian's components the image's apt sources name, for trixie, trixie-updates
+# and trixie-security: main, or main and contrib, in any order. contrib holds
+# free packages that need something outside Debian, such as fonts-ibm-plex in
+# trixie. [main], the base image's own, leaves the Containerfile as without
+# it, so the tag stays; contrib changes the recipe and needs a new
+# sandbox_image_tag. Images built FROM this one have the same sources.
+agentbox_apt_components: [main]
+
 # The non-root user inside the image. The launcher maps the sandbox user onto
 # this uid (--userns=keep-id:uid=...,gid=...), so files it writes to /work
 # belong to the sandbox user on the host.

@@ -54,6 +54,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
 - [Software in the image](#software-in-the-image)
+  - [Packages from contrib](#packages-from-contrib)
   - [Which image, and what a package adds](#which-image-and-what-a-package-adds)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
@@ -1423,6 +1424,38 @@ The packages come from Debian, through Squid, so `.debian.org` has to
 stay on the allowlist. Every VM in the group gets the same image, and so
 does every project on it: whatever is in the image is available to every
 session.
+
+### Packages from contrib
+
+The image's Debian sources name `main` only, so a package from Debian's
+`contrib` is not found: apt says "Unable to locate package". `contrib`
+holds free software that needs something outside Debian, such as
+`fonts-ibm-plex` in trixie. `agentbox_apt_components` adds it, for
+trixie, trixie-updates and trixie-security. A changed list is a changed
+recipe, so the tag needs bumping too:
+
+```yaml
+sandbox_image_tag: "0.10.0-cc2.1.336-contrib"   # a new tag, never reuse one
+agentbox_apt_components: [main, contrib]
+agentbox_apt_packages_extra:
+  - fonts-ibm-plex
+```
+
+- **Only `main` and `contrib`.** The run refuses anything else, and a list
+  without `main`, before a build. `[main]`, the default, renders the
+  Containerfile as before, so the tag stays.
+- **Every session.** The sources are the image's, so every project's
+  sessions run with them. A session cannot use them: it runs as `dev`,
+  without root, and cannot run apt. What the image holds is still only
+  what the package lists name.
+- **Installers.** Some `contrib` packages download what they install while
+  apt installs them, from hosts outside Debian. The build goes through
+  Squid like every other, so such a host has to be on the allowlist; what
+  a build does when it is not was not tried.
+- **Debian's next release.** A package can move from `contrib` to `main`
+  between releases: `fonts-ibm-plex` is in `main` in forky. When
+  `agentbox_base_image` moves on, check whether your packages still need
+  `contrib`; taking it out is a changed recipe too.
 
 ### Which image, and what a package adds
 

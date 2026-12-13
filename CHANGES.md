@@ -9,8 +9,17 @@ level.
 
 #### Added
 
+- `agentbox_apt_components`, default `[main]`: `[main, contrib]` adds Debian's `contrib` to the session image's sources, for trixie, trixie-updates and trixie-security, so `agentbox_apt_packages_extra` can install a package from it, such as `fonts-ibm-plex`; images built `FROM` the session image have the same sources. The role refuses anything but `main` and `contrib`, and a list without `main`, before it renders the recipe. The Containerfile's new `RUN` step fails the build if the base image's sources are not the `Components: main` it changes. `[main]` renders the Containerfile as before, so an existing tag stays; `contrib` needs a new `sandbox_image_tag`. README "Packages from contrib", new; `examples/group_vars/agent_sandbox.yml` has the setting commented out; `docs/release-tests.md` gets its check, and "Not covered yet" an installer from `contrib` that downloads from a host off the allowlist. On the branch `apt-contrib`, issue #45; not yet tried on a VM.
 - `docs/design.md`, "Possible features": "Packages from contrib". The image's Debian sources have `main` only, so a package from `contrib` such as `fonts-ibm-plex`, in `contrib` in trixie, cannot be installed. Open: the scope, the session image or per project, the shape, a list of components or a switch, installers in `contrib` that download from hosts off the allowlist, and the new tag a changed list needs. On the branch `apt-contrib`, issue #45; `dev/branches.md` lists it.
 - README, "Software in the image": new part "Which image, and what a package adds". The launcher's `# Runs` line names the image a session starts with, and `podman images` as `agent` lists every image, old tags included. What packages would add shows in a container of the image, as root inside it, removed afterwards: `apt-get install --no-install-recommends --assume-no` lists them and the space they take. Where apt needs nothing beyond the packages named it does not ask, so they are installed, into that container only. Tried on the maintainer's working VM: `build-essential` 48 new packages and 285 MB, `tree` 132 kB.
+
+#### Changed
+
+- `docs/design.md`: "Packages from contrib" moves from "Possible features" to a section of its own, after "YOLO projects", with the pieces, what was decided and tested, and what is open: the per-project setting, a try on a VM, installers that download at install time, and the entry in `meta/updates.yml`. Issue #45.
+
+#### Decisions
+
+- Packages from contrib, issue #45: a component setting beside each package list, `agentbox_apt_components` for the session image and, once `project-software` (issue #43) is in `main`, `apt_components` in a project's entry for that project's image, so one project's need does not rebuild every project image. A list, not a switch, in the shape of Debian's `Components:` line; `non-free` refused until a package needs it. Not per package: apt applies its sources to a whole call, and a package's component can change between Debian releases.
 
 ## [0.15.0] - 2026-12-12 — YOLO projects ¯\\(°_o)/¯
 

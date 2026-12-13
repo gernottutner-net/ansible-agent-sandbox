@@ -52,6 +52,11 @@ agentbox_claude_code_version: "2.1.336"
 #   - python3-venv            # Python is there; venv and pip are not
 #   - jq
 
+# Debian's contrib besides main, for packages that need something outside
+# Debian, such as fonts-ibm-plex in trixie. Another recipe: bump
+# sandbox_image_tag with it. Read the README, "Packages from contrib", first.
+# agentbox_apt_components: [main, contrib]
+
 # Claude Code's status line. Claude Code runs it outside its sandbox, where it
 # can read the login: write the whole command here, reviewed, never a path to
 # a script the agent could change. Read the README, "A status line", first.

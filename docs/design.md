@@ -63,6 +63,11 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [What it gives up](#what-it-gives-up)
   - [What was tested](#what-was-tested-3)
   - [What is open](#what-is-open-2)
+- [Packages from contrib](#packages-from-contrib)
+  - [The pieces](#the-pieces-3)
+  - [Decided](#decided)
+  - [What was tested](#what-was-tested-4)
+  - [What is open](#what-is-open-3)
 - [Core and extensions](#core-and-extensions)
 - [Extension points](#extension-points)
 - [Extensions and the security boundary](#extensions-and-the-security-boundary)
@@ -77,7 +82,6 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
   - [Unix sockets in the sandbox](#unix-sockets-in-the-sandbox)
-  - [Packages from contrib](#packages-from-contrib)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -409,7 +413,9 @@ open; without one, both are rejected.
   `ca-certificates`, `curl`, `git`, `ripgrep`, and `bubblewrap` and
   `socat`, which Claude Code's own sandbox uses on Linux
   (`agentbox_apt_packages`), then the inventory's
-  `agentbox_apt_packages_extra`, without duplicates. A session has no
+  `agentbox_apt_packages_extra`, without duplicates, from `main`, and
+  from `contrib` with `agentbox_apt_components`
+  ([Packages from contrib](#packages-from-contrib)). A session has no
   root, so that list is the only way to add a package. Node from
   NodeSource, its key stored as `.asc` so the image needs no `gnupg`.
   Claude Code installed as root with npm at build time, pinned to
@@ -554,7 +560,11 @@ in `/work`; see [The launcher contract](#the-launcher-contract).
 `agentbox_apt_packages_extra`, commented out in the example, adds Debian
 packages to the image's own. Empty, it leaves the rendered Containerfile
 as it was, so the tag stays; set, it is part of the recipe and takes a new
-`sandbox_image_tag`. See the README, "Software in the image". It is the
+`sandbox_image_tag`. See the README, "Software in the image".
+`agentbox_apt_components`, commented out in the example, adds Debian's
+`contrib` to the image's sources; `[main]`, the default, leaves the
+recipe as it was. See [Packages from contrib](#packages-from-contrib).
+`agentbox_apt_packages_extra` is the
 inventory's own list, a single value; the additive `__<ext>` variables
 planned for extensions ([Extension points](#extension-points) 1) are a
 different thing, and an extension that needs software builds an image of
@@ -1751,6 +1761,93 @@ own, with the same results.
 
 ---
 
+## Packages from contrib
+
+The image's Debian sources, `/etc/apt/sources.list.d/debian.sources`
+from `debian:trixie-slim`, have `Components: main` only, for trixie,
+trixie-updates and trixie-security. So no package from Debian's
+`contrib` component could be installed, neither through
+`agentbox_apt_packages_extra` nor, on the branch `project-software`,
+through `agentbox_project_packages`. Found with `fonts-ibm-plex`: in
+trixie it is in `contrib`, in forky and sid in `main`. In a container of
+the session image, removed afterwards, `apt-get install` said "Unable to
+locate package fonts-ibm-plex"; with `contrib` added to the sources in the
+same container, apt found 6.1.1-1, one new package and 42.8 MB.
+`agentbox_apt_components` adds `contrib` to the session image's sources.
+Built on the branch `apt-contrib`, issue #45, not yet tried on a VM.
+
+### The pieces
+
+```yaml
+agentbox_apt_components: [main, contrib]
+```
+
+- **The inventory.** `agentbox_apt_components`, default `[main]`, the
+  base image's own. The role refuses, before it renders the recipe,
+  anything but a list that holds `main` and nothing besides `main` and
+  `contrib`; the order does not matter.
+- **The image.** With `contrib` in the list, the Containerfile gets a
+  `RUN` step before the first `apt-get update` that changes each
+  `Components: main` in the sources to `Components: main contrib`. It
+  fails the build unless the file has such a line before and only
+  `Components: main contrib` lines after, so a base image with other
+  sources stops the build instead of building without `contrib`. With
+  `[main]` the step is not rendered and the Containerfile is the same as
+  without the variable, so an existing tag stays.
+- **The recipe.** `contrib` changes the rendered Containerfile, so it
+  needs a new `sandbox_image_tag`, as a changed package list does; the
+  tag check of `tasks/image.yml` refuses the old one.
+- **The editor image** keeps `main` only: its packages are the role's own.
+
+### Decided
+
+With the maintainer, 2026-12-13:
+
+- **A setting beside each package list.** A component says where a
+  list's packages may come from, so it belongs where the list is:
+  `agentbox_apt_components` for the session image, and `apt_components`
+  in a project's entry of `agentbox_project_packages` for that project's
+  image (issue #43). The session image's sources reach every image built
+  `FROM` it; a project's reach only its own, so one project's need does
+  not change the session image's recipe and rebuild every project image.
+  The sources do not widen what a session can do: it runs without root
+  and cannot run apt, and what an image holds is what its lists name.
+- **A list, not a switch** for `contrib`: it is the shape of Debian's
+  `Components:` line, and `non-free` could be allowed later without a new
+  variable. For now it is refused: no package has needed it.
+- **Not per package.** apt applies its sources to a whole call, so a
+  component named on one package would reach the others in the call and
+  their dependencies too; and a package's component can change between
+  Debian releases, as `fonts-ibm-plex`'s does.
+
+### What was tested
+
+Locally, on the maintainer's workstation, not on a VM: the Containerfile
+rendered with the default, byte for byte the same as on `main`; with
+`[main, contrib]` and with `[contrib, main]`, the same, with the one
+`RUN` step added. The checks refusing `[contrib]`, `[main, non-free]`,
+`[]`, the string `main contrib` and a mapping. The `RUN` step's shell on
+a copy of the sources in trixie-slim's format: both `Components:` lines
+changed, exit code 0; a file with `main non-free-firmware` in one of its
+two entries, or in both, failed with exit code 1.
+
+### What is open
+
+- **Per project.** `apt_components` in `agentbox_project_packages` waits
+  for `project-software` (issue #43) in `main`: the same check, and the
+  same `RUN` step in the project's Containerfile, before its
+  `apt-get update`.
+- **A try on a VM** with `fonts-ibm-plex`, and the check in
+  docs/release-tests.md in a release test.
+- **Installers in `contrib`** that download at install time, such as
+  `ttf-mscorefonts-installer`: whether such a build fails through Squid
+  when the host is off the allowlist, and how.
+- **`meta/updates.yml`**: the new variable, in the release's entry.
+
+Issue #45.
+
+---
+
 ## Core and extensions
 
 The collection is the **core**: the sandbox as it runs, with no optional
@@ -2740,45 +2837,6 @@ switch off by default, with `false` in the managed settings;
 in `agentbox_sandbox_allow_write`, commented, with LibreOffice as the
 reason and a note to leave `/tmp` out; the release tests covering the
 switch, on and off.
-
-### Packages from contrib
-
-The image's Debian sources, `/etc/apt/sources.list.d/debian.sources`
-from `debian:trixie-slim`, have `Components: main` only, for trixie,
-trixie-updates and trixie-security, and the collection has no setting
-for more. So no package from Debian's `contrib` component can be
-installed, neither through `agentbox_apt_packages_extra` nor, on the
-branch `project-software`, through `agentbox_project_packages`. Found with
-`fonts-ibm-plex`: in trixie it is in `contrib`, in forky and sid in
-`main`. In a container of the session image, removed afterwards,
-`apt-get install` said "Unable to locate package fonts-ibm-plex"; with
-`contrib` added to the sources in the same container, apt found 6.1.1-1,
-one new package and 42.8 MB.
-
-*Planned, on the branch `apt-contrib`; nothing is built.*
-
-**What is open:**
-
-- **The scope.** For the session image, so every image built `FROM` it
-  has it too; or per project, in `agentbox_project_packages`, which needs
-  `project-software` (issue #43) merged first.
-- **The shape.** A list of components, such as
-  `agentbox_apt_components: [main, contrib]`, or a switch for `contrib`
-  alone. `non-free` stays out unless asked for.
-- **What `contrib` holds.** Packages that depend on software outside
-  Debian, some of them installers that download at install time, such as
-  `ttf-mscorefonts-installer`. Squid lets those downloads through only if
-  their host is on the allowlist; whether such a build then fails, and
-  how, is untested. The README would say what holds.
-- **The recipe.** A changed component list changes the recipe, so it
-  needs a new `sandbox_image_tag`, as a changed package list does.
-
-Issue #45.
-
-**Done would mean:** `fonts-ibm-plex` installed in an image from
-settings the role writes; the default as before, `main` only, so the
-recipe of an existing install does not change; the README and the
-examples showing the setting; the release tests covering it.
 
 ---
 
