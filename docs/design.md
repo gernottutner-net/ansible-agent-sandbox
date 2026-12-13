@@ -2065,11 +2065,12 @@ vars removed the project's recipe, `changed=1`.
 ### What is open
 
 - **The check in docs/release-tests.md** in a release test.
-- **Installers that do not fail.** `ttf-mscorefonts-installer` failed
-  the build when Squid refused its downloads. An installer that went on
-  would leave its package installed without what it fetches, which the
-  role's check, `dpkg-query`, does not see. None is known; only that one
-  was tried.
+- **Installers in `contrib`** that fetch from outside Debian at install
+  time: whether and how to support them, with the allowlist shared with
+  the sessions; that the tag's recipe does not cover what they fetch; and
+  one that went on after a refused download, unseen by the role's check.
+  `ttf-mscorefonts-installer` failed the build when Squid refused its
+  downloads. Issue #46.
 - **`meta/updates.yml`**: the new variable, in the release's entry.
 
 Issue #45.
