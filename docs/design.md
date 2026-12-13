@@ -1774,7 +1774,8 @@ the session image, removed afterwards, `apt-get install` said "Unable to
 locate package fonts-ibm-plex"; with `contrib` added to the sources in the
 same container, apt found 6.1.1-1, one new package and 42.8 MB.
 `agentbox_apt_components` adds `contrib` to the session image's sources.
-Built on the branch `apt-contrib`, issue #45, not yet tried on a VM.
+Built on the branch `apt-contrib`, issue #45, tried on the maintainer's
+working VM, not yet in a release test.
 
 ### The pieces
 
@@ -1831,14 +1832,34 @@ a copy of the sources in trixie-slim's format: both `Components:` lines
 changed, exit code 0; a file with `main non-free-firmware` in one of its
 two entries, or in both, failed with exit code 1.
 
+On the maintainer's working VM, 2026-12-13, with Claude Code 2.1.336, from
+a scratch merge of the branch at `7c6a0e3` into `project-software` at
+`6a7bc55`, with the VM's own patch for issue #44; one project,
+`rh1-arge`, in `agentbox_project_packages`, and a session of it running
+throughout. As extra vars: `agentbox_apt_components: [main, contrib]`,
+`fonts-ibm-plex` added to the inventory's `agentbox_apt_packages_extra`.
+
+| Test | Result |
+|---|---|
+| The try without the extra vars, `--check --diff` | only the collection's version in the stamp; the Containerfile as before |
+| `contrib` under the old `sandbox_image_tag`, `--check` | failed, as meant: the image built from a different recipe, bump `sandbox_image_tag` |
+| Under `0.12.0-cc2.1.336-contrib` | the session image built, then `rh1-arge`'s `FROM` it; the role's checks passed, `changed=6`; the next run `changed=0` |
+| `grep ^Components` on the sources, in the session image and in `rh1-arge`'s | `Components: main contrib`, twice, in both |
+| `dpkg-query -W fonts-ibm-plex` in both | `6.1.1-1`; `fc-list` in `rh1-arge`'s image, which has fontconfig through LibreOffice: 138 IBM Plex faces |
+| The old session image, `0.12.0-cc2.1.336` | `Components: main`, no `fonts-ibm-plex` |
+| Size | session image 913 MB, 870 MB before; `rh1-arge`'s 1.7 GB, 1.66 GB before |
+
+Then the VM's own try again, without the extra vars: the Containerfiles,
+the launcher and the stamp back, nothing built, `--check` `changed=0`.
+The running session was not touched.
+
 ### What is open
 
 - **Per project.** `apt_components` in `agentbox_project_packages` waits
   for `project-software` (issue #43) in `main`: the same check, and the
   same `RUN` step in the project's Containerfile, before its
   `apt-get update`.
-- **A try on a VM** with `fonts-ibm-plex`, and the check in
-  docs/release-tests.md in a release test.
+- **The check in docs/release-tests.md** in a release test.
 - **Installers in `contrib`** that download at install time, such as
   `ttf-mscorefonts-installer`: whether such a build fails through Squid
   when the host is off the allowlist, and how.
