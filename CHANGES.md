@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-13 — Software per project and from contrib
+
 ### 2026-12-13
 
 #### Added
