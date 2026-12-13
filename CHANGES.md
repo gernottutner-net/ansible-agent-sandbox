@@ -22,6 +22,7 @@ level.
 
 #### Changed
 
+- `dev/branches.md`: `vdi-disks` in work. Issue #30.
 - `docs/design.md`, "Packages from contrib", "What is open": installers in `contrib` that fetch from outside Debian, as one open point with its issue, #46: whether and how to support them, the tag, and those that would not fail.
 - Packages from contrib merged into `main` from the branch `apt-contrib`, issue #45, not yet released: `agentbox_apt_components` for the session image and `apt_components` for a project's image, with the docs and the release test step recorded below under the branch. Its first release test is the next release's. `dev/branches.md` lists no branch now; `docs/design.md` no longer calls it a branch. No conflict.
 - `main` merged into `apt-contrib`, issue #45: software per project, issue #43, now in `main`. The docs conflicted where both added a section: "Software per project" before "Packages from contrib" in `docs/design.md`, its TOC rebuilt and the link to contrib's "What is open" in `docs/release-tests.md` moved to the shifted anchor; the image bullet names both ways to add a package; "Packages from contrib" taken out of "Possible features", as on the branch; both release test steps kept.
