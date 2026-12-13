@@ -2232,7 +2232,9 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
   ([docs/design.md, "What is open"](design.md#what-is-open-2)).
 - [Packages from contrib](../README.md#packages-from-contrib): an
   installer from `contrib` that downloads at install time, from a host off
-  the allowlist ([docs/design.md, "What is open"](design.md#what-is-open-4)).
+  the allowlist; tried on the maintainer's working VM only, with
+  `ttf-mscorefonts-installer`, which failed the build
+  ([docs/design.md, "What is open"](design.md#what-is-open-4)).
 - Whether a mod Claude writes asks first in manual mode: with
   `allowManagedHooksOnly` it does not load in any mode, and manual mode
   was not tried without it.

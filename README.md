@@ -1469,8 +1469,13 @@ agentbox_apt_packages_extra:
   what the package lists name.
 - **Installers.** Some `contrib` packages download what they install while
   apt installs them, from hosts outside Debian. The build goes through
-  Squid like every other, so such a host has to be on the allowlist; what
-  a build does when it is not was not tried.
+  Squid like every other, with the sessions' allowlist, so Squid refuses
+  a host that is not on it. `ttf-mscorefonts-installer` then fails its
+  install step ("The fonts are NOT installed"), and with it the build and
+  the run; no image is tagged. Putting the host on the allowlist would
+  open it to every session too. An installer that went on after a refused
+  download would leave its package installed without what it fetches:
+  the role checks that the package is installed, not its files.
 - **Debian's next release.** A package can move from `contrib` to `main`
   between releases: `fonts-ibm-plex` is in `main` in forky. When
   `agentbox_base_image` moves on, check whether your packages still need

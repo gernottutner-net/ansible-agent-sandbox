@@ -2051,12 +2051,25 @@ built by apt, is used: `fc-cache -v` as `dev` found it valid for all 6
 font directories and built none, and `fc-list` listed the 138 IBM Plex
 faces. The message changes nothing.
 
+An installer from `contrib`, on the same VM, 2026-12-13: a throwaway
+project, as extra vars beside `rh1-arge`, with `apt_components:
+[main, contrib]` and `ttf-mscorefonts-installer` 3.8.1. apt installed it
+and its dependencies from Debian; without asking for the licence, its
+install step then tried each of its 11 font files on 8 SourceForge
+hosts, all off the allowlist. Squid refused each, `TCP_DENIED/403
+CONNECT`, 88 times; the step printed "The fonts are NOT installed" and
+exited with 1, apt with 100, and the build and the run failed. No image
+was tagged and the launcher was not written. A run without the extra
+vars removed the project's recipe, `changed=1`.
+
 ### What is open
 
 - **The check in docs/release-tests.md** in a release test.
-- **Installers in `contrib`** that download at install time, such as
-  `ttf-mscorefonts-installer`: whether such a build fails through Squid
-  when the host is off the allowlist, and how.
+- **Installers that do not fail.** `ttf-mscorefonts-installer` failed
+  the build when Squid refused its downloads. An installer that went on
+  would leave its package installed without what it fetches, which the
+  role's check, `dpkg-query`, does not see. None is known; only that one
+  was tried.
 - **`meta/updates.yml`**: the new variable, in the release's entry.
 
 Issue #45.
