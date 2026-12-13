@@ -16,6 +16,7 @@ level.
 
 #### Changed
 
+- `.claude/CLAUDE.md`, "Rules": a yes to a change, its files and commit message shown first, now also covers the git operations it needs afterwards, staging, the commit and the push of that commit to its branch, without a further ask. Not covered: a change not shown, a force push, a rewrite of pushed history and tags. GitHub releases and writes to the issue tracker still get their own ask.
 - `docs/design.md`: "Packages from contrib" moves from "Possible features" to a section of its own, after "YOLO projects", with the pieces, what was decided and tested, and what is open: the per-project setting, a try on a VM, installers that download at install time, and the entry in `meta/updates.yml`. Issue #45.
 
 #### Decisions
