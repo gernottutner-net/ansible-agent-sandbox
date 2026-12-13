@@ -1786,7 +1786,9 @@ the maintainer's working VM, not yet in a release test.
   mapping with its `name` and `recommends: true` for a package whose
   Recommends are installed too. Empty, nothing is built and the
   rendered launcher is the same as without the variable (compared byte
-  for byte).
+  for byte). Optional, `apt_components`, for Debian's `contrib` in that
+  project's image: see [Packages from contrib](#packages-from-contrib),
+  issue #45.
 - **The checks.** The project's name only `a-z` and `0-9`, with `.`, `_`
   or `-` only between them, never two in a row: a valid image name, and
   stricter than one, which allows `__` and a run of `-`, for a rule that
@@ -1934,6 +1936,18 @@ agentbox_apt_components: [main, contrib]
 - **The recipe.** `contrib` changes the rendered Containerfile, so it
   needs a new `sandbox_image_tag`, as a changed package list does; the
   tag check of `tasks/image.yml` refuses the old one.
+- **Per project.** `apt_components` in a project's entry of
+  `agentbox_project_packages`, optional, with the same check, run with
+  the other checks of that variable. With `contrib`, the project's
+  Containerfile gets a `RUN` step before its `apt-get update`. It differs
+  from the session image's in one point: the session image may have
+  `contrib` already, so it accepts `Components: main contrib` as it finds
+  it; it changes each `Components: main` and fails the build unless every
+  `Components:` line then says `main contrib`, and unless there is one.
+  Without `apt_components`, or with `[main]`, the step is not rendered and
+  the project's Containerfile is the same as without the key, so no
+  project's tag changes. A project cannot take out what the session
+  image's sources have: its image is built `FROM` it.
 - **The editor image** keeps `main` only: its packages are the role's own.
 
 ### Decided
@@ -1998,12 +2012,22 @@ found all four packages installed in the project's image, the next run was
 `changed=0`; the session image's size stayed at 870 MB, the project's grew
 to 1.75 GB, from 1.66 GB.
 
+Per project, locally, on the maintainer's workstation, 2026-12-13: the
+role's check of `agentbox_project_packages` passing an entry without
+`apt_components`, with `[main]`, `[main, contrib]` and
+`[contrib, main]`, and refusing `[contrib]`, `[main, non-free]`, `[]`,
+the string `main contrib` and a mapping. The project's Containerfile
+without `contrib`, byte for byte the same as on `main`; with it, the one
+`RUN` step added. That step's shell on sources in trixie-slim's format:
+with `main` in both entries, or `main contrib` in both, as the session
+image's step leaves them, both lines `main contrib`, exit code 0; with
+`main non-free-firmware` in one entry, or no `Components:` line, exit
+code 1.
+
 ### What is open
 
-- **Per project.** `apt_components` in `agentbox_project_packages` waits
-  for `project-software` (issue #43) in `main`: the same check, and the
-  same `RUN` step in the project's Containerfile, before its
-  `apt-get update`.
+- **Per project on a VM.** `apt_components` in a project's entry is
+  built and checked locally, not tried on a VM.
 - **The check in docs/release-tests.md** in a release test.
 - **Installers in `contrib`** that download at install time, such as
   `ttf-mscorefonts-installer`: whether such a build fails through Squid

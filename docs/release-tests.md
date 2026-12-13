@@ -257,7 +257,13 @@ different recipe; under a new tag the image builds, its own checks pass,
 `dpkg-query -W fonts-ibm-plex` in it as `agent` names the package, and
 `grep ^Components /etc/apt/sources.list.d/debian.sources` gives
 `Components: main contrib` for every entry; the next run is `changed=0`.
-`[contrib]` and `[main, non-free]` fail the run before a build.
+`[contrib]` and `[main, non-free]` fail the run before a build. Then, with
+the session image back on `[main]`, a project of
+`agentbox_project_packages` with `apt_components: [main, contrib]` and
+`fonts-ibm-plex`: its image builds, the role's check of it passes, the
+sources in it say `Components: main contrib` and those of the session
+image `Components: main`; a second project without `apt_components` has
+`main` only. With `contrib` in both, the project's image builds too.
 
 A release that changes
 [software for one project](../README.md#software-for-one-project), the

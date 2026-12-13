@@ -59,12 +59,15 @@ agentbox_apt_packages_extra: []
 # sandbox_image_tag gives every project image a new tag, and a build, by
 # itself. Old tags stay in storage. apt installs with --no-install-recommends,
 # as for the session image; an entry { name: <package>, recommends: true }
-# installs that package's Recommends too. Empty, nothing is built and the launcher
-# is as before. See the README, "Software for one project".
+# installs that package's Recommends too. apt_components, [main] by default,
+# may be [main, contrib], for that project's image only; images built FROM the
+# session image have its components anyway. Empty, nothing is built and the
+# launcher is as before. See the README, "Software for one project".
 #
 #   agentbox_project_packages:
 #     myproj:
 #       tag: "1"
+#       apt_components: [main, contrib]   # optional
 #       apt_packages:
 #         - python3-venv
 #         - jq

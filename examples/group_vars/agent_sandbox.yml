@@ -64,6 +64,7 @@ agentbox_claude_code_version: "2.1.336"
 # agentbox_project_packages:
 #   myproj:     # a-z and 0-9; . _ - only between them, never two in a row
 #     tag: "1"
+#     # apt_components: [main, contrib]   # contrib for this project only
 #     apt_packages:
 #       - build-essential
 #       - name: texlive-latex-base   # with its Recommends

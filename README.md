@@ -1446,8 +1446,25 @@ agentbox_apt_packages_extra:
 - **Only `main` and `contrib`.** The run refuses anything else, and a list
   without `main`, before a build. `[main]`, the default, renders the
   Containerfile as before, so the tag stays.
-- **Every session.** The sources are the image's, so every project's
-  sessions run with them. A session cannot use them: it runs as `dev`,
+- **For one project.** `apt_components` in a project's entry of
+  `agentbox_project_packages`, with the same values, adds `contrib` to
+  that project's image only, so the session image and the other projects
+  keep `main`. A changed entry is a changed recipe for that project:
+
+  ```yaml
+  agentbox_project_packages:
+    myproj:
+      tag: "2"                          # bumped for the new recipe
+      apt_components: [main, contrib]
+      apt_packages:
+        - fonts-ibm-plex
+  ```
+
+  A project image is built `FROM` the session image, so `contrib` set for
+  the session image is in every project's image already; a project's
+  `[main]` does not take it out.
+- **Every session.** With `agentbox_apt_components`, the sources are the
+  session image's, so every project's sessions run with them. A session cannot use them: it runs as `dev`,
   without root, and cannot run apt. What the image holds is still only
   what the package lists name.
 - **Installers.** Some `contrib` packages download what they install while
@@ -1519,7 +1536,9 @@ agentbox_project_packages:
   and `my_app` pass; `MyProj`, `-app`, `app-`, `my--app` and `a._b` are
   refused.
 - **Debian packages only**, as for `agentbox_apt_packages_extra`; what is
-  in that list is in every project image too.
+  in that list is in every project image too. From `main`, and from
+  `contrib` with `apt_components: [main, contrib]` in the project's entry
+  ([Packages from contrib](#packages-from-contrib)).
 - **Recommends, per package.** apt installs with
   `--no-install-recommends`, as for the session image, so a package comes
   without what it only recommends. An entry with a `name` and
