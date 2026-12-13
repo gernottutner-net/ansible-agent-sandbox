@@ -14,6 +14,7 @@ level.
 
 #### Changed
 
+- `dev/branches.md`: `apt-contrib` on trial, installed on the maintainer's working VM. Issue #45.
 - `.claude/CLAUDE.md`, "Rules": a yes to a change, its files and commit message shown first, now also covers the git operations it needs afterwards, staging, the commit and the push of that commit to its branch, without a further ask. Not covered: a change not shown, a force push, a rewrite of pushed history and tags. GitHub releases and writes to the issue tracker still get their own ask.
 
 ## [0.15.0] - 2026-12-12 — YOLO projects ¯\\(°_o)/¯
