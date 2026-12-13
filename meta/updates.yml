@@ -14,6 +14,33 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.16.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          with neither new variable set, changes only the stamp: the launcher
+          and the image render as before; with agentbox_project_packages
+          set, builds the project images and renders the launcher that starts
+          those projects on them
+    image: false
+    variables:
+      - name: agentbox_project_packages
+        about: >-
+          Debian packages for one project, in an image of its own built FROM
+          the session image, with a tag per project; empty by default. See
+          the README, "Software for one project"
+      - name: agentbox_apt_components
+        about: >-
+          Debian components for the session image's sources, [main] by
+          default; [main, contrib] for packages from contrib, with a new
+          sandbox_image_tag. A project's entry takes apt_components too
+    scripts: []
+    note: >-
+      Software for one project, and packages from Debian's contrib: see the
+      README, "Software for one project" and "Packages from contrib". With
+      neither set, the images and their tags stay as they are.
+
   - version: "0.15.0"
     run:
       - playbook: sandbox

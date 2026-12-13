@@ -1433,8 +1433,8 @@ The image's Debian sources name `main` only, so a package from Debian's
 `contrib` is not found: apt says "Unable to locate package". `contrib`
 holds free software that needs something outside Debian, such as
 `fonts-ibm-plex` in trixie. `agentbox_apt_components` adds it, for
-trixie, trixie-updates and trixie-security. A changed list is a changed
-recipe, so the tag needs bumping too:
+trixie, trixie-updates and trixie-security; it needs v0.16.0 or later. A
+changed list is a changed recipe, so the tag needs bumping too:
 
 ```yaml
 sandbox_image_tag: "0.10.0-cc2.1.336-contrib"   # a new tag, never reuse one
@@ -1517,7 +1517,7 @@ through `agentbox_project_packages`. Each project listed there gets
 `localhost/agentbox-<project>:<sandbox_image_tag>-<tag>`, built `FROM`
 the session image with its packages on top, and its sessions and its
 shell (`agentbox --shell`, the `shell` window of `--tmux`) run that image.
-Every other project keeps the session image:
+Every other project keeps the session image. It needs v0.16.0 or later:
 
 ```yaml
 agentbox_project_packages:
@@ -1585,8 +1585,8 @@ own. Apply it as above:
 ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
 ```
 
-Tried on the maintainer's working VM, not yet in a release test: see
-[Open questions](#open-questions).
+Tested in the release test of v0.16.0
+([docs/release-tests.md](docs/release-tests.md#software-per-project-and-packages-from-contrib)).
 
 ## What it protects, and what not
 
@@ -1655,8 +1655,6 @@ Not yet tested, and not claimed:
    API-key logins probably need `channelsEnabled: true` in the managed
    settings for channels, which the collection does not set. Only a Pro
    login was tested.
-5. **Software for one project.** Tried on the maintainer's working VM,
-   not yet in a release test.
 
 ## Verifying a release
 
