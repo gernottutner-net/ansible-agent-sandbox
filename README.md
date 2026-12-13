@@ -1399,6 +1399,14 @@ agentbox_project_packages:
 - **The editor** keeps its own image: the packages are not in it.
 - **A project taken out of the list** runs the session image again from
   its next session; its image stays in storage, like every old tag.
+- **Which image.** As `agent`, `podman images` lists the session image
+  and every project image, old tags included; the launcher names the one
+  a project's next session starts with:
+
+  ```bash
+  podman images --format '{{.Repository}}:{{.Tag}}' | grep agentbox
+  grep 'agentbox-<project>:' /usr/local/bin/agentbox
+  ```
 
 The launcher says so at the start when a project runs an image of its
 own. Apply it as above:

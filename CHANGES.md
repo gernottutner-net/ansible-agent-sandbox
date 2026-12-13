@@ -13,6 +13,7 @@ level.
 
 #### Changed
 
+- Software for one project, issue #43: README "Software for one project" says how to find a project's image: `podman images` as `agent` lists the session image and every project image, old tags included, and `grep 'agentbox-<project>:' /usr/local/bin/agentbox` the one a project's next session starts with. Both tried on the maintainer's working VM.
 - `main` merged into `project-software`, issue #43: the scratch merge for trying two features on one VM (`dev/testing.md`), `tmp` in `build_ignore`, and the possible feature "Unix sockets in the sandbox" (issue #44). Only CHANGES.md conflicted.
 - `docs/design.md`, "Unix sockets in the sandbox": "Done would mean" adds the examples, which show the switch and `/var/tmp` in `agentbox_sandbox_allow_write`, commented, with headless LibreOffice as the reason and a note to leave `/tmp` out. Issue #44.
 - `galaxy.yml`: `tmp` in `build_ignore`. A build or an install from the clone's directory left out only `.git` and `*.tar.gz`, so it packed the ignored scratch directory `tmp/` too, with a try installed there and a scratch merge (`dev/testing.md`, "Two features on one VM"); every install from the clone into `tmp/` carried the one before. Checked with two builds from the same tree, before and after: only `tmp/` drops out.
