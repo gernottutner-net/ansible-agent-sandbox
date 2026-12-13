@@ -42,6 +42,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [From the controller](#from-the-controller)
   - [The editor](#the-editor)
   - [Autonomous mode](#autonomous-mode)
+  - [YOLO projects](#yolo-projects)
   - [Logging in](#logging-in)
   - [Getting a project in](#getting-a-project-in)
   - [Browsing the agent's files](#browsing-the-agents-files)
@@ -53,6 +54,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
 - [Software in the image](#software-in-the-image)
+  - [Which image, and what a package adds](#which-image-and-what-a-package-adds)
   - [Software for one project](#software-for-one-project)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
@@ -109,12 +111,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.14.0
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.15.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.14.0`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.15.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -132,7 +134,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.14.0
+    version: v0.15.0
 ```
 
 ## Updating the collection
@@ -153,7 +155,7 @@ A new release is installed the same way, over the old one:
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.14.0
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.15.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
@@ -264,7 +266,8 @@ playbooks of your own needed. Then adapt it:
   image's packages, for every project or for one
   ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
-  credentials there, and optionally a [status line](#a-status-line).
+  credentials there, optionally a [status line](#a-status-line), and
+  [YOLO projects](#yolo-projects).
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
@@ -276,7 +279,7 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -839,6 +842,76 @@ redirect to a file to see which tools Claude called.
 hang: an overloaded API answers `529 Overloaded`, and Claude Code retries
 quietly for a while before it gives up.
 
+### YOLO projects
+
+A YOLO project is one where the agent is allowed to change its own
+harness: its settings, the project's `.claude/`, hooks, mods and the status
+line. Name the projects in `group_vars/agent_sandbox.yml`:
+
+```yaml
+agentbox_yolo_projects:
+  - playground
+```
+
+Then apply them:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+Every session in such a project starts in bypass mode, with
+`--dangerously-skip-permissions`, interactive ones too, and says so as it
+starts. A `claude` you start yourself, in `agentbox <project> bash`, is in
+bypass mode too, from the managed settings:
+
+```text
+agentbox: YOLO project: bypass mode, the agent may change its own settings, hooks and mods; hooks run outside the inner sandbox with the login readable
+```
+
+Its managed settings, `/etc/agentbox/managed-settings-yolo.json`, differ
+from the others:
+
+- no deny on Claude's Edit tool for Claude Code's `settings.json` and the
+  project's `.claude/`, so Claude can write its own settings,
+  `CLAUDE.md`, skills, slash commands and subagents;
+- no `allowManagedHooksOnly`, so hooks and mods load from the user's and
+  the project's settings, the ones Claude writes included;
+- `defaultMode` is `bypassPermissions`, not `default`.
+
+The [status line](#a-status-line) from `agentbox_claude_status_line` is
+in them too, and wins over one Claude sets. Without the variable, the one
+Claude sets shows.
+
+What stays is everything below the harness: the container, Squid, the
+limits, the VM, and [Claude Code's own sandbox](#claude-codes-own-sandbox),
+on and strict, for every command Claude runs. The deny rules that keep
+Claude's Read and Edit tools off the login stay too.
+
+**What it costs: a hook, a mod or a status line runs outside Claude Code's
+sandbox.** Claude Code starts them itself, in the container, where they can
+read the login and the project's repository tokens and reach every host
+Squid allows. In a YOLO project Claude can write one and have it run with
+no one asked. So a YOLO project holds what you would let any code read: a
+login you can log out on claude.ai, and tokens with a narrow scope. An API
+key with a spending limit is the better credential here.
+
+Links: a YOLO project can be [linked](#agent-intercom) only to another YOLO
+project. The role refuses a link between a YOLO project and a guarded one,
+since through it a YOLO session could steer one whose harness is closed.
+
+To make a project guarded again, take it off the list and run
+`ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox`. What
+Claude wrote stays: look through
+`~agent/.agentbox/<project>/settings.json` and `/work/.claude/` before the
+next session, which reads both, though without their hooks.
+
+Claude Code in bypass mode writes to `.claude/` without asking, though
+its documentation says it asks for protected directories; so does an
+`--auto -p` run (Claude Code 2.1.336). A hook Claude writes runs at once,
+in the same session. Commands Claude runs can write in `/work/.claude/` in
+a YOLO project too; in a guarded one they find it read-only. What was
+tested: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
+
 ### Logging in
 
 The first session in a project asks for the Claude login: open the URL it
@@ -1044,7 +1117,9 @@ Claude writes. Such a mod would otherwise turn on without asking in
 `--auto` and in auto mode, and run outside the sandbox, where it can read
 the login. The same goes for a status line: one in your or a project's
 settings does not show, and nothing says why. The managed settings can
-carry one: see [A status line](#a-status-line).
+carry one: see [A status line](#a-status-line). In a
+[YOLO project](#yolo-projects) all of this is open but the managed status
+line, and only the sandbox itself and the deny rules on the login stay.
 
 Deny rules keep Claude's Read and Edit tools off the login and the
 settings. Commands you type yourself at Claude Code's `!` prompt are not
@@ -1077,7 +1152,8 @@ agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
 The command gets the session's details as JSON on stdin: the model, the
 directory, Claude Code's version, the cost and the context window, among
 others. It runs in the session's container, as `dev`, in `/work`, and
-**outside Claude Code's sandbox: it can read the login.** So:
+**outside Claude Code's sandbox: it can read the login.** It shows in a
+[YOLO project](#yolo-projects) too, over one Claude sets. So:
 
 - Review the command, as you would a script you run with the login.
 - Write the whole command into the variable. Never point it at a script
@@ -1350,6 +1426,35 @@ stay on the allowlist. Every VM in the group gets the same image, and so
 does every project on it: whatever is in the image is available to every
 session.
 
+### Which image, and what a package adds
+
+The launcher names the image a session starts with in its first lines;
+`podman images`, run as `agent`, lists every image in storage, old tags
+included:
+
+```bash
+grep -m1 '^# Runs' /usr/local/bin/agentbox
+podman images --format '{{.Repository}}:{{.Tag}}' | grep agentbox
+```
+
+What packages would add to that image shows in a container of the image,
+run as `agent`, as root inside it, and removed when the command ends:
+
+```bash
+podman run --rm --user root localhost/agentbox:<tag> sh -c \
+  'apt-get update -qq && apt-get install --no-install-recommends --assume-no <package> ...'
+```
+
+apt lists what it would install, leaving out what the image has already,
+and ends with "After this operation, … of additional disk space will be
+used". `--no-install-recommends` is how the role installs them. On a
+session image of `v0.12.0`, `build-essential` came to 48 new packages and
+285 MB; `tree`, with no new dependency, to 132 kB. When apt needs nothing
+beyond the packages named, it asks nothing, so `--assume-no` does not
+stop it, and it installs them, into that container only: `--rm` throws
+it away, and the image, the VM and every session stay as they were. A
+session cannot do this, since it runs as `dev`, without root.
+
 ### Software for one project
 
 What only one project needs goes into an image of that project's own,
@@ -1442,6 +1547,9 @@ from the container lands in a sudo-less account. It does not:
 - **sandbox the [status line](#a-status-line).** Claude Code runs it
   itself, outside its sandbox, where it can read the login: what it runs
   is on whoever sets it.
+- **keep a [YOLO project](#yolo-projects)'s agent from its login.** Its
+  hooks, mods and status line run outside Claude Code's sandbox, and Claude
+  writes them itself.
 - **keep a repository token from commands.** git is a command, so every
   command Claude runs can read the project's token; its scope is the
   limit ([Repository tokens](#repository-tokens)).

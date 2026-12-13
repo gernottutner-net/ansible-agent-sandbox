@@ -123,6 +123,20 @@ egress_allowlist: []
 agentbox_managed_settings_path: /etc/agentbox/managed-settings.json
 agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 
+# YOLO projects: sessions where the agent may change its own harness. They
+# start in bypass mode, and get managed settings of their own, rendered to
+# agentbox_yolo_managed_settings_path, that keep the inner sandbox on but let
+# Claude edit its settings and the project's .claude/, and load the hooks and
+# mods it writes. Those run outside the inner sandbox, where they can read the
+# login and the tokens. agentbox_claude_status_line, if set, shows there too.
+# Empty, no project is one and the file is removed. See the README, "YOLO
+# projects", and read it first.
+#
+#   agentbox_yolo_projects:
+#     - playground
+agentbox_yolo_projects: []
+agentbox_yolo_managed_settings_path: /etc/agentbox/managed-settings-yolo.json
+
 # A managed CLAUDE.md that tells every session's agent where it runs: the
 # container, what lasts, the inner sandbox, the allowlist, the tokens. Written
 # on the host, owned by root, and mounted read-only into every session at
