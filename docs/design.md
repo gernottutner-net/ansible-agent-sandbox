@@ -1853,6 +1853,15 @@ Then the VM's own try again, without the extra vars: the Containerfiles,
 the launcher and the stamp back, nothing built, `--check` `changed=0`.
 The running session was not touched.
 
+Since 2026-12-13 the VM runs it, from the same kind of scratch merge, with
+the branch at `3dd4158`: `agentbox_apt_components: [main, contrib]` and a
+new `sandbox_image_tag` in the inventory, no extra package in the session
+image, and `rh1-arge` given `fonts-ibm-plex` from `contrib` and
+`poppler-utils` from `main` under tag `2`. Both images built, the role
+found all four packages installed in the project's image, the next run was
+`changed=0`; the session image's size stayed at 870 MB, the project's grew
+to 1.75 GB, from 1.66 GB.
+
 ### What is open
 
 - **Per project.** `apt_components` in `agentbox_project_packages` waits

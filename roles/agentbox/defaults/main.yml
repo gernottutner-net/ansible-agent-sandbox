@@ -35,12 +35,6 @@ agentbox_apt_packages:
   - bubblewrap
   - socat
 
-# The inventory's additions to the list above, which stays as it is: a session
-# has no root, so what its projects need from Debian goes here. Duplicates are
-# dropped. Empty, the Containerfile renders as without it, so the tag stays;
-# a changed list is a changed recipe and needs a new sandbox_image_tag.
-agentbox_apt_packages_extra: []
-
 # Debian's components the image's apt sources name, for trixie, trixie-updates
 # and trixie-security: main, or main and contrib, in any order. contrib holds
 # free packages that need something outside Debian, such as fonts-ibm-plex in
@@ -48,6 +42,13 @@ agentbox_apt_packages_extra: []
 # it, so the tag stays; contrib changes the recipe and needs a new
 # sandbox_image_tag. Images built FROM this one have the same sources.
 agentbox_apt_components: [main]
+
+# The inventory's additions to agentbox_apt_packages, which stays as it is: a
+# session has no root, so what its projects need from Debian goes here.
+# Duplicates are dropped. Empty, the Containerfile renders as without it, so
+# the tag stays; a changed list is a changed recipe and needs a new
+# sandbox_image_tag.
+agentbox_apt_packages_extra: []
 
 # The non-root user inside the image. The launcher maps the sandbox user onto
 # this uid (--userns=keep-id:uid=...,gid=...), so files it writes to /work

@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "Packages from contrib", "What was tested": the maintainer's working VM runs the branch, `contrib` in the session image's sources and `fonts-ibm-plex` with `poppler-utils` in a project's image. Issue #45.
 - `docs/design.md`, "Packages from contrib", "What was tested": a try on the maintainer's working VM with `fonts-ibm-plex`, from a scratch merge with `project-software`. `contrib` under the old tag refused; under a new one the session image and a project image `FROM` it built with `Components: main contrib` and the package, then `changed=0`; the session image 43 MB larger. "What is open" drops the try. Issue #45.
 - `agentbox_apt_components`, default `[main]`: `[main, contrib]` adds Debian's `contrib` to the session image's sources, for trixie, trixie-updates and trixie-security, so `agentbox_apt_packages_extra` can install a package from it, such as `fonts-ibm-plex`; images built `FROM` the session image have the same sources. The role refuses anything but `main` and `contrib`, and a list without `main`, before it renders the recipe. The Containerfile's new `RUN` step fails the build if the base image's sources are not the `Components: main` it changes. `[main]` renders the Containerfile as before, so an existing tag stays; `contrib` needs a new `sandbox_image_tag`. README "Packages from contrib", new; `examples/group_vars/agent_sandbox.yml` has the setting commented out; `docs/release-tests.md` gets its check, and "Not covered yet" an installer from `contrib` that downloads from a host off the allowlist. On the branch `apt-contrib`, issue #45.
 - `docs/design.md`, "Possible features": "Packages from contrib". The image's Debian sources have `main` only, so a package from `contrib` such as `fonts-ibm-plex`, in `contrib` in trixie, cannot be installed. Open: the scope, the session image or per project, the shape, a list of components or a switch, installers in `contrib` that download from hosts off the allowlist, and the new tag a changed list needs. On the branch `apt-contrib`, issue #45; `dev/branches.md` lists it.
@@ -16,6 +17,7 @@ level.
 
 #### Changed
 
+- `agentbox_apt_components` comes before `agentbox_apt_packages_extra`, in the role's defaults and in `examples/group_vars/agent_sandbox.yml`: where the packages may come from, then which. Issue #45.
 - `.claude/CLAUDE.md`, "Rules": a yes to a change, its files and commit message shown first, now also covers the git operations it needs afterwards, staging, the commit and the push of that commit to its branch, without a further ask. Not covered: a change not shown, a force push, a rewrite of pushed history and tags. GitHub releases and writes to the issue tracker still get their own ask.
 - `docs/design.md`: "Packages from contrib" moves from "Possible features" to a section of its own, after "YOLO projects", with the pieces, what was decided and tested, and what is open: the per-project setting, a try on a VM, installers that download at install time, and the entry in `meta/updates.yml`. Issue #45.
 
