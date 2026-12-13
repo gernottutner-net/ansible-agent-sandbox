@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-13
+
+#### Added
+
+- README, "Software in the image": new part "Which image, and what a package adds". The launcher's `# Runs` line names the image a session starts with, and `podman images` as `agent` lists every image, old tags included. What packages would add shows in a container of the image, as root inside it, removed afterwards: `apt-get install --no-install-recommends --assume-no` lists them and the space they take. Where apt needs nothing beyond the packages named it does not ask, so they are installed, into that container only. Tried on the maintainer's working VM: `build-essential` 48 new packages and 285 MB, `tree` 132 kB.
+
 ## [0.15.0] - 2026-12-12 — YOLO projects ¯\\(°_o)/¯
 
 ### 2026-12-12

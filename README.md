@@ -54,6 +54,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Egress](#egress)
 - [Updating Claude Code](#updating-claude-code)
 - [Software in the image](#software-in-the-image)
+  - [Which image, and what a package adds](#which-image-and-what-a-package-adds)
 - [What it protects, and what not](#what-it-protects-and-what-not)
 - [Open questions](#open-questions)
 - [Verifying a release](#verifying-a-release)
@@ -1422,6 +1423,35 @@ The packages come from Debian, through Squid, so `.debian.org` has to
 stay on the allowlist. Every VM in the group gets the same image, and so
 does every project on it: whatever is in the image is available to every
 session.
+
+### Which image, and what a package adds
+
+The launcher names the image a session starts with in its first lines;
+`podman images`, run as `agent`, lists every image in storage, old tags
+included:
+
+```bash
+grep -m1 '^# Runs' /usr/local/bin/agentbox
+podman images --format '{{.Repository}}:{{.Tag}}' | grep agentbox
+```
+
+What packages would add to that image shows in a container of the image,
+run as `agent`, as root inside it, and removed when the command ends:
+
+```bash
+podman run --rm --user root localhost/agentbox:<tag> sh -c \
+  'apt-get update -qq && apt-get install --no-install-recommends --assume-no <package> ...'
+```
+
+apt lists what it would install, leaving out what the image has already,
+and ends with "After this operation, … of additional disk space will be
+used". `--no-install-recommends` is how the role installs them. On a
+session image of `v0.12.0`, `build-essential` came to 48 new packages and
+285 MB; `tree`, with no new dependency, to 132 kB. When apt needs nothing
+beyond the packages named, it asks nothing, so `--assume-no` does not
+stop it, and it installs them, into that container only: `--rm` throws
+it away, and the image, the VM and every session stay as they were. A
+session cannot do this, since it runs as `dev`, without root.
 
 ## What it protects, and what not
 
