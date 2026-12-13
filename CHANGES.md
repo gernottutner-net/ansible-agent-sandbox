@@ -14,7 +14,7 @@ level.
 #### Changed
 
 - `main` merged into `project-software`, issue #43, to bring it up to `v0.15.0`, YOLO projects, and the README's "Which image, and what a package adds". The launcher conflicted, resolved as in the scratch merge that sandbox-vm runs: the YOLO block first, then the project image check, `$settings` checked after both. README and `docs/design.md` conflicted where both added a section: "Which image, and what a package adds" before "Software for one project", "YOLO projects" before "Software per project", so the released anchors stay. The branch's entries stay under `[Unreleased]`, out of `[0.15.0]`.
-- Software for one project, issue #43: README "Software for one project" says how to find a project's image: `podman images` as `agent` lists the session image and every project image, old tags included, and `grep 'agentbox-<project>:' /usr/local/bin/agentbox` the one a project's next session starts with. Both tried on the maintainer's working VM.
+- Software for one project, issue #43: README "Software for one project" says which image a project runs, from the launcher's line for it, and how to measure what packages add to a project's image: the command of "Which image, and what a package adds" with the project's image in place of the session image's; for the next image's size over the session image, the session image and the project's whole list, with a second call for entries with `recommends: true`. The launcher's line tried on the maintainer's working VM, as was the measuring with the session image and with `rh1-arge`'s image name.
 
 ### 2026-12-12
 

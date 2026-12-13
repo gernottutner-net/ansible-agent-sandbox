@@ -1504,14 +1504,22 @@ agentbox_project_packages:
 - **The editor** keeps its own image: the packages are not in it.
 - **A project taken out of the list** runs the session image again from
   its next session; its image stays in storage, like every old tag.
-- **Which image.** As `agent`, `podman images` lists the session image
-  and every project image, old tags included; the launcher names the one
-  a project's next session starts with:
+- **Which image, and what a package adds.** The launcher names the
+  image of each project that has one; `podman images` and the measuring
+  in [Which image, and what a package adds](#which-image-and-what-a-package-adds)
+  work for a project image too, with its name in place of the session
+  image's:
 
   ```bash
-  podman images --format '{{.Repository}}:{{.Tag}}' | grep agentbox
   grep 'agentbox-<project>:' /usr/local/bin/agentbox
+  podman run --rm --user root localhost/agentbox-<project>:<sandbox_image_tag>-<tag> sh -c \
+    'apt-get update -qq && apt-get install --no-install-recommends --assume-no <package> ...'
   ```
+
+  That shows what the packages add to the project's current image. What
+  the next image adds over the session image shows with the session image
+  and the project's whole list; entries with `recommends: true` need a
+  second call without `--no-install-recommends`, as the role makes.
 
 The launcher says so at the start when a project runs an image of its
 own. Apply it as above:
