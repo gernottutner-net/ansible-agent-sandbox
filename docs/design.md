@@ -63,6 +63,11 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [What it gives up](#what-it-gives-up)
   - [What was tested](#what-was-tested-3)
   - [What is open](#what-is-open-2)
+- [Software per project](#software-per-project)
+  - [The pieces](#the-pieces-3)
+  - [Decided](#decided)
+  - [What was tested](#what-was-tested-4)
+  - [What is open](#what-is-open-3)
 - [Core and extensions](#core-and-extensions)
 - [Extension points](#extension-points)
 - [Extensions and the security boundary](#extensions-and-the-security-boundary)
@@ -410,7 +415,9 @@ open; without one, both are rejected.
   `socat`, which Claude Code's own sandbox uses on Linux
   (`agentbox_apt_packages`), then the inventory's
   `agentbox_apt_packages_extra`, without duplicates. A session has no
-  root, so that list is the only way to add a package. Node from
+  root, so that list, or for one project `agentbox_project_packages`
+  ([Software per project](#software-per-project)), is the only way to add
+  a package. Node from
   NodeSource, its key stored as `.asc` so the image needs no `gnupg`.
   Claude Code installed as root with npm at build time, pinned to
   `agentbox_claude_code_version`, with `DISABLE_AUTOUPDATER=1` so updates
@@ -558,7 +565,11 @@ as it was, so the tag stays; set, it is part of the recipe and takes a new
 inventory's own list, a single value; the additive `__<ext>` variables
 planned for extensions ([Extension points](#extension-points) 1) are a
 different thing, and an extension that needs software builds an image of
-its own (point 3). `agentbox_claude_status_line`, commented out in the
+its own (point 3). `agentbox_project_packages`, commented out in the
+example, gives a project an image of its own with packages on top of the
+session image's; empty, nothing is built and the launcher is as before.
+See [Software per project](#software-per-project).
+`agentbox_claude_status_line`, commented out in the
 example, is the status line's command, rendered into the managed
 settings; empty, they render as before. See the README, "A status line".
 `agentbox_yolo_projects`, commented out in the example, names the projects
@@ -1749,6 +1760,132 @@ own, with the same results.
 - **A sandboxed command and `settings.json` in a YOLO project's
   `/work/.claude/`**: not tried; a new file there was written.
 
+## Software per project
+
+`agentbox_apt_packages_extra` puts Debian packages into the one session
+image, so every project gets what any project needs, and a change for one
+project is a new tag for all. `agentbox_project_packages` gives a project
+an image of its own instead. Issue #43, built on the branch
+`project-software` and merged into `main`, not yet released; tried on
+the maintainer's working VM, not yet in a release test.
+
+### The pieces
+
+- **The inventory.** A map from project to a `tag` and a list
+  `apt_packages`, empty by default. An entry is a package's name, or a
+  mapping with its `name` and `recommends: true` for a package whose
+  Recommends are installed too. Empty, nothing is built and the
+  rendered launcher is the same as without the variable (compared byte
+  for byte).
+- **The checks.** The project's name only `a-z` and `0-9`, with `.`, `_`
+  or `-` only between them, never two in a row: a valid image name, and
+  stricter than one, which allows `__` and a run of `-`, for a rule that
+  fits in a line; less than a project name allows; the tag letters, digits, `.`, `_` and
+  `-`, the whole tag at most 128 characters; each entry a name or a
+  mapping with only `name` and `recommends`, `recommends` true or false;
+  each package a Debian package name, since the list goes into a `RUN`
+  line; no package both with and without its Recommends. The run fails
+  on anything else, before a build.
+- **The image.** `templates/Containerfile-project.j2`, rendered to
+  `/etc/agentbox/projects/<project>/Containerfile`, root-owned: `FROM`
+  `localhost/agentbox:<sandbox_image_tag>`, the packages installed as
+  root in two `apt-get install` calls in one `RUN`, since
+  `--no-install-recommends` holds for a whole call: the plain entries with
+  it, those with `recommends: true` without it; an empty call is left
+  out. Then back to `dev` in `/work`. Tagged
+  `localhost/agentbox-<project>:<sandbox_image_tag>-<tag>`, and built
+  with `tasks/image.yml`, the session image's own, so the same rule holds:
+  a tag names one build, and an existing tag built from another recipe
+  fails the run. The recipe names the session image's tag, so a new
+  `sandbox_image_tag` is a new project tag and a build on the new session
+  image, with no change to the project's `tag`. After the build the role
+  runs the image once, as for the session image: uid 1000, and every
+  package of the list `installed` by `dpkg-query`.
+- **The launcher.** With the map set, a function `project_image` maps a
+  project to its image, the session image otherwise; the session and
+  `--shell` both run what it returns, and say so on stderr when it is the
+  project's own. The editor keeps its own image.
+- **A project taken out** of the map loses its recipe directory; its
+  image stays in `agent`'s storage, like every old tag.
+
+### Decided
+
+With the maintainer, 2026-12-11:
+
+- **An image per project**, `FROM` the session image, rather than one
+  image with every project's packages: what a project gets is what it
+  asked for, and a change for one project builds one image. Podman keeps
+  the session image's layers once, so a project image costs only its own
+  layer. It is the shape [Extension points](#extension-points) 3 plans
+  for extensions, used by the core for its own images.
+- **Debian packages only**, no `RUN` lines of the inventory's own: a list
+  of names is reviewed at a glance, a build step is not.
+- **`--no-install-recommends` by default**, as for the session image, and
+  `recommends: true` per package, not per project: Recommends belong to a
+  package, and one choice for a whole list would force it on the rest.
+- **The tag**: the session image's tag, `-`, and a tag of the project's
+  own, bumped by hand only for a changed list.
+
+### What was tested
+
+Locally, on the maintainer's workstation, not on a VM: both linters; the
+launcher rendered with an empty map, byte for byte the same as on `main`,
+and with two projects, `sh -n` clean; the Containerfile rendered for a
+list with a duplicate, which is dropped: with plain entries and one with
+`recommends: true`, two calls, the first with `--no-install-recommends`,
+an entry with `recommends: false` in the first; with plain entries or only
+`recommends: true`, one call. The checks refusing a name with an upper
+case letter, `a..b`, `my--app`, `my__app`, `-app`, a missing tag, a string
+for the list, an empty list, a package `jq; rm -rf /`, also as a mapping's
+`name`, a number as an entry, a mapping without `name`, a key `recommend`,
+`recommends: "yes"`, and `jq` both plain and with `recommends: true`; and
+passing `rh1-arge`, `web.v2`, `my_app`, `g++`, a mapping with only `name`,
+and a list of only `recommends: true` entries.
+
+On the maintainer's working VM, 2026-12-11, with Claude Code 2.1.336, the
+branch merged into `yolo-projects` for the try, its session image
+`0.12.0-cc2.1.336`, and `probe` given `tree` and `procps` with
+`recommends: true` as extra vars. `--check --diff` with the image not yet
+built passed, with the recipe and the launcher as its only changes. The
+first build ran `USER rootRUN apt-get …`: a Jinja comment with `{#-` had
+taken the newline before `RUN`, so nothing was installed, and the check
+after the build failed the run on `tree`; the comment is a Containerfile
+comment now. A run under the same tag was then refused, the image built
+from another recipe, and the message asked for a bump of `probe`'s tag.
+Under tag `2`: the build, `changed=2` with the launcher, then `changed=0`.
+A session and a shell in `probe` named the project's image and had `tree`,
+`ps` and `killall`, `psmisc` coming as a Recommends of `procps` only;
+`rh1-arge`, a YOLO project, had none of them, and was still in bypass
+mode. The project's layer: 2.48 MB, on a session image of 870 MB.
+
+Then a new `sandbox_image_tag`, `0.12.0-cc2.1.336-rbt`, as an extra var,
+with the same session recipe: the session image built under it, the
+project's recipe `FROM` it, and
+`localhost/agentbox-probe:0.12.0-cc2.1.336-rbt-2` built without a change
+to `probe`'s tag, `changed=4`, then `changed=0`; a session in `probe`
+named that image and had `tree`, one in `rh1-arge` did not. Back to the
+old tag, the old project image was still there: the recipe and the
+launcher changed, nothing was built.
+
+On the same VM, 2026-12-12, from a scratch merge of the branch at
+`e22c96c` into `yolo-projects` at `6d2919a`: `rh1-arge`, a YOLO project,
+given `libreoffice-calc-nogui` and `python3-uno` under tag `1`, in the
+inventory's `group_vars`. Its image,
+`localhost/agentbox-rh1-arge:0.12.0-cc2.1.336-1`, is 1.66 GB on the
+session image of 870 MB. A session in it ran that image with
+`claude --dangerously-skip-permissions` and the YOLO managed settings,
+`/etc/agentbox/managed-settings-yolo.json`, mounted; its shell ran the
+same image, and the packages were there in the session. The launcher's
+lines at the start were not read. `probe`, left out of that list, lost
+its mapping in the launcher, and its image stayed, as for a project
+taken out.
+
+### What is open
+
+- **A release test.**
+
+Issue #43.
+
 ---
 
 ## Core and extensions
@@ -1794,7 +1931,8 @@ collection stays below 1.0.0 until they are stable.
 3. **The image.** An extension that needs something in the image builds
    `FROM` the core's tag into a tag of its own, and the launcher is pointed
    at that tag. The core's rule carries over: an existing tag is never
-   rebuilt.
+   rebuilt. The core builds its project images this way
+   ([Software per project](#software-per-project)).
 4. **Managed settings.** Extensions may add deny rules and write paths.
    They may not remove a core deny rule or loosen `strictAllowlist`.
 
@@ -2747,8 +2885,8 @@ The image's Debian sources, `/etc/apt/sources.list.d/debian.sources`
 from `debian:trixie-slim`, have `Components: main` only, for trixie,
 trixie-updates and trixie-security, and the collection has no setting
 for more. So no package from Debian's `contrib` component can be
-installed, neither through `agentbox_apt_packages_extra` nor, on the
-branch `project-software`, through `agentbox_project_packages`. Found with
+installed, neither through `agentbox_apt_packages_extra` nor through
+`agentbox_project_packages`. Found with
 `fonts-ibm-plex`: in trixie it is in `contrib`, in forky and sid in
 `main`. In a container of the session image, removed afterwards,
 `apt-get install` said "Unable to locate package fonts-ibm-plex"; with
