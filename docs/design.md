@@ -2709,15 +2709,23 @@ three image builds, while the guest used 10 GB of its disk in all.
 Removing old image tags, or re-baselining, frees nothing on the host. Why
 VMDK was chosen is not recorded.
 
-*Planned; nothing is built.* It would change the core: the
-`virtualbox_vm` role.
+*Built on the branch `vdi-disks`; not yet tried on a VM.* It changes the
+core: the `virtualbox_vm` role.
 
 **The design.** New VMs get a VDI disk, converted with
-`qemu-img convert -O vdi`, attached with `--discard on`, and the guest
-runs `fstrim`. By VirtualBox's manual, discard and
+`qemu-img convert -O vdi -o static=off`, dynamically allocated, and
+attached with `--discard=on`. By VirtualBox's manual, discard and
 `modifymedium --compact` work on VDI only, and `modifymedium --resize`,
 which refuses VMDK, works on VDI too; not tested here. Existing VMs keep
-their VMDK.
+their VMDK: `provision` does not touch the disk of a VM that exists, and
+`destroy` deletes whatever disks a VM has registered.
+
+**What was tested.** Locally, on the maintainer's workstation, 2026-12-13,
+with `qemu-img` 6.2.0 and VirtualBox 7.0.26: Debian's cloud image grown
+to 40G and converted as the role does; VirtualBox read the file as
+`VDI`, "dynamic default", 40960 MB, 1158 MB on disk. Both linters. On the
+maintainer's working VM, still on its VMDK, the guest mounts `/` with
+`discard`, from the cloud image.
 
 **What is open:**
 
@@ -2725,8 +2733,10 @@ their VMDK.
   snapshot's differencing image, or only a disk without snapshots, is not
   known. With the one rolling snapshot that `take` keeps, a VM almost
   always has one.
-- **`fstrim` in the guest.** Whether Debian's cloud image turns on
-  `fstrim.timer`, or the role has to.
+- **`fstrim` in the guest.** The cloud image mounts `/` with `discard`,
+  so the guest discards as it frees; whether that reaches the VDI, or a
+  `fstrim` is still needed, and whether `fstrim.timer` is on, is not
+  known.
 - **Existing VMs.** Whether to document a conversion by hand, with the VM
   off, or leave a rebuild as the way to VDI.
 - **Housekeeping in the README.** What grows on a VM, how to see it and

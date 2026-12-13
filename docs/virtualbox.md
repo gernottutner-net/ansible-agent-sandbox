@@ -70,7 +70,8 @@ Per run, on the VirtualBox host:
   `~/.cache/ansible-vbox-images/`, verified against Debian's published
   `SHA512SUMS`. It is shared by every VM and treated as immutable.
 - **Per VM:** the image is copied, grown with `qemu-img resize` while it is
-  still qcow2, and converted to a `monolithicSparse` VMDK. `user-data`,
+  still qcow2, and converted to a dynamically allocated VDI, attached with
+  discard on ([VirtualBox 7.0 specifics](#virtualbox-70-specifics), 6). `user-data`,
   `meta-data` and `network-config` are rendered from the host's variables
   into a cloud-init seed ISO. Then `createvm`, `modifyvm`, `storagectl`,
   `storageattach` and `startvm --type headless`.
@@ -302,11 +303,17 @@ Verified against 7.0.26:
    ansible sandbox-vm -m command -a 'head -2 /etc/os-release'
    ```
 
-5. `modifymedium --resize` does not work on VMDK, hence the resize while the
-   image is still qcow2.
-6. The VMDK subformat is pinned to `monolithicSparse` rather than left to
-   `qemu-img`'s default, which has varied between releases. It is
-   dynamically allocated.
+5. The resize happens while the image is still qcow2, in one step with the
+   build. `modifymedium --resize` would work on the VDI too; it refuses a
+   VMDK, which VMs created before the VDI have.
+6. The disk is a VDI, `qemu-img convert -O vdi -o static=off`, dynamically
+   allocated, and attached with `--discard=on`: by VirtualBox's manual it
+   passes the guest's discards on to a VDI only, and compacts and resizes
+   only a VDI. Whether the file on the host then shrinks, with and without
+   a snapshot, is not tried yet
+   ([docs/design.md, "VDI disks with discard"](design.md#vdi-disks-with-discard),
+   issue #30). VMs created before have a `monolithicSparse` VMDK, which
+   only grows; `provision` keeps it.
 7. `unregistervm --delete` plus a `closemedium dvd … --delete` for the seed
    ISO, not `--delete-all`. `--delete-all` fails as soon as the seed ISO is
    referenced more than once, by the current state and a snapshot, as on
@@ -316,7 +323,8 @@ Verified against 7.0.26:
    `--delete` alone leaves the ISO registered, which blocks a later
    re-create, hence the `closemedium`.
 8. `qemu-img` on an Ubuntu 22.04 host is 6.2: old, but it handles the
-   `resize` and the `convert -O vmdk` correctly.
+   `resize` and the `convert` correctly, to VMDK before and to VDI now;
+   VirtualBox 7.0 reads the VDI it writes.
 
 ## KVM conflict
 

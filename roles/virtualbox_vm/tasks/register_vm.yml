@@ -8,7 +8,7 @@
 # creation, and tries to boot a machine with no disk. The rescue in the caller
 # unregisters it so the next run starts clean.
 #
-# By this point the VMDK and seed ISO are already built in the scratch
+# By this point the VDI and seed ISO are already built in the scratch
 # directory, so nothing slow or network-dependent remains.
 
 # ---- Stage 3: register ----------------------------------------------------
@@ -45,7 +45,7 @@
       - "{{ vm_build_dir }}/{{ vm_name }}/{{ item }}"
       - "{{ _vm_folder }}/{{ item }}"
   loop:
-    - "{{ vm_name }}.vmdk"
+    - "{{ vm_name }}.vdi"
     - "{{ vm_name }}-seed.iso"
   changed_when: true
 
@@ -116,7 +116,11 @@
       - --device=0
       - --type=hdd
       - --nonrotational=on
-      - "--medium={{ _vm_folder }}/{{ vm_name }}.vmdk"
+      # The guest's discards free the blocks in the VDI on the host, so the
+      # file does not only grow. The Debian cloud image mounts / with
+      # discard.
+      - --discard=on
+      - "--medium={{ _vm_folder }}/{{ vm_name }}.vdi"
   changed_when: true
 
 - name: "[{{ vm_name }}] Attach the cloud-init seed ISO"

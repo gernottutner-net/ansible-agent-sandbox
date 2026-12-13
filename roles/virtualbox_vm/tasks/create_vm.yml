@@ -35,8 +35,8 @@
 # ===========================================================================
 
 # ---- Stage 1: build the disk in scratch space -----------------------------
-# VBoxManage cannot resize a VMDK (modifymedium --resize rejects the format),
-# so the growth has to happen while the image is still qcow2.
+# The growth happens while the image is still qcow2, in one step with the
+# rest of the build; the VDI it becomes could be resized by VBoxManage too.
 
 - name: "[{{ vm_name }}] Ensure build directory exists"
   ansible.builtin.file:
@@ -59,7 +59,7 @@
   when: not _vm_exists
   changed_when: true
 
-- name: "[{{ vm_name }}] Convert qcow2 to a dynamically allocated VMDK"
+- name: "[{{ vm_name }}] Convert qcow2 to a dynamically allocated VDI"
   ansible.builtin.command:
     argv:
       - qemu-img
@@ -67,14 +67,15 @@
       - -f
       - qcow2
       - -O
-      - vmdk
-      # monolithicSparse is dynamically allocated and is the subformat
-      # VirtualBox handles most reliably. Pinned rather than left to the
-      # qemu-img default, which has varied across releases.
+      - vdi
+      # Dynamically allocated (static=off) rather than preallocated: the
+      # file grows with what the guest writes. VDI, not VMDK, because
+      # VirtualBox passes the guest's discards on to a VDI only, and
+      # compacts and resizes only a VDI (issue #30).
       - -o
-      - subformat=monolithicSparse
+      - static=off
       - "{{ vm_build_dir }}/{{ vm_name }}/disk.qcow2"
-      - "{{ vm_build_dir }}/{{ vm_name }}/{{ vm_name }}.vmdk"
+      - "{{ vm_build_dir }}/{{ vm_name }}/{{ vm_name }}.vdi"
   when: not _vm_exists
   changed_when: true
 
@@ -142,7 +143,7 @@
       changed_when: true
 
     # --delete-all only removes media VirtualBox managed to register. An
-    # artefact it rejected (a truncated or malformed VMDK, say) is left behind,
+    # artefact it rejected (a truncated or malformed VDI, say) is left behind,
     # so remove the two files this task file created by name. Scoped to exactly
     # those paths -- never the machine folder itself, which may predate us.
     - name: "[{{ vm_name }}] Remove artefacts VirtualBox declined to register"
@@ -150,7 +151,7 @@
         path: "{{ _vm_folder }}/{{ item }}"
         state: absent
       loop:
-        - "{{ vm_name }}.vmdk"
+        - "{{ vm_name }}.vdi"
         - "{{ vm_name }}-seed.iso"
       when: _vm_folder is defined
 
