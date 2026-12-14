@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Added
+
+- `docs/release-tests.md`, "The steps": the check of the VM's disk, for a release that changes the `virtualbox_vm` role: a VDI with discard on and the host I/O cache on; 1 GB of random data written and deleted, measured on the host without and with a snapshot; no port resets beyond those at boot; a VM of the previous release keeps its VMDK. "Not covered yet" points to it. Not yet run. Issue #30.
+
 ### 2026-12-13
 
 #### Added
