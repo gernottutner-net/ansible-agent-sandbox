@@ -5,11 +5,28 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Added
+
+- `docs/release-tests.md`, "The steps": the check of the VM's disk, for a release that changes the `virtualbox_vm` role: a VDI with discard on and the host I/O cache on; 1 GB of random data written and deleted, measured on the host without and with a snapshot; no port resets beyond those at boot; a VM of the previous release keeps its VMDK. "Not covered yet" points to it. Not yet run. Issue #30.
+
+#### Changed
+
+- VDI disks with discard merged into `main` from the branch `vdi-disks`, issue #30, not yet released: new VMs get a VDI, attached with discard, on a SATA controller with the host I/O cache on; VMs created by `v0.16.0` or earlier keep their VMDK. The docs and the release test step are recorded below under the branch. Its first release test is the next release's. `docs/design.md` moves "VDI disks with discard" out of "Possible features" into a chapter of its own, with "The design", "Why the host I/O cache", "What was tested" and "What is open", which gains the release test; "Done would mean" goes, as the issue's "Left before the merge" is done. `docs/virtualbox.md` names `v0.16.0` as the last release with VMDK; `dev/branches.md` lists no branch now. No conflict.
+
 ### 2026-12-13
 
 #### Added
 
+- `docs/design.md`, "VDI disks with discard", "What was tested", and `docs/virtualbox.md`, "VirtualBox 7.0 specifics", 6: what discard does on VirtualBox 7.0.26, measured on throwaway VMs with the host I/O cache on. Data written and deleted goes from the file on the host within seconds, from the base disk and from a snapshot's differencing image alike; data that was in the base when a snapshot was taken comes back only after the snapshot is deleted and the guest trims again after a reboot; `--compact` frees only blocks overwritten with zeros. Debian's cloud image mounts `/` with `discard` and turns on `fstrim.timer`, so the guest needs nothing added. "What is open" loses discard with snapshots and `fstrim` in the guest, and gains how long the cache holds and what the rolling snapshot means for space on the host. Issue #30.
+- VDI disks with discard, on the branch `vdi-disks`, issue #30: `provision` converts Debian's cloud image to a dynamically allocated VDI (`qemu-img convert -O vdi -o static=off`) instead of a `monolithicSparse` VMDK, and attaches it with `--discard=on`, so the guest's discards can free blocks in the file on the host; by VirtualBox's manual, discard, `--compact` and `--resize` work on VDI only. Existing VMs keep their VMDK: `provision` does not touch the disk of a VM that exists, and `destroy` deletes whatever disks a VM has. `docs/virtualbox.md`, "Provisioning" and "VirtualBox 7.0 specifics", `docs/design.md`, "VDI disks with discard", and `docs/release-tests.md`, "Not covered yet", follow. Checked locally: the conversion as the role does it, read by VirtualBox 7.0.26 as a dynamic VDI; not yet on a VM.
 - `docs/release-tests.md`: two observations of the release test of `v0.16.0` become issues: `.cc-writes` in a guarded project's `/work/.claude/`, a new item in "Not covered yet", issue #47; Claude not able to write `.git/config`, the item already there, issue #48.
+
+#### Changed
+
+- `main` merged into `vdi-disks`, issue #30, to bring it up to `v0.16.0`, software per project and packages from contrib. `docs/release-tests.md` and `CHANGES.md` conflicted: the item on software per project in "Not covered yet" goes, as in `main`; the branch's entries stay under `[Unreleased]`, above `[0.16.0]`.
+- VDI disks with discard, issue #30: `provision` creates the SATA controller with the host I/O cache on (`storagectl --hostiocache=on`). With it off, VirtualBox's default, a guest's DISCARD on the VDI can hang for good, VirtualBox issue #897: on the maintainer's working VM, rebuilt with a VDI, the first `sandbox` run lost the disk, and `poweroff` hung until the VM's process was killed. Reproduced on a throwaway VM with many small files written and deleted, in the second round of ten; with the cache on, three runs of ten passed, and the maintainer's working VM, rebuilt again with it, ran `provision`, `sandbox` with three image builds, `changed=0` after, a session and a baseline snapshot without a port reset. `docs/design.md`, "VDI disks with discard", says why and what the cache costs; `docs/virtualbox.md`, "Provisioning" and "VirtualBox 7.0 specifics", 6, and `docs/release-tests.md`, "Not covered yet", follow. Existing VMs keep their controller.
 
 ## [0.16.0] - 2026-12-13 — Software per project and from contrib
 

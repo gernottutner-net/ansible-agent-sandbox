@@ -73,6 +73,11 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Decided](#decided-1)
   - [What was tested](#what-was-tested-5)
   - [What is open](#what-is-open-4)
+- [VDI disks with discard](#vdi-disks-with-discard)
+  - [The design](#the-design)
+  - [Why the host I/O cache](#why-the-host-io-cache)
+  - [What was tested](#what-was-tested-6)
+  - [What is open](#what-is-open-5)
 - [Core and extensions](#core-and-extensions)
 - [Extension points](#extension-points)
 - [Extensions and the security boundary](#extensions-and-the-security-boundary)
@@ -82,7 +87,6 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [An API key for unattended runs](#an-api-key-for-unattended-runs)
   - [Unattended starts](#unattended-starts)
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
-  - [VDI disks with discard](#vdi-disks-with-discard)
   - [A git identity per project](#a-git-identity-per-project)
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
@@ -2089,6 +2093,111 @@ Issue #45.
 
 ---
 
+## VDI disks with discard
+
+Up to `v0.16.0` the role converts Debian's cloud image to a
+`monolithicSparse` VMDK and attaches it with discard off. So blocks the
+guest frees never go back to the host, and the rolling snapshot's
+differencing image holds every block written since the baseline: on the
+maintainer's working VM, 8.6 GB after a week with three image builds,
+while the guest used 10 GB of its disk in all. Removing old image tags,
+or re-baselining, frees nothing on the host. Why VMDK was chosen is not
+recorded.
+
+It changes the core: the `virtualbox_vm` role. Issue #30, built on the
+branch `vdi-disks` and merged into `main`, not yet released; tried on
+throwaway VMs and the maintainer's working VM, not yet in a release
+test.
+
+### The design
+
+New VMs get a VDI disk, converted with
+`qemu-img convert -O vdi -o static=off`, dynamically allocated, and
+attached with `--discard=on`, on a SATA controller with the host I/O
+cache on (`storagectl --hostiocache=on`). By VirtualBox's manual,
+discard and `modifymedium --compact` work on VDI only, and
+`modifymedium --resize`, which refuses VMDK, works on VDI too; the
+resize is not tested here. Existing VMs keep their VMDK and their
+controller: `provision` does not touch the disk of a VM that exists, and
+`destroy` deletes whatever disks a VM has registered. The guest needs
+nothing added: Debian's cloud image mounts `/` with `discard`, so it
+discards as it frees, and turns on `fstrim.timer`, weekly.
+
+### Why the host I/O cache
+
+With it off, VirtualBox's default for SATA, a guest's DISCARD on the VDI
+can hang for good: VirtualBox's thread for asynchronous I/O spins, the
+request never completes, the guest resets the port every 30 seconds and
+in the end loses its disk, and `controlvm poweroff` hangs too, until the
+VM's process is killed. It is VirtualBox's issue #897 on GitHub, open,
+reported for 7.2; on 7.0.26 here it struck the first `sandbox` run of a
+new VM, about four minutes after boot. With the cache on, VirtualBox
+does not use that asynchronous path for the disk at all. What the cache
+costs: writes go through the host's page cache, which takes memory on
+the host, and a host crash can lose writes the guest took as done.
+
+### What was tested
+
+On the maintainer's workstation, 2026-12-13, with `qemu-img` 6.2.0 and
+VirtualBox 7.0.26 on Ubuntu 22.04, and a Debian 13 guest with 4 GB:
+
+- **The conversion.** Debian's cloud image grown to 40G and converted as
+  the role does; VirtualBox reads the file as `VDI`, "dynamic default",
+  40960 MB, 1158 MB on disk after `provision`. Both linters.
+- **The hang, host I/O cache off.** On the maintainer's working VM,
+  rebuilt with a VDI, the first `sandbox` run failed in its first apt
+  task with an I/O error; VirtualBox's log shows a DISCARD that never
+  completed and six port resets, the guest's console `access beyond end
+  of device`. On a throwaway VM it did not come back with a `sandbox`
+  run, 1 GB written and deleted, an apt install, or 5 minutes of
+  parallel writing and deleting with `fstrim`; it did with the pattern of
+  VirtualBox's issue: 5000 small files a round, 60 % of them deleted,
+  while 4 MB files are written beside them. It hung in the second round.
+- **Host I/O cache on.** The same pattern, ten rounds, three times on a
+  new VM: no hang, no port reset. Then the maintainer's working VM,
+  rebuilt again with the change: `provision`, `sandbox` with three image
+  builds, `changed=0` on the second run, its projects restored, a
+  session, a baseline snapshot; no port reset beyond the two at boot.
+  The VDI took 8.06 GB on the host for 6.8 GB used in the guest.
+- **The sizes on the host**, with the cache on. Without a snapshot, 1 GB
+  written and deleted took the VDI from 1.28 GB to 2.35 GB and back to
+  1.28 GB, for a guest using 962 MB; the `discard` mount does it within
+  seconds, `fstrim` catches the rest. After a snapshot, 1 GB written to
+  the differencing image went from it again on deletion, 1.09 GB to
+  18 MB, the base untouched.
+- **Data in the base, deleted after a snapshot.** Frees nothing: the
+  base is read-only while it has a snapshot, and the differencing image
+  does not grow either. Deleting the snapshot, which merges it, does not
+  pass the discards on, and `fstrim` trims nothing more, since ext4
+  trims an area once per mount. After a reboot `fstrim` freed it: 1.82 GB
+  back to 1.28 GB.
+- **`--compact`**, with the VM off. A VDI stores no block written as
+  zeros, so it found nothing after zeros were written. Blocks that held
+  data and were then overwritten with zeros it freed, in under a second:
+  a differencing image from 302 MB to 34 MB, the base from 1.55 GB to
+  1.29 GB.
+
+### What is open
+
+- **The check in docs/release-tests.md** in a release test.
+- **How long the cache holds.** Three runs of the pattern that hung, not
+  weeks of use. Whether the cache brings problems of its own, and what
+  it takes from the host's memory, is not measured.
+- **The rolling snapshot.** What lies in the base before the baseline
+  comes back on the host only after a re-baseline and a reboot of the
+  guest, by the test above; what that means for `take`, and whether the
+  docs should tell users to reboot after a re-baseline, is open.
+- **Existing VMs.** Whether to document a conversion by hand, with the VM
+  off, or leave a rebuild as the way to VDI.
+- **Housekeeping in the README.** What grows on a VM, how to see it and
+  what to do about it is scattered over `docs/virtualbox.md` and the
+  README. A chapter waits for this feature, which decides what removing
+  old image tags or re-baselining frees on the host. Issue #31.
+
+Issue #30.
+
+---
+
 ## Core and extensions
 
 The collection is the **core**: the sandbox as it runs, with no optional
@@ -2709,49 +2818,6 @@ that a `core.fsmonitor` in `/work/.git/config` run by its `git` stays
 inside the sandbox; a hook's decision seen to be dropped; the cost
 measured on the VM; the `.mcp.json` question answered; and a decision
 next to Decision 20.
-
-### VDI disks with discard
-
-The role converts Debian's cloud image to a `monolithicSparse` VMDK and
-attaches it with discard off ([docs/virtualbox.md](virtualbox.md),
-"Provisioning"). So blocks the guest frees never go back to the host, and
-the rolling snapshot's differencing image holds every block written since
-the baseline: on the maintainer's working VM, 8.6 GB after a week with
-three image builds, while the guest used 10 GB of its disk in all.
-Removing old image tags, or re-baselining, frees nothing on the host. Why
-VMDK was chosen is not recorded.
-
-*Planned; nothing is built.* It would change the core: the
-`virtualbox_vm` role.
-
-**The design.** New VMs get a VDI disk, converted with
-`qemu-img convert -O vdi`, attached with `--discard on`, and the guest
-runs `fstrim`. By VirtualBox's manual, discard and
-`modifymedium --compact` work on VDI only, and `modifymedium --resize`,
-which refuses VMDK, works on VDI too; not tested here. Existing VMs keep
-their VMDK.
-
-**What is open:**
-
-- **Discard and snapshots.** Whether a `fstrim` in the guest shrinks a
-  snapshot's differencing image, or only a disk without snapshots, is not
-  known. With the one rolling snapshot that `take` keeps, a VM almost
-  always has one.
-- **`fstrim` in the guest.** Whether Debian's cloud image turns on
-  `fstrim.timer`, or the role has to.
-- **Existing VMs.** Whether to document a conversion by hand, with the VM
-  off, or leave a rebuild as the way to VDI.
-- **Housekeeping in the README.** What grows on a VM, how to see it and
-  what to do about it is scattered over `docs/virtualbox.md` and the
-  README. A chapter waits for this feature, which decides what removing
-  old image tags or re-baselining frees on the host. Issue #31.
-
-Issue #30.
-
-**Done would mean:** a new VM with a VDI disk passing the release tests;
-the host-side size of the base disk and of a differencing image measured
-before and after data was written, deleted and trimmed; `--compact` tried;
-and `docs/virtualbox.md` saying what a user can expect.
 
 ### A git identity per project
 

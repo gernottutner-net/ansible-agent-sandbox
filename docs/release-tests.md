@@ -288,6 +288,21 @@ no change to its `tag`; a project name such as `my--app` fails the run
 before a build. Taken out of the map, the project loses its recipe and
 its line in the launcher, and its image stays.
 
+A release that changes the `virtualbox_vm` role also checks
+[the VM's disk](virtualbox.md#virtualbox-70-specifics) on the new VM of
+step 1: `VBoxManage showvminfo <vm> --machinereadable` names a `.vdi`
+for `SATA-0-0`, with `"SATA-discard-0-0"="on"`, and the VM's `.vbox`
+file has `useHostIOCache="true"` on the SATA controller. Before step 6,
+with no snapshot, 1 GB of random data written in the guest
+(`head -c 1G /dev/urandom > ~/fill && sync`) and deleted again
+(`rm ~/fill && sync`) takes the disk file on the host, measured with
+`du`, up by about that and back down within a minute; after step 6 the
+same holds for the differencing image, and the base does not change.
+VirtualBox's log, `VBox.log` in the machine folder, shows no
+`Port 0 reset` beyond the two of each boot. On the upgrade test's VM,
+built by the previous release, `provision` leaves its VMDK and its
+controller as they are.
+
 ### Afterwards
 
 Delete the snapshot state file by hand, as `docs/virtualbox.md` says, and
@@ -2302,6 +2317,12 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
 
 ## Not covered yet
 
+- VDI disks with discard, merged into `main`: tried on throwaway
+  VMs and the maintainer's working VM, with the sizes on the host
+  measured there, not in a release test
+  ([docs/design.md, "VDI disks with discard"](design.md#vdi-disks-with-discard)).
+  Its check under [The steps](#the-steps), for a release that changes
+  the `virtualbox_vm` role, has not run yet. Issue #30.
 - The shell window with Claude Code in the pane ended by `/exit`: the
   [release test of v0.14.0](#the-shell-beside-claude) ended its sessions
   with `bash` in the pane, or with `tmux kill-session`; `/exit` was

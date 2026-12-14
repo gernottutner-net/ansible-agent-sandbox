@@ -18,7 +18,8 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 
 | Branch          | Feature                                         | Issue | Status |
 |-----------------|-------------------------------------------------|-------|--------|
-| `vdi-disks` | VDI disks with discard: new VMs get a VDI, attached with discard | #30 | in work |
+
+No branch at the moment.
 
 Status, one word:
 
