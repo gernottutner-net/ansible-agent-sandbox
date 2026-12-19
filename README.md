@@ -24,9 +24,15 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 > since autumn 2026, and key developers are reported to have left; Oracle
 > has not announced an end (as of December 2026). The VM is the boundary
 > here, so if security fixes for VirtualBox stop, that boundary weakens
-> over time. This collection is tested on VirtualBox 7.0.26 only, while the
-> newest VirtualBox releases are 7.2. Alternatives are collected in
+> over time. Alternatives are collected in
 > [issue #49](https://github.com/gernottutner-net/ansible-agent-sandbox/issues/49).
+>
+> **For VirtualBox 7.0 they have stopped already.** This collection is
+> tested on 7.0.26 only, the last release of a series that VirtualBox
+> [no longer supports](https://www.virtualbox.org/wiki/Download_Old_Builds)
+> since March 2025; 7.1 followed in March 2026. Only 7.2 is still
+> supported, and it is not tested here yet: `provision` warns on it and
+> goes on.
 
 ---
 
@@ -99,7 +105,8 @@ layers to show which one stops it.
 On the VirtualBox host, which is also where Ansible runs:
 
 - VirtualBox 7.0 with `vboxdrv` loaded, and a host-only interface
-  (`vboxnet0`, `192.168.56.1/24`).
+  (`vboxnet0`, `192.168.56.1/24`). 7.0 gets no security fixes any more;
+  7.2 does, but is not tested here yet.
 - `qemu-img` and `cloud-localds`: `sudo apt install qemu-utils cloud-image-utils`.
 - `ansible-core` 2.17 or newer.
 - An SSH key pair for the VM.

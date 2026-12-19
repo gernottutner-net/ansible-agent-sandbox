@@ -34,8 +34,11 @@ then configure the guest over SSH.
 Developed and tested on an Ubuntu 22.04 host with VirtualBox 7.0.26. Needed
 there, and checked by the provision playbook before it touches anything:
 
-- VirtualBox 7.0, with the `vboxdrv` module loaded. The collection never
-  installs or upgrades VirtualBox.
+- VirtualBox 7.0, with the `vboxdrv` module loaded. VirtualBox no longer
+  supports 7.0, since March 2025, so it gets no security fixes; 7.2, the
+  only supported series, is not tested here yet, and the playbook warns
+  on it and goes on. The collection never installs or upgrades
+  VirtualBox.
 - `qemu-img` and `cloud-localds`:
 
   ```bash

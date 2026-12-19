@@ -14,6 +14,17 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.17.2"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run: the README now says that VirtualBox 7.0, the only
+      series the collection is tested on, has had no support since March
+      2025. This entry stays listed until the next sandbox run, which
+      changes only the stamp.
+
   - version: "0.17.1"
     run: []
     image: false

@@ -5,6 +5,16 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Added
+
+- `meta/updates.yml`: the entry for 0.17.2, with nothing to run. **Action needed on an existing install:** none.
+
+#### Changed
+
+- README, the note at the top and "Requirements", and `docs/virtualbox.md`, "The VirtualBox host": VirtualBox 7.0, the only series the collection is tested on, has had no support and so no security fixes since March 2025, by VirtualBox's list of old builds; 7.1 since March 2026. Only 7.2 is supported, not tested here yet. The note of `v0.17.1` said only that the newest releases are 7.2.
+
 ## [0.17.1] - 2026-12-19 — VirtualBox's uncertain future
 
 ### 2026-12-19
