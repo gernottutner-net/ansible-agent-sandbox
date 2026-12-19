@@ -1,6 +1,6 @@
 # sacVB: a sandbox for agentic coding on VirtualBox
 
-![sacVB, sandbox for agentic coding on VirtualBox: a hooded robot with red eyes sits at a desk behind prison bars, its terminal answering `sudo: not found`, under a "World domination (pending approval)" poster: a disposable VM, rootless Podman and an egress allowlist](docs/images/README_banner.png)
+![sacVB, sandbox for agentic coding on VirtualBox: a hooded robot with red eyes sits at a desk behind prison bars, its terminal answering `sudo: not found`, under a "World domination (pending approval)" poster, beside the line "VirtualBox may not be a course of action worth pursuing.": a disposable VM, rootless Podman and an egress allowlist](docs/images/README_banner.png)
 
 **sacVB** — sandbox for agentic coding on VirtualBox —
 is an Ansible collection, `tutner.agent_sandbox`, for a sandbox for agentic
@@ -19,6 +19,14 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 > from inside the container, the VM is the boundary: nothing in this
 > collection replaces it. Snapshot the VM before a session you do not trust,
 > and roll it back after.
+
+> **VirtualBox's future is in doubt.** Its development has slowed sharply
+> since autumn 2026, and key developers are reported to have left; Oracle
+> has not announced an end (as of December 2026). The VM is the boundary
+> here, so if security fixes for VirtualBox stop, that boundary weakens
+> over time. This collection is tested on VirtualBox 7.0.26 only, while the
+> newest VirtualBox releases are 7.2. Alternatives are collected in
+> [issue #49](https://github.com/gernottutner-net/ansible-agent-sandbox/issues/49).
 
 ---
 
@@ -1595,7 +1603,8 @@ projects and their logins, and from the account Ansible uses; an escape
 from the container lands in a sudo-less account. It does not:
 
 - **stop a kernel exploit.** The container runs on the VM's kernel; the VM
-  is the boundary.
+  is the boundary, and only as good as VirtualBox's security fixes, whose
+  future is in doubt (issue #49).
 - **keep the login unreadable to an escape.** The Claude login is
   long-lived, good for the whole account, and kept in plain files under
   `~/.agentbox/<project>`. After a suspect session: log the sandbox's

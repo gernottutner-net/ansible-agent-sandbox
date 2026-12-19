@@ -5,6 +5,17 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Added
+
+- README: a note at the top, and a line under "What it protects, and what not": VirtualBox's future is in doubt, and with it the security fixes for the boundary between the VM and the host. Its development has slowed sharply since autumn 2026 and key developers are reported to have left; Oracle has not announced an end. Also that the collection is tested on VirtualBox 7.0.26 only, while the newest releases are 7.2. Alternatives: issue #49.
+- `meta/updates.yml`: the entry for 0.17.1, with nothing to run. **Action needed on an existing install:** none.
+
+#### Changed
+
+- `docs/images/README_banner.png`: a new version, with the line "VirtualBox may not be a course of action worth pursuing."; the README's alt text names it.
+
 ## [0.17.0] - 2026-12-19 — VDI disks with discard
 
 ### 2026-12-19

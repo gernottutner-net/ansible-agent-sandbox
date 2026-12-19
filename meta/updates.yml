@@ -14,6 +14,16 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.17.1"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run: the README now says that VirtualBox's future is in
+      doubt, and what that means for the sandbox. This entry stays listed
+      until the next sandbox run, which changes only the stamp.
+
   - version: "0.17.0"
     run: []
     image: false
