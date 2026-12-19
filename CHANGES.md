@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-19 — VirtualBox's uncertain future
+
 ### 2026-12-19
 
 #### Added
