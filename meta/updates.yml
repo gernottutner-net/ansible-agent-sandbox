@@ -14,6 +14,28 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.18.0"
+    run:
+      - playbook: sandbox
+        tags: [agentbox]
+        note: >-
+          writes allowAllUnixSockets: false out in the managed settings,
+          which was the default before; with agentbox_unix_socket_projects
+          set, also those projects' managed settings and the launcher that
+          mounts them. Start the sessions again afterwards
+    image: false
+    variables:
+      - name: agentbox_unix_socket_projects
+        about: >-
+          the projects whose commands may create Unix sockets, which headless
+          LibreOffice needs; empty by default. Read the README, "Unix
+          sockets", first
+    scripts: []
+    note: >-
+      Unix sockets per project: see the README, "Unix sockets". A command in
+      such a project reaches every socket in its container, the session's
+      own inbox included.
+
   - version: "0.17.2"
     run: []
     image: false
