@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-19 — VirtualBox 7.0 is out of support
+
 ### 2026-12-19
 
 #### Added
