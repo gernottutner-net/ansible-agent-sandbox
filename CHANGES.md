@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-19 — Unix sockets per project
+
 ### 2026-12-19
 
 #### Added
