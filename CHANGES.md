@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-19 — VDI disks with discard
+
 ### 2026-12-19
 
 #### Added
