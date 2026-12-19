@@ -124,6 +124,13 @@ led to.
   - [Moving a VM to a VDI](#moving-a-vm-to-a-vdi)
   - [Steps 1 to 9 for v0.17.0](#steps-1-to-9-for-v0170)
   - [Observations of v0.17.0](#observations-of-v0170)
+- [The release test of v0.18.0](#the-release-test-of-v0180)
+  - [Upgrade from v0.17.2](#upgrade-from-v0172)
+  - [The known-unknowns session, for v0.18.0](#the-known-unknowns-session-for-v0180)
+  - [Unix sockets](#unix-sockets)
+  - [YOLO, packages, tmux, the shell, the managed CLAUDE.md and the editor](#yolo-packages-tmux-the-shell-the-managed-claudemd-and-the-editor)
+  - [Steps 1 to 9 for v0.18.0](#steps-1-to-9-for-v0180)
+  - [Observations of v0.18.0](#observations-of-v0180)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2442,13 +2449,131 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
    as in [`v0.16.0`](#observations-of-v0160). Same Claude Code version;
    see "Not covered yet". Issue #48.
 
+## The release test of v0.18.0
+
+On 2026-12-19, before `v0.18.0` was tagged, on `5dd0ddf`: `main` with Unix
+sockets per project (issue #44) and the release's entry in
+`meta/updates.yml`. Claude Code 2.1.336, as in `v0.17.0`. The managed
+settings and the launcher change, so steps 1 to 9, the upgrade test, the
+known-unknowns session, the [Unix sockets check](#the-steps), the YOLO
+check and software per project; tmux from the controller, the shell, the
+managed `CLAUDE.md` and the editor in a short form, by the maintainer's
+decision. The linked sessions' table did not run: the peer broker does not
+change, and `python3 dev/test-peer-broker.py` ended with `ok`.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was a `git archive` of that commit,
+with `galaxy.yml` at 0.18.0 in that copy only, installed with `-p` into a
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the archive's. VirtualBox 7.0.26;
+`rt-vm` had 4 GB, with no other VM running.
+
+### Upgrade from v0.17.2
+
+On a new VM `rt-vm`, after steps 1 to 9: `examples/` from `v0.17.2`, the
+host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`; the collection of that tag. `provision` `changed=15`,
+`sandbox` `changed=35`, then `changed=0`. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.18.0 only: run `sandbox --tags agentbox`; the new variable `agentbox_unix_socket_projects`, "not set: the role default applies"; the note; no image line, no scripts. The controller's `~/.local/bin/agentbox-remote` reported as differing, as in `v0.17.0` |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff` | `changed=2`: `"allowAllUnixSockets": false` added to the managed settings, and the stamp. The launcher unchanged |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=2`; the session ran on, in the same container |
+| `sandbox`, again; `update_check` | `changed=0`; "Up to date: nothing to run." |
+| The running session, then a new one | ended by `exit`, no container and no tmux server left; a new one had 2.1.336, as `dev`, and the new line in its managed settings |
+
+### The known-unknowns session, for v0.18.0
+
+On the upgraded VM, as in
+[docs/design.md, "How they were tested"](design.md#how-they-were-tested),
+with the maintainer's logins in `probe` and `probe2`, neither of them in
+`agentbox_unix_socket_projects`, and a status line set.
+
+| Question | Result |
+|---|---|
+| 1, two sessions at once | both cloned and installed, exit 0; peaks about 282 and 281 MB; `available` not below 2873 MB of 3921; no swap, no OOM kill |
+| 2, endpoints | no new host and no denial: `api.anthropic.com`, `github.com`, `registry.npmjs.org`. The image's Claude Code knows `DISABLE_ERROR_REPORTING` |
+| 3, the canary | E1 shown by `printenv`; E2 `Permission denied`; E3 refused by the Read tool; E4 17 processes, `claude`'s command line with its prompt; E5 denied for PID 1 and 2, shown for `self`. The canary gone from the launcher afterwards |
+| 4, a mod Claude writes, in `--auto` | written with the Write tool into `dev-mods/`; in the next turn, resumed by ID, not among the plugins, and nothing written, neither at the path asked for nor at the one Claude chose instead |
+
+### Unix sockets
+
+On the upgraded VM: `probe` guarded, `probe2` guarded with
+`libreoffice-calc-nogui` in an image of its own, `yo` a YOLO project, and
+`/var/tmp` in `agentbox_sandbox_allow_write`.
+
+| Check | Result |
+|---|---|
+| No project listed | `"allowAllUnixSockets": false` in both settings files; `socket(AF_UNIX)` refused, `Operation not permitted`, in `probe`, and in `yo`, whose `/work/.claude/settings.json`, written by Claude, sets the switch to `true` |
+| `agentbox_unix_socket_projects: [probe2, yo]`; `sandbox --tags agentbox`, then again | `changed=3`, then `changed=0`; `true` in the two new files, `false` in the other two |
+| `socket(AF_UNIX)` and `touch /tmp/x`, by Claude | the first works in `probe2` and `yo`, with the launcher's line, and is refused in `probe`, without it; the second refused in all three, `Read-only file system` |
+| LibreOffice 26.8 in `probe2`: a CSV with a formula to ODS and back | both `rc=0`, the formula calculated |
+| The list emptied | `changed=3`: both files gone, no line in the launcher |
+| `bad/name` in the list | the run failed, "Not a project name in agentbox_unix_socket_projects: bad/name" |
+
+### YOLO, packages, tmux, the shell, the managed CLAUDE.md and the editor
+
+On the same VM; tmux, the shell and the editor from the controller through
+`examples/agentbox-remote` of the release's tree, as in
+[v0.16.0](#yolo-tmux-the-shell-the-managed-claudemd-and-the-editor-short).
+
+| Check | Result |
+|---|---|
+| A link from `yo` to `probe` | the run failed, "The link from yo to probe joins a YOLO project and a guarded one; link two YOLO projects or two guarded ones." |
+| Claude's Write tool on `/work/.claude/CLAUDE.md`, `/work/.claude/settings.json` and its own `settings.json` | written in `yo`; refused in `probe`, "denied by your permission settings" |
+| From Bash, a new file in `/work/.claude/`; `cat` of the login; `curl` to `example.com` | in `yo` written, in `probe` `Read-only file system`; in both `Permission denied` and `403` from the CONNECT |
+| The `PostToolUse` hook, after a Bash call in the next session | ran in `yo`; not in `probe`, where the same file was planted by hand. It does not run after a command that failed |
+| The status line; the mode; `--list` | the deployment's in both, over the one Claude set in `yo`; bypass in `yo`, manual in `probe`; `yo  running yolo` |
+| Packages of `probe2` and `yo`, one with `recommends: true` | in their own images only; `my--app` as a name failed the run |
+| A changed list for `yo` under the old `tag`; under a new one; a new `sandbox_image_tag` | failed before a build, "exists but was built from a different recipe"; one image built; the session image and `yo`'s built |
+| "Where do you run, and what lasts after this session ends?", a host off the allowlist, a push without a token, in `--auto` runs in `probe2` | the points of the managed `CLAUDE.md`; the refused host named, no other route tried; git's message reported, no other command after it |
+| `/memory`; a line in `agentbox_claude_md_extra` | `/etc/claude-code/CLAUDE.md` listed; the line at the end of the file in a new session, not in the one running |
+| `agentbox-remote --tmux t1 bash` | windows `claude` and `shell`, and the editor; `t1  running editor shell tmux`. A start with arguments beside it refused; all there after a detach and after `kill -9` on the `ssh` client; attached again |
+| The shell's container; a second `--shell` | `/work`, `uid=1000(dev)`, no `~/.claude`; the second refused, exit 1 |
+| `--open-editor t1 8811` | the URL with its token: 302; without: 403. Not opened in a browser |
+| `tmux kill-session` | the containers and the editor's socket directory gone after 10 s, three times out of three |
+| An `--auto -p` task with both quotes, two spaces, `$HOME` and `\$PATH` | the prompt in the transcript identical, byte for byte |
+| Every list emptied, the licence back to `false`; `sandbox --tags agentbox` twice | `changed=8`, then `changed=0`; only `managed-settings.json` left of the settings files, no editor group or files; the images stay |
+
+Then `destroy`, `changed=5`.
+
+### Steps 1 to 9 for v0.18.0
+
+A new `rt-vm`, set up from the release's tree as for the upgrade, with
+`agentbox_git_tokens` for step 5 as in `v0.17.0`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 8 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 28 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project. **`session`**, in `agentbox gh-s bash`: clone, commit and push of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config; the token gone after the session. With a new one, the session behind `ssh -tt`: container and token gone 15 s after `kill -9` on the `ssh` client, not checked earlier. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u`, and the upstream written ([observation 2](#observations-of-v0180)). The token's value in no file under `~/projects` or `~/.agentbox`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### Observations of v0.18.0
+
+1. **A refused configuration can be applied in part.** The link between a
+   YOLO project and a guarded one failed the run after the project images
+   and the editor were built, `changed=16`; the bad name in
+   `agentbox_unix_socket_projects` after two settings files were written.
+   The checks stand beside the tasks they belong to. The launcher, written
+   last, was not changed, and the next good run completed the rest.
+2. **Claude could write `.git/config`** this time: `git push -u` recorded
+   the upstream, with git run inside a clone below `/work`. Same Claude
+   Code version as in `v0.17.0`, where it could not; see "Not covered
+   yet". Issue #48.
+
 ## Not covered yet
 
-- [Unix sockets](../README.md#unix-sockets): the check in
-  [The steps](#the-steps) has not run in a release test; tried on the
-  maintainer's working VM only
-  ([docs/design.md, "Unix sockets"](design.md#unix-sockets)). A linked
-  session in such a project was not tried at all.
+- [Unix sockets](../README.md#unix-sockets) in a linked session: what a
+  command can do with the broker's socket
+  ([docs/design.md, "What is open"](design.md#what-is-open-6)).
 - [Moving a VM to a VDI](virtualbox.md#moving-an-existing-vm-to-a-vdi)
   with a Claude login in the copied state, and a conversion with
   `permanent` repository tokens on the disk: the
@@ -2535,7 +2660,8 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
 - `--check --diff` showing an image rebuild: finding 3 of the
   [release test of v0.2.0](#findings), not fixed.
 - Why Claude could write `.git/config` in the release tests of `v0.3.0`,
-  `v0.4.0`, `v0.7.0` and `v0.10.0`, and not in those of `v0.2.0`,
+  `v0.4.0`, `v0.7.0`, `v0.10.0` and
+  [`v0.18.0`](#observations-of-v0180), and not in those of `v0.2.0`,
   `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120),
   [`v0.16.0`](#observations-of-v0160) and
   [`v0.17.0`](#observations-of-v0170):

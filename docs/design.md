@@ -2221,8 +2221,9 @@ The commands Claude runs cannot create a Unix domain socket: on Linux,
 Claude Code's sandbox refuses `socket(AF_UNIX, …)` with a seccomp filter.
 Some tools need one, headless LibreOffice among them. The inventory names
 the projects whose commands may, in `agentbox_unix_socket_projects`;
-without it, no project's may ([Decisions](#decisions) 27). Issue #44. Not
-yet release-tested.
+without it, no project's may ([Decisions](#decisions) 27). Issue #44.
+Release-tested with
+[v0.18.0](release-tests.md#unix-sockets).
 
 ### The pieces
 
@@ -2521,7 +2522,9 @@ where 5 was tested as recorded there; 1 to 4 on 2026-12-07 in the
 [release test of v0.12.0](release-tests.md#the-known-unknowns-session-with-a-status-line),
 with a status line set; 1 to 4 on 2026-12-11 in the
 [release test of v0.13.0](release-tests.md#the-known-unknowns-session-with-21336-again),
-with the managed `CLAUDE.md` loaded. The plan, for
+with the managed `CLAUDE.md` loaded; 1 to 4 on 2026-12-19 in the
+[release test of v0.18.0](release-tests.md#the-known-unknowns-session-for-v0180),
+the same answers. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
 Each test is its own `--auto` run in a scratch project, with a
