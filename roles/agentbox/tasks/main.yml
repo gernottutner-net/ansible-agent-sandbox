@@ -236,6 +236,55 @@
     state: absent
   when: agentbox_yolo_projects | length == 0
 
+- name: Check the projects with Unix sockets
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+    fail_msg: "Not a project name in agentbox_unix_socket_projects: {{ item }}"
+    quiet: true
+  loop: "{{ agentbox_unix_socket_projects }}"
+
+# The same template again, with allowAllUnixSockets on: one file for guarded
+# projects and one for YOLO projects, each only when a project needs it. The
+# launcher mounts them for those projects only.
+- name: Write the managed settings for projects with Unix sockets
+  ansible.builtin.template:
+    src: managed-settings.json.j2
+    dest: "{{ agentbox_sockets_managed_settings_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: python3 -m json.tool %s
+  vars:
+    _agentbox_unix_sockets: true
+  when: agentbox_unix_socket_projects | difference(agentbox_yolo_projects) | length > 0
+
+- name: Remove the managed settings for projects with Unix sockets when there are none
+  ansible.builtin.file:
+    path: "{{ agentbox_sockets_managed_settings_path }}"
+    state: absent
+  when: agentbox_unix_socket_projects | difference(agentbox_yolo_projects) | length == 0
+
+- name: Write the managed settings for YOLO projects with Unix sockets
+  ansible.builtin.template:
+    src: managed-settings.json.j2
+    dest: "{{ agentbox_yolo_sockets_managed_settings_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: python3 -m json.tool %s
+  vars:
+    _agentbox_yolo: true
+    _agentbox_unix_sockets: true
+  when: agentbox_unix_socket_projects | intersect(agentbox_yolo_projects) | length > 0
+
+- name: Remove the managed settings for YOLO projects with Unix sockets when there are none
+  ansible.builtin.file:
+    path: "{{ agentbox_yolo_sockets_managed_settings_path }}"
+    state: absent
+  when: agentbox_unix_socket_projects | intersect(agentbox_yolo_projects) | length == 0
+
 # Beside the managed settings, and like them not in the image.
 - name: Write the managed CLAUDE.md
   ansible.builtin.template:

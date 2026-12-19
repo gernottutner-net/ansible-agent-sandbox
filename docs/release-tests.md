@@ -261,6 +261,25 @@ sandboxed command (`Read-only file system`), and the hook does not run.
 Taken off
 the list, `sandbox` removes `/etc/agentbox/managed-settings-yolo.json`.
 
+A release that changes the managed settings, the launcher, Claude Code's
+version or [Unix sockets](../README.md#unix-sockets) also checks them, with
+`--auto -p` runs. Switch off, with no project listed: every file
+`/etc/agentbox/managed-settings*.json` has `"allowAllUnixSockets": false`,
+and a command Claude runs gets `Operation not permitted` from
+`python3 -c 'import socket; socket.socket(socket.AF_UNIX)'`, in a guarded
+project, and in a YOLO project whose `/work/.claude/settings.json` sets
+`sandbox.network.allowAllUnixSockets` to `true`. Switch on, with a guarded
+and a YOLO project in `agentbox_unix_socket_projects`, and `/var/tmp` in
+`agentbox_sandbox_allow_write`: the launcher prints the line on Unix
+sockets for these two only, the command succeeds in both and is still
+refused in a third project, and `touch /tmp/x` fails. In one of the two,
+with `libreoffice-calc-nogui` in `agentbox_project_packages`,
+`soffice --headless --convert-to ods` run in `/var/tmp` converts a CSV with
+a formula, and the ODS converted back has the result. The next run is
+`changed=0`. Taken off the list, `sandbox` removes
+`/etc/agentbox/managed-settings-sockets.json` and
+`/etc/agentbox/managed-settings-yolo-sockets.json`.
+
 A release that changes the session image's Containerfile template or
 [packages from contrib](../README.md#packages-from-contrib) also checks
 them: `agentbox_apt_components: [main, contrib]` with
@@ -2425,6 +2444,11 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
 
 ## Not covered yet
 
+- [Unix sockets](../README.md#unix-sockets): the check in
+  [The steps](#the-steps) has not run in a release test; tried on the
+  maintainer's working VM only
+  ([docs/design.md, "Unix sockets"](design.md#unix-sockets)). A linked
+  session in such a project was not tried at all.
 - [Moving a VM to a VDI](virtualbox.md#moving-an-existing-vm-to-a-vdi)
   with a Claude login in the copied state, and a conversion with
   `permanent` repository tokens on the disk: the

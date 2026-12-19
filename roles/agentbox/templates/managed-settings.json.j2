@@ -46,9 +46,18 @@
   too, as the launcher's start is. The statusLine from
   agentbox_claude_status_line is rendered here too, and wins over one the
   agent sets.
+
+  allowAllUnixSockets is written in every file, false unless
+  _agentbox_unix_sockets is set: on Linux, Claude Code's seccomp filter
+  refuses socket(AF_UNIX) to the commands, and this is its only switch. With
+  it set, rendered for the projects in agentbox_unix_socket_projects, to
+  agentbox_sockets_managed_settings_path, and for those that are YOLO
+  projects too to agentbox_yolo_sockets_managed_settings_path. Nothing else
+  in the two differs from the files above.
 #}
 {% set cfg = agentbox_claude_config_dir %}
 {% set yolo = _agentbox_yolo | default(false) | bool %}
+{% set unix_sockets = _agentbox_unix_sockets | default(false) | bool %}
 {% set settings = {
   'sandbox': {
     'enabled': true,
@@ -63,6 +72,7 @@
       'allowedDomains': _agentbox_sandbox_domains,
       'strictAllowlist': true,
       'allowManagedDomainsOnly': true,
+      'allowAllUnixSockets': unix_sockets,
     },
     'credentials': {
       'files': [

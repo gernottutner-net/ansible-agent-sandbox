@@ -57,6 +57,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [The editor](#the-editor)
   - [Autonomous mode](#autonomous-mode)
   - [YOLO projects](#yolo-projects)
+  - [Unix sockets](#unix-sockets)
   - [Logging in](#logging-in)
   - [Getting a project in](#getting-a-project-in)
   - [Browsing the agent's files](#browsing-the-agents-files)
@@ -282,8 +283,9 @@ playbooks of your own needed. Then adapt it:
   image's packages, for every project or for one
   ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
-  credentials there, optionally a [status line](#a-status-line), and
-  [YOLO projects](#yolo-projects).
+  credentials there, optionally a [status line](#a-status-line),
+  [YOLO projects](#yolo-projects), and projects with
+  [Unix sockets](#unix-sockets).
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
@@ -295,7 +297,7 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -928,6 +930,50 @@ in the same session. Commands Claude runs can write in `/work/.claude/` in
 a YOLO project too; in a guarded one they find it read-only. What was
 tested: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
 
+### Unix sockets
+
+The commands Claude runs cannot create Unix domain sockets: Claude Code's
+sandbox refuses them, with `Operation not permitted`. A tool that needs one
+fails, sometimes without a message, as headless LibreOffice does. Name the
+projects whose commands may in `group_vars/agent_sandbox.yml`. LibreOffice
+also needs `/var/tmp` writable, which `agentbox_sandbox_allow_write` opens
+for every project:
+
+```yaml
+agentbox_unix_socket_projects:
+  - reports
+
+agentbox_sandbox_allow_write:
+  - "/home/{{ agentbox_image_user }}/.npm"
+  - /var/tmp
+```
+
+Then apply them, and start the project's session again:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags agentbox
+```
+
+A session in such a project says so as it starts:
+
+```text
+agentbox: Unix sockets: the commands Claude runs may create and reach them in this container
+```
+
+LibreOffice itself comes with [software for one project](#software-for-one-project).
+Leave `/tmp` out of `agentbox_sandbox_allow_write`: it holds the sockets of
+Claude Code's proxy.
+
+**What it costs:** Claude Code's switch is all or nothing, so a command in
+such a project reaches every socket in its container. One is the session's
+own inbox: a command can send the session a message, and start a turn with
+it when the session is idle. Claude is told that such a message comes from
+another session and not from you, and the permissions, the sandbox and
+Squid hold as before. In a [linked](#agent-intercom) session, a command also
+reaches the broker's socket. A project not on the list cannot turn the
+switch on itself, a [YOLO project](#yolo-projects) included. What was
+tested: [docs/design.md, "Unix sockets"](docs/design.md#unix-sockets).
+
 ### Logging in
 
 The first session in a project asks for the Claude login: open the URL it
@@ -1125,7 +1171,9 @@ it off or widen it. For the commands Claude runs:
   `agentbox_sandbox_allow_write`, never to Claude Code's settings or the
   project's `.claude/`;
 - they cannot read the login;
-- they reach only the hosts on `egress_allowlist`, the same list as Squid.
+- they reach only the hosts on `egress_allowlist`, the same list as Squid;
+- they cannot create Unix sockets, except in a project listed for it
+  ([Unix sockets](#unix-sockets)).
 
 No hook or mod loads unless it comes from the managed settings, which
 define none: not the user's, not a project's or a plugin's, and not a mod

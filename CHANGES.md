@@ -5,6 +5,22 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Added
+
+- Unix sockets per project, issue #44: `agentbox_unix_socket_projects`, empty by default, names the projects whose commands may create Unix sockets, which Claude Code's sandbox otherwise refuses and headless LibreOffice needs. They get managed settings of their own, `/etc/agentbox/managed-settings-sockets.json` or, for a YOLO project, `/etc/agentbox/managed-settings-yolo-sockets.json`, the same as the others but for `allowAllUnixSockets: true`; the launcher mounts them and says so at the start. With no project listed, the launcher renders as before. README, "Unix sockets", new; the examples show the variable, and `/var/tmp` in `agentbox_sandbox_allow_write`, commented. **Action needed on an existing install:** `sandbox --tags agentbox`, then start the sessions again.
+- `docs/design.md`, "Unix sockets", a chapter of its own, moved out of "Possible features": the pieces, what it gives up, what was tested on the maintainer's working VM, and what is open. Found there: a command that can reach the session's own inbox, `cc-socks/<n>.sock`, can send it a message without a token and start a turn in an idle session, marked as from another session; `socketpair()` works with the switch off; a YOLO project's agent cannot turn the switch on in its own settings.
+- `docs/release-tests.md`: the check of Unix sockets, switch off and on, in "The steps"; not yet run, so also in "Not covered yet".
+
+#### Changed
+
+- The managed settings write `allowAllUnixSockets: false` out for every project not in `agentbox_unix_socket_projects`; before, the key was left out and Claude Code's default, the same, applied.
+
+#### Decisions
+
+- Unix sockets are opened per project, not for the whole deployment: `docs/design.md`, "Decisions" 27.
+
 ## [0.17.2] - 2026-12-19 — VirtualBox 7.0 is out of support
 
 ### 2026-12-19

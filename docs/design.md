@@ -78,6 +78,11 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Why the host I/O cache](#why-the-host-io-cache)
   - [What was tested](#what-was-tested-6)
   - [What is open](#what-is-open-5)
+- [Unix sockets](#unix-sockets)
+  - [The pieces](#the-pieces-5)
+  - [What it gives up](#what-it-gives-up-1)
+  - [What was tested](#what-was-tested-7)
+  - [What is open](#what-is-open-6)
 - [Core and extensions](#core-and-extensions)
 - [Extension points](#extension-points)
 - [Extensions and the security boundary](#extensions-and-the-security-boundary)
@@ -90,7 +95,6 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A git identity per project](#a-git-identity-per-project)
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
-  - [Unix sockets in the sandbox](#unix-sockets-in-the-sandbox)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -484,6 +488,8 @@ open; without one, both are rejected.
   ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
   For the projects in `agentbox_yolo_projects`, a second file with the
   agent's own harness open ([YOLO projects](#yolo-projects)).
+  `allowAllUnixSockets` is `false`, except in the files for the projects
+  in `agentbox_unix_socket_projects` ([Unix sockets](#unix-sockets)).
   None of it is in the image, so policy and allowlist changes need no
   rebuild. The reasoning is in [Decisions](#decisions) 13 and 14.
 - **The launcher**, `/usr/local/bin/agentbox`, described under
@@ -590,6 +596,9 @@ settings; empty, they render as before. See the README, "A status line".
 whose agent may change its own harness; empty, the launcher works as
 before and there is no second managed settings file. See
 [YOLO projects](#yolo-projects).
+`agentbox_unix_socket_projects`, commented out in the example, names the
+projects whose commands may create Unix sockets; empty, no project's may.
+See [Unix sockets](#unix-sockets).
 
 Notes on the allowlist:
 
@@ -1343,7 +1352,7 @@ directions.
 - **The session's side is `socat`,** already in the image, between Claude
   Code and the socket: a stdio MCP server, with the broker speaking MCP
   itself. So the image does not change. Local MCP servers run outside
-  Claude Code's sandbox, so `allowAllUnixSockets` stays off.
+  Claude Code's sandbox, so a link does not need `allowAllUnixSockets`.
 - **Waking a session.** An ordinary MCP server only answers when Claude
   calls it. The broker also declares `claude/channel`, a Claude Code
   research preview, and its events start a turn in the running session.
@@ -1387,8 +1396,9 @@ directions.
   in a session sees the socket, but `socket(AF_UNIX)` fails with
   `Operation not permitted`. That filter is optional in Claude Code, and
   this collection does not install it, nor can the role check it without a
-  login. The broker enforces every rule regardless, so at worst a command
-  gets what the session's tool has.
+  login. A project in `agentbox_unix_socket_projects` runs without it
+  ([Unix sockets](#unix-sockets)). The broker enforces every rule
+  regardless, so at worst a command gets what the session's tool has.
 - **A research preview on the critical path.** Flags and protocol may
   change. `--channels` takes only plugins on an allowlist, so a channel of
   our own needs the development flag, which shows a dialog at every start
@@ -2202,6 +2212,103 @@ playbooks do not convert a disk.
   and when, is under [What was tested](#what-was-tested-6). Issue #31.
 
 Issue #30.
+
+---
+
+## Unix sockets
+
+The commands Claude runs cannot create a Unix domain socket: on Linux,
+Claude Code's sandbox refuses `socket(AF_UNIX, …)` with a seccomp filter.
+Some tools need one, headless LibreOffice among them. The inventory names
+the projects whose commands may, in `agentbox_unix_socket_projects`;
+without it, no project's may ([Decisions](#decisions) 27). Issue #44. Not
+yet release-tested.
+
+### The pieces
+
+```yaml
+agentbox_unix_socket_projects:
+  - reports
+agentbox_sandbox_allow_write:
+  - /var/tmp      # for LibreOffice's pipe; for every project
+```
+
+- **The switch is Claude Code's,** `sandbox.network.allowAllUnixSockets`,
+  all or nothing: the list of socket paths, `allowUnixSockets`, works on
+  macOS only. The role writes it in every managed settings file, `false`
+  unless the file is for the projects listed.
+- **Managed settings of their own** for those projects, from the same
+  template, root-owned and mounted read-only in place of the others:
+  `/etc/agentbox/managed-settings-sockets.json`, and
+  `/etc/agentbox/managed-settings-yolo-sockets.json` for a project that is
+  a [YOLO project](#yolo-projects) too. Each differs from its counterpart
+  in that one value. The role writes the files that a project needs and
+  removes the others.
+- **The launcher** mounts the file for the project and says so at the
+  start. With no project listed, it renders as before.
+- **`/var/tmp` is a separate setting,** `agentbox_sandbox_allow_write`, and
+  applies to every project; it is in the container's own layer and goes
+  with `--rm`. LibreOffice needs a writable `/tmp` or `/var/tmp` for its
+  pipe and ignores `TMPDIR` for it: without one, it stops with
+  `ERROR: no valid pipe path found.` Not `/tmp`, which holds the sockets of
+  Claude Code's proxy.
+
+### What it gives up
+
+A command in such a project reaches every socket that listens in its
+container. Those are Claude Code's own:
+
+| Socket | Listener | What a command gets |
+|---|---|---|
+| `/tmp/claude-http-<id>.sock` | `socat` → Claude Code's HTTP proxy on localhost | the allowlist it already passes through |
+| `/tmp/srt-mux-<n>-0.sock` | `claude`, likely the sandbox's proxy multiplexer | likely the same |
+| `/work/.agentbox-tmp/cc-socks/<n>.sock` | `claude`, its inbox for messages between sessions | a message into the running session |
+
+- **The inbox takes a message from any command,** with or without the token
+  Claude Code puts in the command's environment, and a message starts a
+  turn in an idle session. Claude is told that it comes from another Claude
+  session, not from the user, and that it grants nothing: no approval of a
+  prompt, no change of settings. That is guidance to a model, not a
+  control. The permissions, the inner sandbox and Squid hold as before.
+- **The broker's socket,** in a session linked by
+  [Agent Intercom](#agent-intercom): the seccomp filter no longer keeps
+  commands off it. The broker checks every message as before, so a command
+  gets what the session's `send` tool has
+  ([What a link costs](#what-a-link-costs)).
+
+No Docker, Podman, D-Bus or agent socket is mounted in a session.
+
+### What was tested
+
+On the maintainer's working VM, on 2026-12-19, with the working tree after
+`v0.17.2` installed apart ([dev/testing.md](../dev/testing.md)), Claude
+Code 2.1.336. Not a release test.
+
+| Test | Result |
+|---|---|
+| `sandbox --tags agentbox`, then again | `changed=5`, then `changed=0` |
+| A YOLO project on the list, with `/var/tmp` writable: LibreOffice (`libreoffice-calc-nogui`) in an `--auto -p` run, a CSV with two formulas to ODS and back to CSV | both conversions `rc=0`, the formulas calculated; `touch /tmp/x` refused, `Read-only file system` |
+| A guarded project not on the list: `socket(AF_UNIX)`, a connection to each of the three sockets | `Operation not permitted`, for all; `socketpair()` works |
+| The same project on the list | all succeed; `/tmp` still read-only |
+| A command sending the session's inbox a message during a turn, without the token | reached the session in that turn, as a message from another Claude session |
+| A background command doing so 45 s later, with the token, the session idle, in manual mode | a new turn started and the message was answered, nobody typing |
+| A YOLO project not on the list, whose agent set `allowAllUnixSockets: true` in its user, project and local settings | the three files written; `socket(AF_UNIX)` still refused, in that session and in a new one |
+| The same files, the project guarded | still refused |
+
+Before, on 2026-12-12, on the same VM with the switch set by hand, a
+recalculate-and-compare check over 116 formula cells passed in LibreOffice
+26.8; the bootstrap variable `OSL_SOCKET_PATH` was no way around `/var/tmp`,
+tried with LibreOffice 7.3 under `bubblewrap`.
+
+### What is open
+
+- **A linked session in a project on the list**: what a command can do with
+  the broker's socket is read from its code, not tried.
+- **`/tmp` in `agentbox_sandbox_allow_write`.** Whether a command could then
+  remove or replace the two proxy sockets is not tried.
+- **Other tools.** Which common ones need Unix sockets (a local PostgreSQL
+  or MySQL, headless browsers, gpg-agent, tmux inside the sandbox), and
+  which get by with `socketpair()`, which the filter allows.
 
 ---
 
@@ -3081,78 +3188,6 @@ Issue #36.
 `--tmux` shell window each showing the branch in a repository; Claude's
 Bash tool unaffected; the release tests covering it.
 
-### Unix sockets in the sandbox
-
-The commands Claude runs cannot create a Unix domain socket: on Linux,
-Claude Code's sandbox refuses `socket(AF_UNIX, …)` with a seccomp filter.
-Its only switch is `sandbox.network.allowAllUnixSockets`, all or nothing;
-the list of socket paths, `allowUnixSockets`, works on macOS only. The
-managed settings set neither, so the default `false` applies.
-
-*Planned; nothing is built.* It would change the core: a variable in the
-`agentbox` role and the managed settings, and, per project, the launcher.
-
-**What was found.** Headless LibreOffice 26.8 (`libreoffice-calc-nogui`,
-`python3-uno`), tried on 2026-12-12 on the maintainer's working VM in a
-project with software of its own:
-
-- `soffice` needs a writable `/tmp` or `/var/tmp` for its pipe and
-  ignores `TMPDIR` for it: without one, it stops with
-  `ERROR: no valid pipe path found.` The bootstrap variable
-  `OSL_SOCKET_PATH` did not help, tried with LibreOffice 7.3 under
-  `bubblewrap`.
-- The pipe is a Unix socket: with a writable `/var/tmp`, `soffice` still
-  quits without a message.
-- With `/var/tmp` in `agentbox_sandbox_allow_write` and
-  `allowAllUnixSockets: true` added to the managed settings by hand,
-  `/tmp` stayed read-only for commands, a CSV → ODS conversion worked,
-  and a recalculate-and-compare check over 116 formula cells passed.
-
-The sockets that listen in a session container, all Claude Code's, seen
-the same day:
-
-| Socket | Listener |
-|---|---|
-| `/tmp/claude-http-<id>.sock` | `socat` → Claude Code's HTTP proxy on localhost |
-| `/tmp/srt-mux-<n>-0.sock` | `claude`, likely the sandbox's proxy multiplexer |
-| `/work/.agentbox-tmp/cc-socks/<n>.sock` | `claude`, its socket for messages between sessions |
-
-No Docker, Podman, D-Bus or agent socket is mounted. The two proxy
-sockets lead to the allowlist commands already pass through. With
-[Agent Intercom](#agent-intercom) links, the broker's socket is reachable
-too; the broker checks every message, but the seccomp filter is what now
-keeps commands off it.
-
-**What is open:**
-
-- **The scope.** One variable for the whole deployment, off by default,
-  with `false` written explicitly while off; or a setting per project,
-  which needs managed settings per project and the launcher choosing
-  them, alongside the YOLO projects' file.
-- **What `cc-socks/<n>.sock` accepts.** Whether a command could send the
-  running session a message, or start a turn with one.
-- **A YOLO project's own settings.** Whether its agent can set
-  `allowAllUnixSockets` in its own `settings.json`, which the YOLO
-  settings let it edit. Claude Code's docs say only that a repository's
-  `true` is ignored under the managed settings this collection writes.
-- **`/tmp` in `agentbox_sandbox_allow_write`.** The container's `/tmp`
-  holds the two proxy sockets above; whether a command could then remove
-  or replace them is not tried. `/var/tmp` was enough for LibreOffice.
-- **Other tools.** Which common ones need Unix sockets (a local
-  PostgreSQL or MySQL, headless browsers, gpg-agent, tmux inside the
-  sandbox), and which get by with `socketpair()`, if the filter allows
-  that.
-
-Issue #44.
-
-**Done would mean:** headless LibreOffice converting and recalculating
-in a session from settings the role writes, not from a hand edit; the
-switch off by default, with `false` in the managed settings;
-`examples/group_vars/agent_sandbox.yml` showing the switch and `/var/tmp`
-in `agentbox_sandbox_allow_write`, commented, with LibreOffice as the
-reason and a note to leave `/tmp` out; the release tests covering the
-switch, on and off.
-
 ---
 
 ## Why not bare metal
@@ -3577,3 +3612,12 @@ decision that is revised keeps its number and says so.
     hook or a mod runs outside the inner sandbox with the login readable.
     No link to a guarded project, which a YOLO session could otherwise
     steer. In the core for the reason of Decisions 18 and 19.
+27. **Unix sockets are opened per project, not for the deployment**
+    ([Unix sockets](#unix-sockets)). Claude Code's switch is all or
+    nothing, and the filter it turns off is what keeps commands off the
+    session's own inbox and the broker's socket. One tool in one project
+    needs it, so every other project keeps the filter. The price is
+    managed settings in up to four files, all from one template, with the
+    launcher choosing. `false` is written out in the others. `/var/tmp`
+    stays a setting for every project: it is the container's own layer, and
+    nothing of Claude Code's is in it. Issue #44 (decided 2026-12-19).

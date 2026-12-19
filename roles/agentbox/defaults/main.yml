@@ -149,6 +149,20 @@ agentbox_managed_settings_target: /etc/claude-code/managed-settings.json
 agentbox_yolo_projects: []
 agentbox_yolo_managed_settings_path: /etc/agentbox/managed-settings-yolo.json
 
+# Projects whose commands may create Unix domain sockets, which Claude Code's
+# sandbox otherwise refuses: headless LibreOffice needs one. On Linux the
+# switch is all or nothing, so such a command reaches every socket in its
+# container. These projects get managed settings of their own, the same but
+# for allowAllUnixSockets, in the first file below, or in the second when they
+# are in agentbox_yolo_projects too. A file no project needs is removed. See
+# the README, "Unix sockets".
+#
+#   agentbox_unix_socket_projects:
+#     - reports
+agentbox_unix_socket_projects: []
+agentbox_sockets_managed_settings_path: /etc/agentbox/managed-settings-sockets.json
+agentbox_yolo_sockets_managed_settings_path: /etc/agentbox/managed-settings-yolo-sockets.json
+
 # A managed CLAUDE.md that tells every session's agent where it runs: the
 # container, what lasts, the inner sandbox, the allowlist, the tokens. Written
 # on the host, owned by root, and mounted read-only into every session at

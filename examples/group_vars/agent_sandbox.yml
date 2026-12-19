@@ -98,6 +98,8 @@ agentbox_auto_claude_env:
 # npm's cache. Without it, npm install fails in the sandbox on ~/.npm/_cacache.
 agentbox_sandbox_allow_write:
   - "/home/{{ agentbox_image_user }}/.npm"
+  # - /var/tmp   # headless LibreOffice's pipe, with agentbox_unix_socket_projects
+  #              # below. Not /tmp: it holds the sockets of Claude Code's proxy.
 
 # Agent Intercom: sessions that talk to each other. Off without links. A link means the two
 # projects trust each other, and costs telemetry in those sessions: read the
@@ -112,6 +114,12 @@ agentbox_sandbox_allow_write:
 # the README, "YOLO projects", first.
 # agentbox_yolo_projects:
 #   - playground
+
+# Projects whose commands may create Unix sockets, which Claude Code's sandbox
+# otherwise refuses. Headless LibreOffice needs it, and /var/tmp in
+# agentbox_sandbox_allow_write above. Read the README, "Unix sockets", first.
+# agentbox_unix_socket_projects:
+#   - reports
 
 # ---- agentbox --tmux ----------------------------------------------------------
 # A second tmux window, "shell": agentbox --shell, a shell in a container of

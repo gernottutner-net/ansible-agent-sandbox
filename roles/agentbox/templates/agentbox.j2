@@ -58,6 +58,11 @@
 # change its own settings, hooks and mods, and claude starts in bypass mode,
 # interactive too. The inner sandbox stays on. See README.md, "YOLO projects".
 {% endif %}
+{% if agentbox_unix_socket_projects %}
+# The commands Claude runs may create Unix sockets in these projects, which
+# get managed settings of their own, the same but for that switch:
+# {{ agentbox_unix_socket_projects | unique | sort | join(', ') }}. See README.md, "Unix sockets".
+{% endif %}
 # See README.md, "The launcher" and "Sessions that outlive the connection",
 # and docs/design.md, "The launcher contract" and "Repository tokens".
 set -eu
@@ -417,6 +422,20 @@ if [ -n "$yolo" ]; then
         set -- claude --dangerously-skip-permissions
     fi
 fi
+{% endif %}
+{% if agentbox_unix_socket_projects %}
+
+# A project whose commands may create Unix sockets: the same managed settings
+# with that switch on.
+case $project in
+{%   for name in agentbox_unix_socket_projects | unique | sort %}
+    {{ name | quote }})
+        settings={{ (agentbox_yolo_sockets_managed_settings_path if name in agentbox_yolo_projects
+                     else agentbox_sockets_managed_settings_path) | quote }}
+        echo "agentbox: Unix sockets: the commands Claude runs may create and reach them in this container" >&2
+        ;;
+{%   endfor %}
+esac
 {% endif %}
 
 {% if agentbox_project_packages %}
