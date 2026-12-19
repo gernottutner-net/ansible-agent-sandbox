@@ -19,6 +19,9 @@ then configure the guest over SSH.
   - [Re-baselining](#re-baselining)
   - [Behaviour notes](#behaviour-notes)
 - [Destroying a VM](#destroying-a-vm)
+- [Moving an existing VM to a VDI](#moving-an-existing-vm-to-a-vdi)
+  - [Rebuild it](#rebuild-it)
+  - [Convert its disk](#convert-its-disk)
 - [Why two NICs](#why-two-nics)
 - [VirtualBox 7.0 specifics](#virtualbox-70-specifics)
 - [KVM conflict](#kvm-conflict)
@@ -257,6 +260,121 @@ folder and the build artefacts go last. It asks before each VM (skip with
 snapshot state file next to your inventory: delete
 `state/<host>-snapshot.yml` by hand if the VM is not coming back.
 
+## Moving an existing VM to a VDI
+
+A VM created by `v0.16.0` or earlier keeps its VMDK, which only grows
+([VirtualBox 7.0 specifics](#virtualbox-70-specifics), 6). It works as
+before, so moving is a choice, not part of the update. Two ways, both
+with `v0.17.0` or later installed:
+
+- **[Rebuild it](#rebuild-it)**, the recommended way: a new VM from the
+  playbooks, with the projects copied over.
+- **[Convert its disk](#convert-its-disk)**: the VM stays as it is, with
+  everything on it, and only its snapshots go.
+
+Both were tried on a test VM built by `v0.16.0`
+([release test of v0.17.0](release-tests.md#moving-a-vm-to-a-vdi)), with a
+project and a file in Claude Code's state directory, not with a real
+Claude login or repository tokens on it.
+
+End every session first. In the commands, `sandbox-vm` is the VM's
+inventory name, and for `ssh` a `Host` entry in your `~/.ssh/config` for
+the account Ansible uses.
+
+### Rebuild it
+
+`destroy` deletes the VM with its projects, logins, tokens and snapshots,
+so copy out first what is to stay. The archive holds the projects and
+Claude Code's state, the Claude logins among it: treat it as a secret.
+The repository tokens are left out, since `git_token` writes them again.
+Anything else you keep on the VM by hand needs a copy of its own.
+
+```bash
+# 1. Projects and Claude Code's state, into a file only you can read
+( umask 077; ssh sandbox-vm 'sudo tar -C /home/agent -czf - projects .agentbox' > sandbox-vm-agent.tar.gz )
+tar -tzf sandbox-vm-agent.tar.gz > /dev/null && echo "the archive is readable"
+```
+
+Go on only if the archive is readable.
+
+```bash
+# 2. The old VM goes, a new one with a VDI comes; destroy asks first
+ansible-playbook tutner.agent_sandbox.destroy --limit sandbox-vm
+ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
+ansible-playbook tutner.agent_sandbox.sandbox --limit sandbox-vm
+```
+
+The new VM has a new SSH host key. If `ssh` refuses it, remove the old
+one, by the name or address `ssh` complains about:
+`ssh-keygen -R <name or address>`.
+
+```bash
+# 3. Projects and state back
+ssh sandbox-vm 'sudo tar -C /home/agent -xzpf -' < sandbox-vm-agent.tar.gz
+```
+
+Then run `git_token` for each project with
+[repository tokens](../README.md#repository-tokens), check a project in a
+session, take a new [baseline](#snapshots), and delete the archive.
+
+### Convert its disk
+
+The snapshots belong to the old disk and have to go; the VM's current
+state stays. The host needs room for a second copy of the disk. Back up
+what matters first, with step 1 of [Rebuild it](#rebuild-it).
+
+```bash
+# 1. Shut the VM down
+VBoxManage controlvm sandbox-vm acpipowerbutton
+while VBoxManage list runningvms | grep -q '"sandbox-vm"'; do sleep 2; done
+
+# 2. List its snapshots
+ansible-playbook tutner.agent_sandbox.snapshot --limit sandbox-vm
+```
+
+Delete each one listed; its image is merged into the disk:
+
+```bash
+ansible-playbook tutner.agent_sandbox.snapshot --limit sandbox-vm \
+  -e snapshot_action=delete -e snapshot_name=<name>
+```
+
+With no snapshot left, copy the disk and put the copy in its place. The
+host I/O cache is not optional: with it off, a discard can hang the disk
+for good. Write `--name SATA --hostiocache on` with spaces: VirtualBox
+7.0.26 refuses the form with `=` here, "Too few parameters".
+
+```bash
+# 3. The disk as a VDI, beside the old one
+disk="$(VBoxManage showvminfo sandbox-vm --machinereadable | sed -n 's/^"SATA-0-0"="\(.*\)"$/\1/p')"
+echo "$disk"     # ends in .vmdk, and is not under Snapshots/
+VBoxManage clonemedium disk "$disk" "${disk%.vmdk}.vdi" --format=VDI
+
+# 4. Host I/O cache on, the VDI in the old disk's place
+VBoxManage storagectl sandbox-vm --name SATA --hostiocache on &&
+VBoxManage storageattach sandbox-vm --storagectl=SATA --port=0 --device=0 \
+  --type=hdd --nonrotational=on --discard=on --medium="${disk%.vmdk}.vdi"
+grep -o 'useHostIOCache="[a-z]*"' "${disk%.vmdk}.vbox"
+```
+
+Go on only if the last line says `useHostIOCache="true"`.
+
+```bash
+# 5. Start it; trim what was copied but is free in the guest
+ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
+ssh sandbox-vm 'sudo fstrim -v /'
+```
+
+Check a project in a session. The old disk is untouched until you delete
+it, in the same shell:
+
+```bash
+# 6. The old disk goes
+VBoxManage closemedium disk "$disk" --delete
+```
+
+Then take a new [baseline](#snapshots).
+
 ## Why two NICs
 
 - **NIC1, NAT:** the way out (apt, npm, the model API). Always `10.0.2.15`
@@ -330,6 +448,8 @@ Verified against 7.0.26:
 
    VMs created by `v0.16.0` or earlier have a `monolithicSparse` VMDK,
    which only grows, and the host I/O cache off; `provision` keeps both.
+   [Moving an existing VM to a VDI](#moving-an-existing-vm-to-a-vdi) says
+   how to change that.
 7. `unregistervm --delete` plus a `closemedium dvd … --delete` for the seed
    ISO, not `--delete-all`. `--delete-all` fails as soon as the seed ISO is
    referenced more than once, by the current state and a snapshot, as on

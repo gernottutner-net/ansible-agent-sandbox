@@ -5,6 +5,14 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Added
+
+- `docs/virtualbox.md`, "Moving an existing VM to a VDI", new: a rebuild with the projects and Claude Code's state copied over, or a conversion of the disk by hand, which drops the snapshots. Both tried with the chapter's own commands on VMs built by `v0.16.0`; the first try found that VirtualBox 7.0.26 refuses `storagectl --name=SATA --hostiocache=on`, "Too few parameters", and takes the form with spaces. `docs/design.md`, "VDI disks with discard", "What is open", loses existing VMs; `docs/release-tests.md`, "Not covered yet", gains a move with a Claude login or repository tokens on the VM. Issue #30.
+- `docs/release-tests.md`: the release test of `v0.17.0`, on `7bcbc60` with the release's entry in `meta/updates.yml`. The upgrade test from `v0.16.0`, where `provision` left the VMDK and the controller as they were and `sandbox` changed only the stamp; the first run of the check of the VM's disk, 1 GB written and deleted gone from the host within 10 seconds, from the base disk and from a snapshot's differencing image; steps 1 to 9. Only the `virtualbox_vm` role changes, so no checks of the launcher, the managed settings, the image or the editor, and no known-unknowns session. Two observations, none a finding: a newer Debian image downloaded, `.git/config` not writable for Claude again. "Not covered yet" loses VDI disks with discard; `docs/design.md`, "VDI disks with discard", says it is release-tested, and "What is open" loses the check. Issue #30.
+- `meta/updates.yml`: the entry for 0.17.0, the first with nothing to run: existing VMs keep their VMDK, and the note points to the chapter on moving one. `update_check` lists it until the next `sandbox` run, which changes only the stamp. **Action needed on an existing install:** none.
+
 ### 2026-12-14
 
 #### Added

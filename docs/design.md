@@ -2104,10 +2104,10 @@ while the guest used 10 GB of its disk in all. Removing old image tags,
 or re-baselining, frees nothing on the host. Why VMDK was chosen is not
 recorded.
 
-It changes the core: the `virtualbox_vm` role. Issue #30, built on the
-branch `vdi-disks` and merged into `main`, not yet released; tried on
-throwaway VMs and the maintainer's working VM, not yet in a release
-test.
+It changes the core: the `virtualbox_vm` role. Issue #30, in the
+collection since `v0.17.0`; tried on throwaway VMs and the maintainer's
+working VM, and checked in the
+[release test of v0.17.0](release-tests.md#the-vms-disk).
 
 ### The design
 
@@ -2177,9 +2177,18 @@ VirtualBox 7.0.26 on Ubuntu 22.04, and a Debian 13 guest with 4 GB:
   a differencing image from 302 MB to 34 MB, the base from 1.55 GB to
   1.29 GB.
 
+The [release test of v0.17.0](release-tests.md#the-vms-disk) repeated the
+sizes with 1 GB written and deleted, without and with a snapshot, with
+the same result, and the upgrade: `provision` left the VMDK and the
+controller of a VM built by `v0.16.0` as they were.
+
+Existing VMs: a rebuild and a conversion by hand are both documented, in
+[docs/virtualbox.md, "Moving an existing VM to a VDI"](virtualbox.md#moving-an-existing-vm-to-a-vdi),
+after [a test of both](release-tests.md#moving-a-vm-to-a-vdi). The
+playbooks do not convert a disk.
+
 ### What is open
 
-- **The check in docs/release-tests.md** in a release test.
 - **How long the cache holds.** Three runs of the pattern that hung, not
   weeks of use. Whether the cache brings problems of its own, and what
   it takes from the host's memory, is not measured.
@@ -2187,12 +2196,10 @@ VirtualBox 7.0.26 on Ubuntu 22.04, and a Debian 13 guest with 4 GB:
   comes back on the host only after a re-baseline and a reboot of the
   guest, by the test above; what that means for `take`, and whether the
   docs should tell users to reboot after a re-baseline, is open.
-- **Existing VMs.** Whether to document a conversion by hand, with the VM
-  off, or leave a rebuild as the way to VDI.
 - **Housekeeping in the README.** What grows on a VM, how to see it and
   what to do about it is scattered over `docs/virtualbox.md` and the
-  README. A chapter waits for this feature, which decides what removing
-  old image tags or re-baselining frees on the host. Issue #31.
+  README. A chapter waited for this feature; what comes back on the host,
+  and when, is under [What was tested](#what-was-tested-6). Issue #31.
 
 Issue #30.
 

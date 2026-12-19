@@ -14,6 +14,19 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.17.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run on an existing VM. New VMs get a VDI disk that gives
+      freed blocks back to the host; a VM created by an earlier release
+      keeps its VMDK. To move it to a VDI, by a rebuild or by converting
+      its disk, see docs/virtualbox.md, "Moving an existing VM to a VDI".
+      This entry stays listed until the next sandbox run, which changes
+      only the stamp.
+
   - version: "0.16.0"
     run:
       - playbook: sandbox

@@ -118,6 +118,12 @@ led to.
   - [YOLO, tmux, the shell, the managed CLAUDE.md and the editor, short](#yolo-tmux-the-shell-the-managed-claudemd-and-the-editor-short)
   - [Steps 1 to 9 for v0.16.0](#steps-1-to-9-for-v0160)
   - [Observations of v0.16.0](#observations-of-v0160)
+- [The release test of v0.17.0](#the-release-test-of-v0170)
+  - [Upgrade from v0.16.0](#upgrade-from-v0160)
+  - [The VM's disk](#the-vms-disk)
+  - [Moving a VM to a VDI](#moving-a-vm-to-a-vdi)
+  - [Steps 1 to 9 for v0.17.0](#steps-1-to-9-for-v0170)
+  - [Observations of v0.17.0](#observations-of-v0170)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2315,14 +2321,114 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
    `v0.15.0`: the VS Code server's download over the VM's NAT, faster
    this time.
 
+## The release test of v0.17.0
+
+On 2026-12-19, before `v0.17.0` was tagged, on `7bcbc60`: `main` with VDI
+disks with discard (issue #30), with the release's entry in
+`meta/updates.yml`, uncommitted then and in the commit that records this
+run. Claude Code 2.1.336, as in `v0.16.0`. Only the `virtualbox_vm` role
+changes, so the upgrade test, steps 1 to 9 and
+[the check of the VM's disk](#the-steps); no check of the launcher, the
+managed settings, the image, the editor or the linked sessions, and no
+known-unknowns session: none of what they test changes.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was that tree, with `galaxy.yml`
+at 0.17.0 in the installed copy only, installed with `-p` into a scratch
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the working tree's. VirtualBox
+7.0.26; `rt-vm` had 4 GB, with no other VM running.
+
+### Upgrade from v0.16.0
+
+On a new VM `rt-vm`: `examples/` from `v0.16.0`, checked with `diff -r`,
+the host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`; the collection installed at the tag from a local
+clone, its roles, playbooks and `meta/` identical to it. `provision`
+`changed=17`, in 2 min 49 s ([observation 1](#observations-of-v0170)),
+`sandbox` `changed=35`, in 3 min 3 s, then `changed=0`. Its disk was a
+VMDK, with discard and the host I/O cache off. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.17.0: its note, "Nothing to run on an existing VM", which got its pointer to the chapter on moving a VM after this run; no playbook, no variables, no image line, no scripts. The controller's `~/.local/bin/agentbox-remote` reported as differing, as in `v0.16.0` |
+| `snapshot` take `pre-update` | `changed=5` |
+| `provision` | `changed=0`; the disk still the same VMDK image, discard off, the controller's host I/O cache off, the VM not restarted |
+| `sandbox --check --diff` | `changed=1`: the stamp only |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=1`, the stamp; the session ran on, in the same container. A first try ran without the session, a quoting slip in the test's own script; `pre-update` restored, then again with it |
+| `sandbox`, again | `changed=0` |
+| `update_check` | "Up to date: nothing to run." |
+| The running session, then a new one | the running one ended by `exit`: no container, no tmux server. A new `agentbox pre bash` had 2.1.336, as `dev` |
+| `destroy`, on the running VM with its VMDK and one snapshot | `changed=5`; no VM, no registered disk or DVD, no machine folder; the state file deleted by hand |
+
+### The VM's disk
+
+On the new VM of step 1, as [The steps](#the-steps) say. Sizes are the
+space the files take on the host, in units of 10^9 and 10^6 bytes.
+
+| Check | Result |
+|---|---|
+| The disk and the controller | `rt-vm.vdi` at `SATA-0-0`, "dynamic default", 40960 MB; `"SATA-discard-0-0"="on"`; `useHostIOCache="true"` |
+| 1 GB of random data, no snapshot | 3.98 GB before, 5.05 GB with it, 3.98 GB again 10 s after its deletion, for 3.2 GB used in the guest |
+| The same after step 6, with the snapshot `base` | the differencing image 40 MB before, 1.11 GB with it, 42 MB 10 s after its deletion, 43 MB after a minute; the base unchanged |
+| `VBox.log` | two `Port 0 reset` in each of the four logs kept, those of the boot; no ATA or I/O error in the guest's kernel log at the end |
+
+### Moving a VM to a VDI
+
+Both ways of
+[docs/virtualbox.md, "Moving an existing VM to a VDI"](virtualbox.md#moving-an-existing-vm-to-a-vdi),
+with the command blocks taken from the draft of that chapter, the VM's
+name filled in and `destroy` with `-e destroy_confirm=yes`. Each
+conversion on a new `rt-vm` built by `v0.16.0`, with a project holding a
+Git repository, a marker file in its Claude Code state, the snapshots
+`base` and `rolling`, a change to the project after each, and 1 GB
+written and deleted between them. No Claude login and no repository
+tokens on it.
+
+| Check | Result |
+|---|---|
+| Convert, first try | `storagectl … --name=SATA --hostiocache=on` refused, "Too few parameters"; the next command attached the VDI with discard on and the cache off. With `--name SATA --hostiocache on` it works. The chapter now has that form, attaches the disk only after it succeeded, and has the cache checked before the VM starts |
+| Convert, the corrected blocks on another new VM | both snapshots deleted, the recorded baseline empty after it; discard on, `useHostIOCache="true"`; the VM started with `provision`; the project, its commit, the changes after each snapshot and the marker there, writable in a session |
+| Its size on the host | the VMDK 6.04 GB, the VDI 6.21 GB as copied, 3.74 GB after `fstrim`; 1 GB written and deleted: 4.81 GB, then 3.74 GB |
+| After it | the VMDK deleted and no longer registered; `sandbox` `changed=1`, the stamp, then `changed=0`; a new baseline taken and recorded; two port resets, those of the boot |
+| Rebuild, on the VM of the first try | the archive readable, mode 600; `destroy` `changed=5`, `provision` `changed=15`, `sandbox` `changed=35`; `ssh` refused the new host key until `ssh-keygen -R`; project, commit, marker, owners and dates as before, writable in a session; a VDI with discard and the cache on; `sandbox` `changed=0` |
+
+### Steps 1 to 9 for v0.17.0
+
+A new `rt-vm`, from `examples/` of the release's tree, checked with
+`diff -r`, the host renamed, its own address (`.30`), MACs and a new key,
+and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
+`v0.16.0`, from a `pass`-backed credential helper on the controller.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 9 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 17 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, "gh-s: github.com (host, session)" and "gh-p: github.com (host, permanent)", no token prefix in either log. **`session`, in `agentbox gh-s bash`**, running a script: clone, commit, push and `git push --delete` of a branch; the only credential settings from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted `ro`, a write refused; the token gone after the session. With a new `session` token, the session started behind `ssh -tt`: after `kill -9` on the `ssh` client, container and token gone at the first check, after 2 s. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login in `agentbox gh-p`): clone, a branch, commit, `git push -u` and the branch's deletion, every command exit 0; the upstream not written ([observation 2](#observations-of-v0170)); the token's value in no file under `~/projects` or `~/.agentbox`, nor in the output. `remove` gave `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; `~/projects`, `~/.agentbox` and `~/.agentbox-tokens` left empty, after the two projects' directories were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | in 8 s on the running VM with two snapshots, `base` and `pre-session`: `changed=5`. No VM, no registered disk or DVD, no machine folder, no build artefacts of `rt-vm`; the base image cache stays. The state file then deleted by hand |
+
+### Observations of v0.17.0
+
+1. **Two more changes in `v0.16.0`'s `provision`**, `changed=17` against
+   15: the checksum list and the base image were downloaded again, since
+   Debian had published a newer image than the cached one. As built; not
+   a finding.
+2. **Claude could not write `.git/config`** again: `git push -u` printed
+   `could not write config file .git/config: Device or resource busy`,
+   as in [`v0.16.0`](#observations-of-v0160). Same Claude Code version;
+   see "Not covered yet". Issue #48.
+
 ## Not covered yet
 
-- VDI disks with discard, merged into `main`: tried on throwaway
-  VMs and the maintainer's working VM, with the sizes on the host
-  measured there, not in a release test
-  ([docs/design.md, "VDI disks with discard"](design.md#vdi-disks-with-discard)).
-  Its check under [The steps](#the-steps), for a release that changes
-  the `virtualbox_vm` role, has not run yet. Issue #30.
+- [Moving a VM to a VDI](virtualbox.md#moving-an-existing-vm-to-a-vdi)
+  with a Claude login in the copied state, and a conversion with
+  `permanent` repository tokens on the disk: the
+  [release test of v0.17.0](#moving-a-vm-to-a-vdi) had neither.
 - The shell window with Claude Code in the pane ended by `/exit`: the
   [release test of v0.14.0](#the-shell-beside-claude) ended its sessions
   with `bash` in the pane, or with `tmux kill-session`; `/exit` was
@@ -2406,8 +2512,9 @@ and `vm_memory_mb: 4096`, with `agentbox_git_tokens` for step 5 as in
   [release test of v0.2.0](#findings), not fixed.
 - Why Claude could write `.git/config` in the release tests of `v0.3.0`,
   `v0.4.0`, `v0.7.0` and `v0.10.0`, and not in those of `v0.2.0`,
-  `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120) and
-  [`v0.16.0`](#observations-of-v0160):
+  `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120),
+  [`v0.16.0`](#observations-of-v0160) and
+  [`v0.17.0`](#observations-of-v0170):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
