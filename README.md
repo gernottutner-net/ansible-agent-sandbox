@@ -62,6 +62,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [Getting a project in](#getting-a-project-in)
   - [Browsing the agent's files](#browsing-the-agents-files)
   - [Repository tokens](#repository-tokens)
+  - [Signed commits](#signed-commits)
   - [Claude Code's own sandbox](#claude-codes-own-sandbox)
   - [A status line](#a-status-line)
   - [The managed CLAUDE.md](#the-managed-claudemd)
@@ -1157,6 +1158,66 @@ tool would hide it from git as well. So the token's scope is what limits
 a misled agent, not its secrecy: a token
 that can push can push the project anywhere it reaches. Why, and what was
 weighed, is in [docs/design.md, "Repository tokens"](docs/design.md#repository-tokens).
+
+### Signed commits
+
+A session has no signing key, and should not get one: every command
+Claude runs could read it, and a key that signs as you would vouch for
+whatever the agent wrote. Sign on the controller instead, after review.
+The agent's commits leave the VM as a git bundle, a plain file, and you
+make the one signed commit that lands on your branch, in your own clone,
+with your own key. The agent needs no token that can push.
+
+Not tested yet: this is the way it is meant to work
+([docs/design.md, "Signed commits"](docs/design.md#signed-commits)).
+
+1. In the project's shell on the VM, bundle the branch, with what your
+   `main` already has left out:
+
+   ```bash
+   agentbox myproj bash
+   git bundle create /work/feature-x.bundle origin/main..feature-x   # inside, in /work
+   exit
+   ```
+
+2. On the controller, with the project mounted as in
+   [Browsing the agent's files](#browsing-the-agents-files), and in your
+   own clone of the repository, cloned once from the remote:
+
+   ```bash
+   git switch main && git pull --ff-only
+   git bundle verify ~/mnt/myproj/feature-x.bundle
+   git fetch ~/mnt/myproj/feature-x.bundle feature-x:refs/remotes/agent/feature-x
+   git diff main...agent/feature-x        # the review
+   git merge --squash agent/feature-x
+   git commit -S
+   git push origin main
+   rm ~/mnt/myproj/feature-x.bundle
+   ```
+
+`git commit -S` needs signing set up in your git (`gpg.format`,
+`user.signingKey`); on GitHub, the public key goes to your account as a
+*Signing Key*, and a ruleset on `main` with *Require signed commits*
+refuses what you did not sign.
+
+- **Never run git in the mounted project.** `/work/.git` is the agent's:
+  its config can name a program for git to run (`gpg.ssh.program`,
+  `core.fsmonitor`, `core.sshCommand`), and its hooks are scripts. On
+  the controller they would run as you, beside your key. If git refuses
+  the mount as "dubious ownership", that refusal is the protection: do
+  not add the mount to `safe.directory`. A bundle is data only:
+  fetching from it reads none of the agent's settings.
+- **`git bundle verify`** fails if your clone lacks the commits the bundle
+  builds on, for example when the session's `origin/main` is newer than
+  yours: `git pull` first. A branch whose base is not on the remote at all
+  fails too, and should.
+- **Squash, not merge.** A merge brings the agent's commits along
+  unsigned, and *Require signed commits* refuses them.
+- **A project that started in the sandbox** has no base on the remote yet:
+  bundle it all with `git bundle create /work/myproj.bundle --all`, and
+  clone that (`git clone ~/mnt/myproj/myproj.bundle myproj`). Then the
+  whole history is for review, or a squash into one signed first commit,
+  before it goes to a remote.
 
 ### Claude Code's own sandbox
 

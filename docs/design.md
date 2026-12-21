@@ -93,6 +93,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Unattended starts](#unattended-starts)
   - [Tools the agent writes for itself](#tools-the-agent-writes-for-itself)
   - [A git identity per project](#a-git-identity-per-project)
+  - [Signed commits](#signed-commits)
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
 - [Why not bare metal](#why-not-bare-metal)
@@ -2980,7 +2981,9 @@ may read it.
   that a commit from VS Code carries the same identity.
 - **A project without an entry and without a default:** as today, or a
   line at the start that says so.
-- **Signing commits** is out of scope: it would need a key in the session.
+- **Signing commits** stays out of the session: it would need a key
+  there. They are signed on the controller instead, after review
+  ([Signed commits](#signed-commits)).
 
 Issue #32.
 
@@ -2988,6 +2991,58 @@ Issue #32.
 editor, with the inventory's identity and no `git config` by hand; a
 repository's own `user.email` winning; `git config --global` refused; the
 release tests covering it.
+
+### Signed commits
+
+A session cannot sign a commit: it has no key. A remote that requires
+signed commits, or a maintainer who signs what lands on `main`, needs a
+way to get the agent's work signed.
+
+*Nothing to build:* a way of working, in the README,
+["Signed commits"](../README.md#signed-commits). Not tested.
+
+**What was weighed:**
+
+| Way | What the signature says | Why not, or why |
+|---|---|---|
+| A key per project, generated on the VM and mounted read-only like a `permanent` token | "made in this project's sandbox" | Every command Claude runs can read it: a Read deny would hide it from git too, as with the tokens ([Findings on the VM](#findings-on-the-vm) 3). Registered on the maintainer's forge account, its holder makes commits shown as verified for that account in every repository. Needs `openssh-client` in the image. |
+| An ssh-agent on the VM, its socket mounted | the same | The key cannot be copied, but any command signs anything while the session runs; and the socket needs the project in `agentbox_unix_socket_projects`, which opens every socket in the container ([Unix sockets](#unix-sockets)). |
+| Merging on the forge's web page | the forge's own key, not the maintainer's | A merge commit brings the agent's commits along unsigned. |
+| Signing on the controller, after review | "reviewed and approved by the maintainer" | Chosen: no key in the session, and the signature means what a signature on `main` should. |
+
+**The design.** The agent's branch leaves the VM as a git bundle, made in
+`agentbox <project> bash`, and reaches the controller over the project's
+SFTP mount ([Browsing the agent's files](../README.md#browsing-the-agents-files)).
+The maintainer fetches it into a clone of their own, cloned from the
+remote, reviews it, squashes it into one commit, signs that and pushes it.
+
+- **No git in the mounted repository.** `/work/.git` is written by the
+  agent; its config can name programs for git to run, and its hooks are
+  scripts. On the controller they would run as the maintainer. Fetching
+  from a bundle reads none of that.
+- **The base comes from the remote.** The bundle carries only the commits
+  past the session's `origin/main`; `git bundle verify` fails if the
+  clone lacks those it builds on, so the agent cannot slip in a different
+  history beneath its branch.
+- **Squash.** With *Require signed commits* on the branch, the agent's
+  unsigned commits cannot come along.
+- **No push token for the agent.** It needs a read token for a private
+  repository, or none for a public one; the forge needs no bypass for it.
+
+**What is open:**
+
+- **Untried end to end:** bundle, mount, fetch, squash, signed push.
+- **The sshfs mount's ownership:** whether git calls it "dubious
+  ownership", with which mount options.
+- **The session's `origin/main`:** a stale one makes a bigger bundle, a
+  newer one than the clone's a failed `verify`. Which is common in
+  practice.
+- **A project that started in the sandbox,** bundled with `--all`: a
+  history the maintainer has to review whole.
+
+**Done would mean:** the workflow run once on the VM against a test
+repository with *Require signed commits*: the signed commit accepted, an
+unsigned merge refused, and the README's commands copied as they stand.
 
 ### A managed CLAUDE.md for every session
 
