@@ -1053,6 +1053,13 @@ account Ansible uses.
   the directory is its `/work`. So do an application's temporary files,
   such as LibreOffice's `.~lock.<name>#`, which `git status` and the agent
   see while the file is open.
+- Do not run git, or a build or test script, in the mount. The scripts
+  are the agent's, and so is `/work/.git`: git runs programs its config
+  names (`core.fsmonitor`, `core.sshCommand`, `gpg.ssh.program`) and its
+  hooks, and on the controller they would run as you. If git refuses the
+  mount as "dubious ownership", leave it so: do not add it to
+  `safe.directory`. Review and sign in a clone of your own, from the
+  remote.
 - Mounting all of `/home/agent` also shows `~/.agentbox` (Claude Code's
   logins) and `~/.agentbox-tokens` (the
   [repository tokens](#repository-tokens)) on the controller; mount a

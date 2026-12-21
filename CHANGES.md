@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-21
+
+#### Added
+
+- README, "Browsing the agent's files": no git, build or test script in the mounted project, since its scripts, `.git/config` and hooks are the agent's and would run as you on the controller; "dubious ownership" left as it is; review and sign in a clone of your own.
+
 ## [0.18.0] - 2026-12-19 — Unix sockets per project
 
 ### 2026-12-19
