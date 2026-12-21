@@ -5,12 +5,6 @@ level.
 
 ## [Unreleased]
 
-### 2026-12-21
-
-#### Added
-
-- README, "Signed commits": the agent's branch leaves the VM as a git bundle over the project's SFTP mount, and the maintainer reviews, squashes and signs it on the controller, with no key in the session and no push token for the agent; never git in the mounted repository. Not tested yet. `docs/design.md`, "Signed commits", under "Possible features": the ways weighed (a key per project, an ssh-agent socket, the forge's merge button) and what is open; "A git identity per project" points there. `docs/release-tests.md`, "Not covered yet", lists it.
-
 ## [0.18.0] - 2026-12-19 — Unix sockets per project
 
 ### 2026-12-19

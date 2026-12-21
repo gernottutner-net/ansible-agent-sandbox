@@ -2571,9 +2571,6 @@ A new `rt-vm`, set up from the release's tree as for the upgrade, with
 
 ## Not covered yet
 
-- [Signed commits](../README.md#signed-commits), signed on the controller
-  from a bundle: never run
-  ([docs/design.md, "Signed commits"](design.md#signed-commits)).
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
   command can do with the broker's socket
   ([docs/design.md, "What is open"](design.md#what-is-open-6)).
