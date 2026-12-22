@@ -95,6 +95,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A git identity per project](#a-git-identity-per-project)
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
+  - [SSH from a session](#ssh-from-a-session)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -3190,6 +3191,59 @@ Issue #36.
 **Done would mean:** an SSH login as `agent`, `agentbox --shell` and the
 `--tmux` shell window each showing the branch in a repository; Claude's
 Bash tool unaffected; the release tests covering it.
+
+### SSH from a session
+
+A session cannot reach a host over SSH. Squid passes HTTP(S) only, the
+nftables rule leaves `agent` no direct path
+([`egress_proxy`](#egress_proxy-default-deny-with-exceptions)), and no key
+is in the container ([Secrets, honestly](#secrets-honestly)). Putting the
+host on `egress_allowlist` is not enough either: Debian's stock
+`http_access deny CONNECT !SSL_ports` comes before the collection's
+include, so a `CONNECT host:22` would get a 403. That follows from the
+stock configuration; it has not been tried.
+
+*Planned; nothing is built.* It would change the core: SSH would be a
+second way out for data next to HTTPS, so it would stay off by default and
+be allowed per host.
+
+**Three ways, none tried:**
+
+- **A tunnel through Squid.** A rule allowing `CONNECT` to port 22 for
+  listed hosts only, placed before the stock `SSL_ports` deny; an SSH
+  client and a `ProxyCommand` that speaks HTTP CONNECT in the image
+  (`nc -X connect`, or `socat`); a key in the session, best one limited
+  to that host with a forced command in its `authorized_keys`.
+- **An ssh-agent socket instead of a key.** An agent on the VM, its socket
+  passed into the container, so the key never enters it. The agent signs
+  whatever the session asks it to. `agentbox_unix_socket_projects` only
+  lets commands create sockets inside the sandbox; passing one in from the
+  VM does not exist.
+- **SSH outside the sandbox.** The session prepares a script or a playbook
+  in `/work`, and the account Ansible uses, or the controller, runs it.
+  This needs no change to the core and keeps the boundary as it is.
+
+**What is open:**
+
+- **Whether it is needed at all,** or the third way covers the cases.
+- **Changing the stock order.** The role now only comments out one stock
+  line and asserts that its include is the first allow left. A rule before
+  the `SSL_ports` deny means editing more of the stock `squid.conf`, and a
+  new assertion for it.
+- **Claude Code's own proxy.** Under Claude Code's sandbox, commands reach
+  Squid through Claude Code's proxy, which gets the same list. Whether it
+  passes a `CONNECT` to port 22 is to be seen.
+- **Where the key lives,** if there is one: a mount like the repository
+  tokens, with the same lifetimes, or a Podman secret.
+- **The host key.** A `known_hosts` from the inventory, so the session
+  never accepts a key on first use.
+
+Issue #51.
+
+**Done would mean:** an `ssh` from a session to one listed host, through
+Squid, logged there; a host not listed refused with a 403; a direct
+connection to port 22 still rejected by nftables; the key or the socket
+unreadable from `/work` and the transcript; the release tests covering it.
 
 ---
 

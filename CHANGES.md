@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Added
+
+- `docs/design.md`, "Possible features": "SSH from a session", issue #51. Why a session reaches no host over SSH, the stock `CONNECT !SSL_ports` deny included; three ways, none tried: a tunnel through Squid, an ssh-agent socket, SSH outside the sandbox; what is open and what done would mean.
+
 ### 2026-12-21
 
 #### Added
