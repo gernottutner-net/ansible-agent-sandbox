@@ -14,6 +14,18 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.20.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run. The example policy is now in two files, the example
+      and your own values; a single group_vars/agent_sandbox.yml keeps
+      working. The README, "Moving from one file to two", says how to move.
+      This entry stays listed until the next sandbox run, which changes only
+      the stamp.
+
   - version: "0.19.0"
     run: []
     image: false
