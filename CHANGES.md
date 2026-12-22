@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22 — Inventory checked first
+
 ### 2026-12-22
 
 #### Added
