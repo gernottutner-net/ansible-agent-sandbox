@@ -1,9 +1,10 @@
 ---
 # Policy for hosts running the sandbox. The roles carry defaults; this file
-# carries the policy. Copy it into your inventory's group_vars/.
+# carries the policy. Leave it as it is: your own values go into 50-mine.yml
+# beside it, which wins, so that a new release's example can replace this one.
 #
 # A variable set to [] or {} is empty, with an example in the comment below
-# it. To use one, delete the [] or {} and uncomment the lines you need.
+# it. To use one, write it into 50-mine.yml with its name and its items.
 
 sandbox_user: agent
 

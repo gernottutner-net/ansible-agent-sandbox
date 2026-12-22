@@ -527,9 +527,12 @@ replaces it, with the example policy's tag and version:
 ## The policy surface
 
 The roles carry defaults; the user's inventory carries the policy, in
-`group_vars/agent_sandbox.yml`. The example in
-`examples/group_vars/agent_sandbox.yml` is the policy the design was tested
-with:
+`group_vars/agent_sandbox/`: the example, never edited, in
+`00-example.yml`, and the user's own values, which win, in `50-mine.yml`, so
+that a new release's example can replace the old one. The README, "Your own
+values in a file of their own", has how. The example in
+`examples/group_vars/agent_sandbox/00-example.yml` is the policy the design
+was tested with:
 
 ```yaml
 sandbox_user: agent

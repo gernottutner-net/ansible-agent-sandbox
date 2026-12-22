@@ -1,7 +1,7 @@
 ---
 # The sandbox image and the one launcher that runs it. Podman and the proxy
 # come from the roles before this one; the policy values live in your
-# inventory (see examples/group_vars/agent_sandbox.yml).
+# inventory (see examples/group_vars/agent_sandbox/).
 
 # Shared with roles/podman; the policy value lives in group_vars.
 sandbox_user: agent

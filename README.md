@@ -44,6 +44,8 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Updating the collection](#updating-the-collection)
   - [What an update needs](#what-an-update-needs)
 - [Configure](#configure)
+  - [Your own values in a file of their own](#your-own-values-in-a-file-of-their-own)
+  - [Moving from one file to two](#moving-from-one-file-to-two)
 - [Create the VM and the sandbox](#create-the-vm-and-the-sandbox)
 - [Check the sandbox](#check-the-sandbox)
 - [Snapshots and teardown](#snapshots-and-teardown)
@@ -187,6 +189,10 @@ A new release is installed the same way, over the old one:
    ansible-playbook tutner.agent_sandbox.update_check
    ```
 
+   Then replace the example in your working directory with the new one
+   ([Your own values in a file of their
+   own](#your-own-values-in-a-file-of-their-own)).
+
 5. Run what the report's line "To apply" names, in that order. Usually that
    is `sandbox`: see what it would change on the VM, then apply it:
 
@@ -278,7 +284,9 @@ playbooks of your own needed. Then adapt it:
 - `host_vars/sandbox-vm.yml`: the VM's host-only address, its two MACs,
   its SSH key, and optionally its size.
 - `group_vars/all.yml`: sudo for the `ansible` account cloud-init creates.
-- `group_vars/agent_sandbox.yml`: the policy: the allowlist, the limits
+- `group_vars/agent_sandbox/`: the policy, in two files: `00-example.yml`,
+  which stays as it is, and `50-mine.yml` for [your own
+  values](#your-own-values-in-a-file-of-their-own): the allowlist, the limits
   (memory, CPUs, processes), the image tag and Claude Code's version, the
   image's packages, for every project or for one
   ([Software in the image](#software-in-the-image)),
@@ -297,7 +305,7 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox.yml`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox/`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -308,6 +316,111 @@ Run every `ansible-playbook` command below from inside that directory:
 Ansible reads `ansible.cfg` from the current directory, and through it
 finds the inventory. Started anywhere else, it runs with another
 `ansible.cfg` and inventory, or none.
+
+### Your own values in a file of their own
+
+The policy is in two files, which Ansible reads in alphabetical order. A
+later one wins:
+
+```text
+group_vars/agent_sandbox/
+├── 00-example.yml   # the collection's example, never edited
+└── 50-mine.yml      # only your own values
+```
+
+To set a variable, look it up in `00-example.yml`, where it is explained,
+and write it into `50-mine.yml`. **A list or mapping of yours replaces the
+example's,** it does not add to it, so copy it whole: an
+`egress_allowlist` in `50-mine.yml` needs the example's hosts as well as
+your own.
+
+**After an update of the collection**, look at what the new example
+changes, then replace yours with it. Your values stay as they are:
+
+```bash
+collection=~/.ansible/collections/ansible_collections/tutner/agent_sandbox
+diff group_vars/agent_sandbox/00-example.yml "$collection/examples/group_vars/agent_sandbox/00-example.yml"
+cp "$collection/examples/group_vars/agent_sandbox/00-example.yml" group_vars/agent_sandbox/00-example.yml
+```
+
+- **What the new example adds to a list you have**, such as a host on
+  `egress_allowlist`, is not on yours until you put it there.
+- **A new Claude Code version in the example** needs a new
+  `sandbox_image_tag`. With a tag of your own in `50-mine.yml`, change it
+  there; the role refuses to build another image under the old one. An
+  `agentbox_claude_code_version` in `50-mine.yml` wins over a newer one in
+  the example: delete it there once the example has caught up.
+- **Run `update_check` before you replace the example:** it lists the
+  variables the new one adds. Afterwards it reports them as set in your
+  inventory, since the example's copy is part of it.
+
+### Moving from one file to two
+
+Up to v0.19.0, the policy was one file, `group_vars/agent_sandbox.yml`, a
+copy of the example with your values edited in. That keeps working: read
+`group_vars/agent_sandbox.yml` where this README says `50-mine.yml`. With
+two files, an update no longer means carrying the example's changes over by
+hand.
+
+Work in your working directory, with your changes committed if it is a Git
+repository, and with your VM's name in place of `sandbox-vm`. The VM can be
+off.
+
+1. Record the values Ansible reads now:
+
+   ```bash
+   ansible-inventory --host sandbox-vm > /tmp/before.json
+   ```
+
+2. Put the example in place, and your file beside it:
+
+   ```bash
+   collection=~/.ansible/collections/ansible_collections/tutner/agent_sandbox
+   mkdir group_vars/agent_sandbox
+   cp "$collection/examples/group_vars/agent_sandbox/00-example.yml" group_vars/agent_sandbox/00-example.yml
+   mv group_vars/agent_sandbox.yml group_vars/agent_sandbox/50-mine.yml
+   ```
+
+   Your file must not stay where it was: beside a directory of the same
+   name, Ansible ignores it without a warning.
+
+3. Compare with the values from before:
+
+   ```bash
+   ansible-inventory --host sandbox-vm > /tmp/after.json
+   diff /tmp/before.json /tmp/after.json
+   ```
+
+   No output: nothing has changed, and there is nothing to apply. A line
+   with `<` is a value of yours that is lost or changed: put it back into
+   `50-mine.yml`. A variable only in lines with `>` is one the example sets
+   and your file did not; the example's value now applies.
+
+The move is done, and everything works. `50-mine.yml` still holds the whole
+old file, though, and its values win: what a new example changes does not
+reach you until you delete the old value. You can do that now or bit by
+bit:
+
+4. List the variables that are yours, those the example does not set, or
+   sets to something else:
+
+   ```bash
+   ansible localhost -m ansible.builtin.debug -a "msg={{ (lookup('file', 'group_vars/agent_sandbox/50-mine.yml') | from_yaml | dict2items)
+     | difference(lookup('file', 'group_vars/agent_sandbox/00-example.yml') | from_yaml | dict2items) | map(attribute='key') }}"
+   ```
+
+5. In `50-mine.yml`, delete every variable that is not on that list, from
+   its name to its last item, with the comments that explain it: they are
+   in the example. Keep each variable on the list whole, and **keep the
+   comments you wrote yourself**, also those at the end of a line.
+
+6. Run step 3 again. It shows a value you deleted by mistake, but not a
+   lost comment. Before you commit the move, the old file with all its
+   comments is still in your last commit, if you use Git:
+
+   ```bash
+   git show HEAD:group_vars/agent_sandbox.yml
+   ```
 
 ## Create the VM and the sandbox
 
@@ -438,7 +551,7 @@ A shutdown or reboot of the guest clears every `session`
 ## Tuning the VM
 
 Two sizes matter: the VM's, set per VM in `host_vars/sandbox-vm.yml`, and
-each session's, set in `group_vars/agent_sandbox.yml`.
+each session's, set in `group_vars/agent_sandbox/50-mine.yml`.
 
 | Variable | Default | Where | Takes effect |
 |---|---|---|---|
@@ -864,7 +977,7 @@ quietly for a while before it gives up.
 
 A YOLO project is one where the agent is allowed to change its own
 harness: its settings, the project's `.claude/`, hooks, mods and the status
-line. Name the projects in `group_vars/agent_sandbox.yml`:
+line. Name the projects in `group_vars/agent_sandbox/50-mine.yml`:
 
 ```yaml
 agentbox_yolo_projects:
@@ -935,7 +1048,7 @@ tested: [docs/design.md, "YOLO projects"](docs/design.md#yolo-projects).
 The commands Claude runs cannot create Unix domain sockets: Claude Code's
 sandbox refuses them, with `Operation not permitted`. A tool that needs one
 fails, sometimes without a message, as headless LibreOffice does. Name the
-projects whose commands may in `group_vars/agent_sandbox.yml`. LibreOffice
+projects whose commands may in `group_vars/agent_sandbox/50-mine.yml`. LibreOffice
 also needs `/var/tmp` writable, which `agentbox_sandbox_allow_write` opens
 for every project:
 
@@ -1213,7 +1326,7 @@ the launcher's `--init` reaps them.
 Claude Code's status line, the line under the prompt, is the output of a
 command that Claude Code runs itself. The sandbox shows one only from the
 managed settings, so it comes from your inventory, in
-`group_vars/agent_sandbox.yml`:
+`group_vars/agent_sandbox/50-mine.yml`:
 
 ```yaml
 agentbox_claude_status_line: >-   # the model's name, from the JSON on stdin
@@ -1289,7 +1402,7 @@ and the agent stops. The text is in
 it; opening it from there fails, because it is read-only and the image
 has no editor.
 
-Lines of your own go at the end, in `group_vars/agent_sandbox.yml`:
+Lines of your own go at the end, in `group_vars/agent_sandbox/50-mine.yml`:
 
 ```yaml
 agentbox_claude_md_extra: |
@@ -1400,8 +1513,11 @@ sudo grep TCP_DENIED /var/log/squid/access.log | tail -20
 ```
 
 To allow a host, first decide whether it should be reachable at all: every
-entry is also a way out for data. Add it to `egress_allowlist`, prefer the
-exact host over a leading dot, and apply it from your working directory:
+entry is also a way out for data. Add it to `egress_allowlist` in
+`group_vars/agent_sandbox/50-mine.yml`, which needs the example's hosts too
+([Your own values in a file of their
+own](#your-own-values-in-a-file-of-their-own)), prefer the exact host over
+a leading dot, and apply it from your working directory:
 
 ```bash
 ansible-playbook tutner.agent_sandbox.sandbox --tags egress,agentbox
@@ -1418,7 +1534,7 @@ from an image rebuild.
 ## Updating Claude Code
 
 The image holds a pinned Claude Code and never updates itself. Change both
-values in `group_vars/agent_sandbox.yml`:
+values in `group_vars/agent_sandbox/50-mine.yml`:
 
 ```yaml
 sandbox_image_tag: "0.10.0-cc2.x.y"         # a new tag, never reuse one
@@ -1470,7 +1586,7 @@ of it. It runs as `dev`, without root, so `apt-get install` and
 as long as its registry is on the allowlist.
 
 What your projects need from Debian goes into the image, through
-`agentbox_apt_packages_extra` in `group_vars/agent_sandbox.yml`. It adds to
+`agentbox_apt_packages_extra` in `group_vars/agent_sandbox/50-mine.yml`. It adds to
 the image's own packages and leaves them as they are; one listed in both is
 installed once. A changed list is a changed recipe, so the tag needs bumping
 too:

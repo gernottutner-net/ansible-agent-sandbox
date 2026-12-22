@@ -1,7 +1,7 @@
 ---
 # Rootless Podman under a dedicated, sudo-less account. The sandbox_* names are
 # shared with the other sandbox roles (egress_proxy, agentbox); the policy
-# values live in your inventory (see examples/group_vars/agent_sandbox.yml).
+# values live in your inventory (see examples/group_vars/agent_sandbox/).
 
 sandbox_user: agent
 

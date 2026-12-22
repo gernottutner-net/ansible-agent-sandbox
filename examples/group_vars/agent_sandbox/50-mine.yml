@@ -1,0 +1,5 @@
+---
+# Your own values. They win over 00-example.yml, where each variable is
+# explained. Copy a variable from there, whole, and change it here: a list or
+# mapping here replaces the one there, it does not add to it. See the README,
+# "Your own values in a file of their own".

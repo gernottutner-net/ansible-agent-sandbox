@@ -1,7 +1,7 @@
 ---
 # Default-deny egress for the sandbox user: Squid holds the allowlist, an
 # nftables rule on the sandbox uid makes Squid the only way out. The policy
-# values live in your inventory (see examples/group_vars/agent_sandbox.yml).
+# values live in your inventory (see examples/group_vars/agent_sandbox/).
 
 # Shared with roles/podman; the policy value lives in group_vars.
 sandbox_user: agent

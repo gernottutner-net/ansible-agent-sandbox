@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- The example policy is in two files, issue #53: `examples/group_vars/agent_sandbox/00-example.yml`, before `examples/group_vars/agent_sandbox.yml`, is never edited, and `50-mine.yml` beside it holds your own values, which win. An update of the collection then replaces the example, and `diff` shows what is new in it. `update_check` reads the example from its new place. README, "Your own values in a file of their own" and "Moving from one file to two", new, with the move tried on the maintainer's deployment; the other sections, `docs/design.md` and the architecture diagram name the new files. **Action needed on an existing install:** none; one file keeps working, and the README says how to move.
 - `dev/releasing.md`, "Announcing": the template puts "sacVB" with the version and the release name on a line of its own, then what changed, and the README's title after it. Before, all of it was one line, with the title first.
 
 ## [0.19.0] - 2026-12-22 — Inventory checked first

@@ -70,7 +70,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <text class="sub small" x="56" y="372">git credential fill, per project</text>
   <text class="lab" x="36" y="410">POLICY</text>
   <text class="m" x="36" y="430">group_vars/</text>
-  <text class="m" x="36" y="446">agent_sandbox.yml</text>
+  <text class="m" x="36" y="446">agent_sandbox/</text>
   <text class="sub small" x="36" y="464">allowlist, limits, image tag</text>
   <text class="lab" x="36" y="506">READING THE DRAWING</text>
   <text class="sub small" x="36" y="525">outline colour: the role</text>

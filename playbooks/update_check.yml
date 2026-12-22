@@ -30,7 +30,7 @@
           | from_yaml).releases }}
     _example_keys: >-
       {%- set ns = namespace(k=[]) -%}
-      {%- for f in ['group_vars/all.yml', 'group_vars/agent_sandbox.yml', 'host_vars/sandbox-vm.yml'] -%}
+      {%- for f in ['group_vars/all.yml', 'group_vars/agent_sandbox/00-example.yml', 'host_vars/sandbox-vm.yml'] -%}
       {%- set ns.k = ns.k + (lookup('ansible.builtin.file', _collection_root ~ '/examples/' ~ f)
                              | from_yaml | list) -%}
       {%- endfor -%}
