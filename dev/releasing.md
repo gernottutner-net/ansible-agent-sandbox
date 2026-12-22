@@ -175,10 +175,12 @@ How users verify a tag is in the README,
   Fix:" for a release that only fixes something broken, a patch by
   [Which version](#which-version), such as `v0.9.1`; "Release
   Announcement:" for every other.
-- **Then the title, the name and the version, and what changed.** The
-  README's title "sacVB: a sandbox for agentic coding on VirtualBox", then
-  `tutner.agent_sandbox` with the version and the release name, then one
-  or two concrete points a user would care about, from the release notes.
+- **Then the version and the name, what changed, and the title.** "sacVB"
+  with the version and the release name on a line of its own, then the
+  headline change and, on Mastodon, one or two concrete points a user
+  would care about, from the release notes. The README's title "sacVB: a
+  sandbox for agentic coding on VirtualBox" comes after them, for readers
+  who do not know the project.
 - **Link the repository, not the release page.** The repository page
   carries the social preview banner as its `og:image`, from which X and
   Mastodon build the link card; a release page always carries GitHub's
@@ -202,10 +204,14 @@ Mastodon:
 ```text
 Release Announcement:
 
-sacVB: a sandbox for agentic coding on VirtualBox — tutner.agent_sandbox vX.Y.Z, <name>. <the headline change, in one line>.
+sacVB vX.Y.Z — <name>
+
+<the headline change, in one line>
 
 - <point 1>
 - <point 2>
+
+sacVB: a sandbox for agentic coding on VirtualBox
 
 https://github.com/gernottutner-net/ansible-agent-sandbox
 
@@ -217,11 +223,14 @@ X, and the link as the first reply:
 ```text
 Release Announcement:
 
-sacVB: a sandbox for agentic coding on VirtualBox — tutner.agent_sandbox vX.Y.Z, <name>. <one short sentence>.
+sacVB vX.Y.Z — <name>
+
+<one short sentence>
+
+sacVB: a sandbox for agentic coding on VirtualBox
 
 #Ansible #VirtualBox #Podman #ClaudeCode #AgenticCoding #Sandbox
 ```
 
 For a bug-fix release, `Bug Fix:` replaces `Release Announcement:` in
-both. Without a release name, `tutner.agent_sandbox vX.Y.Z.` ends the
-title line.
+both. Without a release name, the line is `sacVB vX.Y.Z` alone.

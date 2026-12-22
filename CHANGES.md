@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Changed
+
+- `dev/releasing.md`, "Announcing": the template puts "sacVB" with the version and the release name on a line of its own, then what changed, and the README's title after it. Before, all of it was one line, with the title first.
+
 ## [0.19.0] - 2026-12-22 — Inventory checked first
 
 ### 2026-12-22
