@@ -1,0 +1,226 @@
+---
+# The inventory's values, checked before the role changes anything. Imported
+# first by main.yml; a check that needs only the inventory belongs here. The
+# checks of what was built or installed stay beside their tasks, and those of
+# agentbox_git_tokens in git_token.yml.
+
+# A variable whose items are all commented out is null, not empty, and items
+# whose own variable is commented out end up in the list above them.
+- name: Check that the lists are lists
+  ansible.builtin.assert:
+    that:
+      - _value is sequence
+      - _value is not string
+      - _value is not mapping
+    fail_msg: >-
+      {{ item }} must be a list. For an empty one, write {{ item }}: [].
+    quiet: true
+  vars:
+    _value: "{{ lookup('ansible.builtin.vars', item) }}"
+  loop:
+    - agentbox_apt_packages
+    - agentbox_apt_packages_extra
+    - agentbox_peer_links
+    - agentbox_peer_unset_env
+    - agentbox_unix_socket_projects
+    - agentbox_yolo_projects
+
+- name: Check that the mappings are mappings
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', item) is mapping
+    fail_msg: >-
+      {{ item }} must be a mapping. For an empty one, write {{ item }}: {}.
+    quiet: true
+  loop:
+    - agentbox_auto_claude_env
+    - agentbox_claude_env
+    - agentbox_project_packages
+
+# ---- the images ----------------------------------------------------------------
+
+# Before the recipe is rendered: anything else would build an image from
+# sources nobody meant. non-free stays out until asked for.
+- name: Check agentbox_apt_components
+  ansible.builtin.assert:
+    that:
+      - agentbox_apt_components is sequence
+      - agentbox_apt_components is not string
+      - agentbox_apt_components is not mapping
+      - "'main' in agentbox_apt_components"
+      - agentbox_apt_components | difference(['main', 'contrib']) | length == 0
+    fail_msg: >-
+      agentbox_apt_components must be [main] or [main, contrib], got
+      {{ agentbox_apt_components }}.
+    quiet: true
+
+# They go into a RUN line, as those of agentbox_project_packages do.
+- name: Check the Debian packages of the session image
+  vars:
+    _packages: "{{ agentbox_apt_packages + agentbox_apt_packages_extra }}"
+    _bad: >-
+      {{ (_packages | reject('string') | list)
+         + (_packages | select('string') | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list) }}
+  ansible.builtin.assert:
+    that: _bad | length == 0
+    fail_msg: >-
+      agentbox_apt_packages and agentbox_apt_packages_extra must hold names of
+      Debian packages only, got {{ _bad }}.
+    quiet: true
+
+# A project's name becomes an image name, which allows less than a project
+# name does; the packages go into a RUN line. An entry of apt_packages is a
+# package's name, or a mapping with its name and recommends: true, for a
+# package whose Recommends are installed too.
+- name: Check agentbox_project_packages
+  vars:
+    _pk: "{{ item.value.apt_packages }}"
+    _names: >-
+      {{ (_pk | select('string') | list)
+         + (_pk | select('mapping') | map(attribute='name', default='') | list) }}
+    _with: >-
+      {{ _pk | select('mapping') | selectattr('recommends', 'defined')
+         | selectattr('recommends', 'true') | map(attribute='name') | list }}
+    _without: >-
+      {{ (_pk | select('string') | list)
+         + (_pk | select('mapping') | rejectattr('recommends', 'defined') | map(attribute='name', default='') | list)
+         + (_pk | select('mapping') | selectattr('recommends', 'defined') | rejectattr('recommends', 'true')
+            | map(attribute='name', default='') | list) }}
+  ansible.builtin.assert:
+    that:
+      - item.key is string
+      - item.key is match('^[a-z0-9]+([._-][a-z0-9]+)*$')
+      - item.value is mapping
+      - item.value.tag is defined
+      - item.value.tag | string is match('^[A-Za-z0-9_.-]+$')
+      - (sandbox_image_tag ~ '-' ~ item.value.tag) | length <= 128
+      - item.value.apt_packages is defined
+      - item.value.apt_packages is sequence
+      - item.value.apt_packages is not string
+      - item.value.apt_packages | length > 0
+      - _pk | reject('string') | reject('mapping') | list | length == 0
+      - _pk | select('mapping') | map('dict2items') | flatten(levels=1) | map(attribute='key')
+          | difference(['name', 'recommends']) | length == 0
+      - _pk | select('mapping') | selectattr('recommends', 'defined') | map(attribute='recommends')
+          | reject('boolean') | list | length == 0
+      - _names | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
+      - _with | intersect(_without) | length == 0
+      - item.value.apt_components is not defined or (
+          item.value.apt_components is sequence
+          and item.value.apt_components is not string
+          and item.value.apt_components is not mapping
+          and 'main' in item.value.apt_components
+          and item.value.apt_components | difference(['main', 'contrib']) | length == 0)
+    fail_msg: >-
+      agentbox_project_packages[{{ item.key }}]: the project's name may hold
+      only a-z and 0-9, with '.', '_' or '-' only between them, never two in
+      a row; with a tag of letters, digits, '.', '_' and '-' and a list
+      apt_packages, not empty, of Debian package names, or of mappings with
+      a name and recommends: true or false; a package listed with and
+      without its Recommends is refused; apt_components, if set, [main] or
+      [main, contrib]. Got: {{ item.value }}
+    quiet: true
+  loop: "{{ agentbox_project_packages | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Check the pinned server build
+  ansible.builtin.assert:
+    that:
+      - agentbox_editor_vscode_commit is match('^[0-9a-f]{40}$')
+      - agentbox_editor_vscode_sha256 is match('^[0-9a-f]{64}$')
+    fail_msg: >-
+      agentbox_editor_vscode_commit must be a 40-digit and
+      agentbox_editor_vscode_sha256 a 64-digit lowercase hex string.
+    quiet: true
+  when: agentbox_editor_accept_server_license | bool
+
+# ---- the managed settings ------------------------------------------------------
+
+# Also in roles/egress_proxy, which writes Squid's list from it. Here it
+# becomes the domain list of Claude Code's sandbox.
+- name: Check egress_allowlist
+  ansible.builtin.assert:
+    that:
+      - egress_allowlist is sequence
+      - egress_allowlist is not string
+      - egress_allowlist is not mapping
+      - egress_allowlist | reject('string') | list | length == 0
+      - egress_allowlist | reject('match', '^[.]?[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*$') | list | length == 0
+    fail_msg: >-
+      egress_allowlist must be a list of host names, with a leading dot for a
+      domain and its subdomains, and no scheme, port or path; got
+      {{ egress_allowlist }}.
+    quiet: true
+
+# Claude Code ignores an entry that is not a string, with a warning at the
+# start of a session only. The likely way to one: the items of another list,
+# whose own line is still commented out, end up in this one.
+- name: Check agentbox_sandbox_allow_write
+  ansible.builtin.assert:
+    that:
+      - agentbox_sandbox_allow_write is sequence
+      - agentbox_sandbox_allow_write is not string
+      - agentbox_sandbox_allow_write is not mapping
+      - agentbox_sandbox_allow_write | reject('string') | list | length == 0
+      - agentbox_sandbox_allow_write | reject('match', '^~?/') | list | length == 0
+    fail_msg: >-
+      agentbox_sandbox_allow_write must be a list of paths that start with /
+      or ~/, got {{ agentbox_sandbox_allow_write }}. If an entry belongs to
+      another variable, check that the line with that variable's name is not
+      commented out.
+    quiet: true
+
+- name: Check the YOLO projects
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+    fail_msg: "Not a project name in agentbox_yolo_projects: {{ item }}"
+    quiet: true
+  loop: "{{ agentbox_yolo_projects }}"
+
+- name: Check the projects with Unix sockets
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+    fail_msg: "Not a project name in agentbox_unix_socket_projects: {{ item }}"
+    quiet: true
+  loop: "{{ agentbox_unix_socket_projects }}"
+
+# ---- Agent Intercom ------------------------------------------------------------
+
+- name: Check the links
+  ansible.builtin.assert:
+    that:
+      - item.from is defined and item.to is defined
+      - item.from is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+      - item.to is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+      - item.from != item.to
+    fail_msg: "Not a link between two project names: {{ item }}"
+    quiet: true
+  loop: "{{ agentbox_peer_links }}"
+
+# A link lets one session steer the other, and a YOLO session may change its
+# own harness: linked to a guarded project, it would reach past that one's.
+- name: Check that no link joins a YOLO project and a guarded one
+  ansible.builtin.assert:
+    that:
+      - (item.from in agentbox_yolo_projects) == (item.to in agentbox_yolo_projects)
+    fail_msg: >-
+      The link from {{ item.from }} to {{ item.to }} joins a YOLO project and
+      a guarded one; link two YOLO projects or two guarded ones.
+    quiet: true
+  loop: "{{ agentbox_peer_links }}"
+
+# The int filter would turn anything else into 0.
+- name: Check the limits of the Agent Intercom
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', item) | string is match('^[1-9][0-9]*$')
+    fail_msg: >-
+      {{ item }} must be a whole number above 0, got
+      {{ lookup('ansible.builtin.vars', item) }}.
+    quiet: true
+  loop:
+    - agentbox_peer_budget
+    - agentbox_peer_max_bytes

@@ -3,24 +3,14 @@
 # sandbox user, through the proxy roles/egress_proxy hands to Podman; the
 # launcher at agentbox_launcher_path is the one place the run policy lives.
 
+# Before anything is changed: a configuration the role refuses is not applied
+# in part.
+- name: Check the inventory's values
+  ansible.builtin.import_tasks: check_inventory.yml
+
 # Static, so the role's tags reach the tasks inside.
 - name: Look up the sandbox user and its directories
   ansible.builtin.import_tasks: paths.yml
-
-# Before the recipe is rendered: anything else would build an image from
-# sources nobody meant. non-free stays out until asked for.
-- name: Check agentbox_apt_components
-  ansible.builtin.assert:
-    that:
-      - agentbox_apt_components is sequence
-      - agentbox_apt_components is not string
-      - agentbox_apt_components is not mapping
-      - "'main' in agentbox_apt_components"
-      - agentbox_apt_components | difference(['main', 'contrib']) | length == 0
-    fail_msg: >-
-      agentbox_apt_components must be [main] or [main, contrib], got
-      {{ agentbox_apt_components }}.
-    quiet: true
 
 - name: Record the image and its build hash
   ansible.builtin.set_fact:
@@ -70,62 +60,6 @@
     _image_tag_var: sandbox_image_tag
 
 # ---- project images -------------------------------------------------------------
-
-# A project's name becomes an image name, which allows less than a project
-# name does; the packages go into a RUN line. An entry of apt_packages is a
-# package's name, or a mapping with its name and recommends: true, for a
-# package whose Recommends are installed too.
-- name: Check agentbox_project_packages
-  vars:
-    _pk: "{{ item.value.apt_packages }}"
-    _names: >-
-      {{ (_pk | select('string') | list)
-         + (_pk | select('mapping') | map(attribute='name', default='') | list) }}
-    _with: >-
-      {{ _pk | select('mapping') | selectattr('recommends', 'defined')
-         | selectattr('recommends', 'true') | map(attribute='name') | list }}
-    _without: >-
-      {{ (_pk | select('string') | list)
-         + (_pk | select('mapping') | rejectattr('recommends', 'defined') | map(attribute='name', default='') | list)
-         + (_pk | select('mapping') | selectattr('recommends', 'defined') | rejectattr('recommends', 'true')
-            | map(attribute='name', default='') | list) }}
-  ansible.builtin.assert:
-    that:
-      - item.key is string
-      - item.key is match('^[a-z0-9]+([._-][a-z0-9]+)*$')
-      - item.value is mapping
-      - item.value.tag is defined
-      - item.value.tag | string is match('^[A-Za-z0-9_.-]+$')
-      - (sandbox_image_tag ~ '-' ~ item.value.tag) | length <= 128
-      - item.value.apt_packages is defined
-      - item.value.apt_packages is sequence
-      - item.value.apt_packages is not string
-      - item.value.apt_packages | length > 0
-      - _pk | reject('string') | reject('mapping') | list | length == 0
-      - _pk | select('mapping') | map('dict2items') | flatten(levels=1) | map(attribute='key')
-          | difference(['name', 'recommends']) | length == 0
-      - _pk | select('mapping') | selectattr('recommends', 'defined') | map(attribute='recommends')
-          | reject('boolean') | list | length == 0
-      - _names | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
-      - _with | intersect(_without) | length == 0
-      - item.value.apt_components is not defined or (
-          item.value.apt_components is sequence
-          and item.value.apt_components is not string
-          and item.value.apt_components is not mapping
-          and 'main' in item.value.apt_components
-          and item.value.apt_components | difference(['main', 'contrib']) | length == 0)
-    fail_msg: >-
-      agentbox_project_packages[{{ item.key }}]: the project's name may hold
-      only a-z and 0-9, with '.', '_' or '-' only between them, never two in
-      a row; with a tag of letters, digits, '.', '_' and '-' and a list
-      apt_packages, not empty, of Debian package names, or of mappings with
-      a name and recommends: true or false; a package listed with and
-      without its Recommends is refused; apt_components, if set, [main] or
-      [main, contrib]. Got: {{ item.value }}
-    quiet: true
-  loop: "{{ agentbox_project_packages | dict2items }}"
-  loop_control:
-    label: "{{ item.key }}"
 
 # After the session image, which each of them is built FROM.
 - name: Build the project images, unless their tags exist
@@ -207,15 +141,6 @@
     mode: "0644"
     validate: python3 -m json.tool %s
 
-- name: Check the YOLO projects
-  ansible.builtin.assert:
-    that:
-      - item is string
-      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
-    fail_msg: "Not a project name in agentbox_yolo_projects: {{ item }}"
-    quiet: true
-  loop: "{{ agentbox_yolo_projects }}"
-
 # The same template, with the agent's own harness open: see its header and
 # the README, "YOLO projects". The launcher mounts it for those projects only.
 - name: Write the managed settings for YOLO projects
@@ -235,15 +160,6 @@
     path: "{{ agentbox_yolo_managed_settings_path }}"
     state: absent
   when: agentbox_yolo_projects | length == 0
-
-- name: Check the projects with Unix sockets
-  ansible.builtin.assert:
-    that:
-      - item is string
-      - item is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
-    fail_msg: "Not a project name in agentbox_unix_socket_projects: {{ item }}"
-    quiet: true
-  loop: "{{ agentbox_unix_socket_projects }}"
 
 # The same template again, with allowAllUnixSockets on: one file for guarded
 # projects and one for YOLO projects, each only when a project needs it. The

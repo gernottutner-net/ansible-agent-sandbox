@@ -575,7 +575,7 @@ Without `agentbox_peer_links`, nothing else is in play. With it,
 `agentbox_editor_*` variables do; see [The editor](#the-editor).
 `agentbox_work_tmpdir`, on by default, puts Claude Code's temp directory
 in `/work`; see [The launcher contract](#the-launcher-contract).
-`agentbox_apt_packages_extra`, commented out in the example, adds Debian
+`agentbox_apt_packages_extra`, empty in the example, adds Debian
 packages to the image's own. Empty, it leaves the rendered Containerfile
 as it was, so the tag stays; set, it is part of the recipe and takes a new
 `sandbox_image_tag`. See the README, "Software in the image".
@@ -586,18 +586,18 @@ recipe as it was. See [Packages from contrib](#packages-from-contrib).
 inventory's own list, a single value; the additive `__<ext>` variables
 planned for extensions ([Extension points](#extension-points) 1) are a
 different thing, and an extension that needs software builds an image of
-its own (point 3). `agentbox_project_packages`, commented out in the
+its own (point 3). `agentbox_project_packages`, empty in the
 example, gives a project an image of its own with packages on top of the
 session image's; empty, nothing is built and the launcher is as before.
 See [Software per project](#software-per-project).
 `agentbox_claude_status_line`, commented out in the
 example, is the status line's command, rendered into the managed
 settings; empty, they render as before. See the README, "A status line".
-`agentbox_yolo_projects`, commented out in the example, names the projects
+`agentbox_yolo_projects`, empty in the example, names the projects
 whose agent may change its own harness; empty, the launcher works as
 before and there is no second managed settings file. See
 [YOLO projects](#yolo-projects).
-`agentbox_unix_socket_projects`, commented out in the example, names the
+`agentbox_unix_socket_projects`, empty in the example, names the
 projects whose commands may create Unix sockets; empty, no project's may.
 See [Unix sockets](#unix-sockets).
 
