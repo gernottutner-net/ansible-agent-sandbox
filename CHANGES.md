@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Changed
+
+- README, "Updating the collection": what it means when `update_check` lists releases without a line "To apply", as after an update from `v0.19.0` to `v0.20.0`: they need no run, and stay listed until the next `sandbox` run.
+
 ## [0.20.0] - 2026-12-22 — group_vars in two files: example & mine
 
 ### 2026-12-22

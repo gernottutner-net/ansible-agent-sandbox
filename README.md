@@ -205,7 +205,8 @@ A new release is installed the same way, over the old one:
    apply `vm_memory_mb` and `vm_cpus`, which it does only to a VM it finds
    off; its note in the report says so. On a running VM, `provision`
    changes nothing. "Up to date: nothing to run." means there is nothing to
-   apply.
+   apply. Releases listed without a line "To apply" need no run either, but
+   stay listed until the next `sandbox` run, which records the new version.
 
 6. Check: `update_check` now reports "Up to date" for the VM. After a run
    with `--tags`, as the report's own lines suggest since 0.9.0, it still
