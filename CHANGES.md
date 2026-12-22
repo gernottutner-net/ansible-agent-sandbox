@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22 — group_vars in two files: example & mine
+
 ### 2026-12-22
 
 #### Added
