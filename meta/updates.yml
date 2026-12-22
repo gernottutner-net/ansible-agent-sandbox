@@ -14,6 +14,17 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.19.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run. The next sandbox run checks more of the inventory
+      before the role agentbox changes anything, and stops at a value it
+      refuses, such as a URL in egress_allowlist: fix what it names. This
+      entry stays listed until that run.
+
   - version: "0.18.0"
     run:
       - playbook: sandbox

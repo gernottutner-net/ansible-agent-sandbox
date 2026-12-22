@@ -9,6 +9,8 @@ level.
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.19.0, with nothing to run.
+- `docs/release-tests.md`: the check of a refused inventory, in "The steps".
 - The role `agentbox` checks more of the inventory: `agentbox_sandbox_allow_write` holds only paths that start with `/` or `~/`; `egress_allowlist` only host names, with no scheme, port or path, in the role `egress_proxy` too; `agentbox_apt_packages` and `agentbox_apt_packages_extra` only names of Debian packages; `agentbox_peer_budget` and `agentbox_peer_max_bytes` are whole numbers above 0; and a list or mapping with a header but no items is refused with a message that says what to write. Found with links whose own line, `agentbox_peer_links:`, was still commented out: they became entries of `agentbox_sandbox_allow_write`, which Claude Code ignored with a warning at the start of a session. **Action needed on an existing install:** none, unless a run names a value it now refuses.
 - `docs/design.md`, "Possible features": "SSH from a session", issue #51. Why a session reaches no host over SSH, the stock `CONNECT !SSL_ports` deny included; three ways, none tried: a tunnel through Squid, an ssh-agent socket, SSH outside the sandbox; what is open and what done would mean.
 

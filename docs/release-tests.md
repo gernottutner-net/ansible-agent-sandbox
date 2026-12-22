@@ -320,6 +320,17 @@ no change to its `tag`; a project name such as `my--app` fails the run
 before a build. Taken out of the map, the project loses its recipe and
 its line in the launcher, and its image stays.
 
+A release that changes `roles/agentbox/tasks/check_inventory.yml` also
+checks that a refused inventory changes nothing, on the VM of step 3, each
+with `sandbox --tags agentbox`: two links under a commented-out
+`agentbox_peer_links:`, right after `agentbox_sandbox_allow_write`; a link
+between a YOLO project and a guarded one; a name with a space in
+`agentbox_unix_socket_projects`; `agentbox_yolo_projects:` with no items;
+a URL in `egress_allowlist`; `agentbox_peer_budget: forty`. Each run fails
+at a check that names the variable or the link, with `changed=0`. The URL
+in `egress_allowlist` fails `sandbox --tags egress` the same way. With the
+inventory put back, `sandbox` is `changed=0`.
+
 A release that changes the `virtualbox_vm` role also checks
 [the VM's disk](virtualbox.md#virtualbox-70-specifics) on the new VM of
 step 1: `VBoxManage showvminfo <vm> --machinereadable` names a `.vdi`
