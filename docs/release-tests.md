@@ -335,6 +335,17 @@ VirtualBox's log, `VBox.log` in the machine folder, shows no
 built by the previous release, `provision` leaves its VMDK and its
 controller as they are.
 
+A release that changes [the dashboard](../README.md#the-dashboard), or
+what it reads (the launcher's `--list`, the containers' names, Squid's
+log, the nftables table, the broker's log), also checks `agentbox-web`,
+installed by `update_check -e install_scripts=true`: with a session, its
+editor and a shell under `--tmux`, and two linked projects, the page shows
+each as `agentbox --list` and `podman stats` do, and a message between the
+linked sessions; a refused `curl` to `example.com` and a connection past
+Squid show in the egress panel; the URL without its token shows no data;
+after `Ctrl-C`, `pgrep -f '^python3 -I -$'` on the VM finds nothing; with
+the VM off, the page says so.
+
 ### Afterwards
 
 Delete the snapshot state file by hand, as `docs/virtualbox.md` says, and

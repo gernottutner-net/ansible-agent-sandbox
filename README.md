@@ -55,6 +55,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
   - [A shell beside Claude](#a-shell-beside-claude)
   - [From the controller](#from-the-controller)
   - [The editor](#the-editor)
+  - [The dashboard](#the-dashboard)
   - [Autonomous mode](#autonomous-mode)
   - [YOLO projects](#yolo-projects)
   - [Unix sockets](#unix-sockets)
@@ -838,6 +839,56 @@ Why not VS Code's Remote-SSH into the VM: it trusts the remote side, which
 here is the untrusted one, and its server would run outside every
 container. That, what was tested and the rest are in
 [docs/design.md, "The editor"](docs/design.md#the-editor).
+
+### The dashboard
+
+The state of the sandbox on one page in your browser, read-only:
+[`examples/agentbox-web`](examples/agentbox-web), a script for the
+controller that needs Python 3.10 or newer and nothing else. Install it
+like [`agentbox-remote`](#from-the-controller), with
+`ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`,
+or copy it into a directory on your `PATH` yourself. Then:
+
+```bash
+agentbox-web
+```
+
+It prints a URL to open and runs until `Ctrl-C`:
+
+```text
+agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
+```
+
+| Panel | What it shows |
+|---|---|
+| VM | on or off, its memory and CPUs, its snapshots; the guest's memory, disk and load |
+| Projects | session, editor and shell of each, with memory, CPUs and processes against their limits; `tmux` and `YOLO`; the `agentbox-remote` command to get there |
+| Refused by the egress rules | the hosts Squid refused, counted, and the latest requests; how many packets nftables rejected on the way past Squid |
+| Agent Intercom | the latest messages and refusals, their text included |
+| Versions | the release that last applied each role on the VM, and the one installed here |
+
+- **It changes nothing.** It has no buttons but *Copy*, for commands you
+  run in a terminal yourself.
+- **Nothing to deploy.** Nothing is installed on the VM. While the page is
+  open, one SSH connection runs a small reader there, through `sudo`; it
+  ends a minute after the page is closed or hidden, and with `Ctrl-C`. A
+  VM that is off gets no connection.
+- **The URL's token** is new at each start: after a restart, open the new
+  URL. Whoever has it, on this machine, can read the page while the script
+  runs.
+- **Which project was refused** cannot be told: Squid sees every session
+  at the VM's one address.
+- **Memory** leaves out the file cache, which the kernel takes back when a
+  session needs the room.
+- **Settings**, as environment variables: `AGENTBOX_HOST` and
+  `AGENTBOX_USER` as for `agentbox-remote`; `AGENTBOX_VM`, the VM's name in
+  VirtualBox (default `sandbox-vm`); `AGENTBOX_WEB_PORT` (default `8770`).
+  It shows one VM; for a second one, start it again with another port.
+- **Not over the network:** it listens on `127.0.0.1` only, without TLS.
+  Do not put a proxy in front of it.
+
+The dashboard needs v0.19.0 or later. Why it is built this way, and what
+was tested: [docs/design.md, "The dashboard"](docs/design.md#the-dashboard).
 
 ### Autonomous mode
 
@@ -1749,4 +1800,7 @@ maintainer's key setup, are in [dev/releasing.md](dev/releasing.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). One part is not: the font in
+[`examples/agentbox-web`](examples/agentbox-web), IBM Plex Mono, copyright
+2017 IBM Corp., is under the SIL Open Font License 1.1, whose text is in
+that file.

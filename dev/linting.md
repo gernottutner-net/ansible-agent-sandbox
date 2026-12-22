@@ -16,6 +16,7 @@ on `main`; a release needs them to pass, see
   - [Skipped rules](#skipped-rules)
 - [Installing them](#installing-them)
 - [The peer broker](#the-peer-broker)
+- [The dashboard](#the-dashboard)
 
 ---
 
@@ -114,3 +115,18 @@ It ends with `ok`. They start the broker on sockets in a temporary
 directory and talk MCP to it: the handshake, the sender, links, the limits,
 a second connection and the budget. What only a real session can show is in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-1).
+
+## The dashboard
+
+`examples/agentbox-web` is Python too. Its tests need no VM and no
+VirtualBox, only Python 3.10 or newer:
+
+```bash
+python3 dev/test-agentbox-web.py
+```
+
+It ends with `ok`. They run the server with stand-ins for `ssh`,
+`VBoxManage` and `ansible-galaxy`: who is refused, the headers, hostile
+and broken data from the VM, the VM off, and the connection's end. What
+only a real VM and a browser can show is in
+[docs/design.md, "What was tested"](../docs/design.md#what-was-tested-8).

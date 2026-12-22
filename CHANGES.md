@@ -9,7 +9,13 @@ level.
 
 #### Added
 
+- `examples/agentbox-web`, a read-only dashboard for the controller, issue #52: the VM and its snapshots, the projects with their containers against their limits, what Squid and nftables refused, the Agent Intercom and the versions, on one page at `127.0.0.1`. Python's standard library only; nothing is installed on the VM. It carries its font, IBM Plex Mono, under the SIL Open Font License 1.1. README, "The dashboard", new; `docs/design.md`, "The dashboard", with what was tried on the maintainer's working VM and what is open; a check in `docs/release-tests.md`, "The steps". **Action needed on an existing install:** none; to get it, `update_check -e install_scripts=true`.
+- `dev/test-agentbox-web.py`, its tests, with no VM; `dev/linting.md` says how to run them.
 - `docs/design.md`, "Possible features": "SSH from a session", issue #51. Why a session reaches no host over SSH, the stock `CONNECT !SSL_ports` deny included; three ways, none tried: a tunnel through Squid, an ssh-agent socket, SSH outside the sandbox; what is open and what done would mean.
+
+#### Decisions
+
+- The dashboard is read-only and runs on the controller, not on the VM: `docs/design.md`, "Decisions" 28.
 
 ### 2026-12-21
 

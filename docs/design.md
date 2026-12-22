@@ -83,6 +83,11 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [What it gives up](#what-it-gives-up-1)
   - [What was tested](#what-was-tested-7)
   - [What is open](#what-is-open-6)
+- [The dashboard](#the-dashboard)
+  - [The pieces](#the-pieces-6)
+  - [What it keeps out](#what-it-keeps-out-1)
+  - [What was tested](#what-was-tested-8)
+  - [What is open](#what-is-open-7)
 - [Core and extensions](#core-and-extensions)
 - [Extension points](#extension-points)
 - [Extensions and the security boundary](#extensions-and-the-security-boundary)
@@ -2314,6 +2319,105 @@ tried with LibreOffice 7.3 under `bubblewrap`.
 
 ---
 
+## The dashboard
+
+`examples/agentbox-web` shows the state of the sandbox on one page:
+the VM, the projects and their containers, what the egress rules refused,
+the [Agent Intercom](#agent-intercom) and the versions. Read-only, on the
+controller, optional ([Decisions](#decisions) 28). Issue #52. Not
+release-tested yet.
+
+### The pieces
+
+- **One script on the controller,** Python's standard library only, with
+  the page inside it. Not a service: it runs in a terminal until `Ctrl-C`.
+  No role and no launcher change. One dark theme; its font, IBM Plex Mono,
+  is in the script too, as IBM publishes it for Latin text, with its
+  licence, so the page contacts nobody but the script.
+- **VirtualBox's side** comes from `VBoxManage showvminfo` and `snapshot
+  list` on the controller. Off by its word, the VM gets no SSH connection.
+- **The guest's side** comes from a probe that is not installed: `ssh`
+  runs `sudo -n python3 -I -`, gets it on stdin, and returns one JSON
+  object about every five seconds. One long connection rather than one per
+  reading, because each would write a `sudo` entry to the VM's journal.
+  Root for Squid's log, the journal, the nftables counter and the
+  containers' cgroups; `podman`, `tmux` and `agentbox --list` run as
+  `agent`.
+- **Only while somebody looks.** The page's first request starts the probe,
+  60 seconds without one stop it, and a hidden tab asks for nothing.
+- **Use against the limits** is read from each container's cgroup, not from
+  `podman stats`: memory is `anon` plus `shmem`, without the file cache.
+
+### What it keeps out
+
+The VM is the untrusted side, and what an agent can choose ends up on the
+page: host names in Squid's log, the text of Intercom messages.
+
+- **Text only.** The page puts data in with `textContent` and builds no
+  markup from strings; its Content Security Policy allows its own script
+  and style and nothing inline.
+- **Checked on the controller.** A reading is rebuilt from the fields and
+  types expected, with a cap on its size; the rest is dropped. Control
+  characters and the invisible ones that reorder text are removed, and a
+  project's name must pass the launcher's rule, since it ends up in a
+  command to copy.
+- **What stays on the VM.** The probe names what it sends: no token, no
+  login, no transcript, no environment, no command line, which can hold a
+  `-p` prompt, and of a refused URL only the host.
+- **A token, not a cookie.** Browsers send a cookie for `127.0.0.1` to
+  every port there, so also to the [editor](#the-editor)'s tunnel, which
+  ends in a container on the VM. The token is in the URL's fragment, which
+  the browser sends to nobody, then in the tab's `sessionStorage`, and goes
+  to the server in a header. So another website cannot make the browser
+  send it either. Printed, not opened: a browser's command line shows in
+  the process list.
+- **Other names for `127.0.0.1`.** A request whose `Host` is not exactly
+  `127.0.0.1:<port>` is refused, against DNS rebinding.
+- **Nothing to trigger.** `GET` only, six fixed paths, and nothing from a
+  request reaches a command.
+- **The controller's SSH side:** no agent, X11 or port forwarding for this
+  connection, whatever `~/.ssh/config` says.
+
+Not kept out: the account that runs it. It can read all of this over SSH
+anyway.
+
+### What was tested
+
+`dev/test-agentbox-web.py`, without a VM: the refusals above, the headers,
+hostile and broken readings, the VM off, the idle stop.
+
+On the maintainer's working VM on 2026-12-22, `v0.18.0`, the script run
+from the working tree:
+
+| Test | Result |
+|---|---|
+| Projects, YOLO marks, processes and limits, beside `agentbox --list` and `podman stats` | the same |
+| CPU of a session with one busy loop | 0.82 CPUs, `podman stats` 82.68 % |
+| Memory of a session that had read 199 MB of files | 234 MB with `memory.current`, 0.15 MB as now counted, the same as `podman stats` |
+| A refused request to `example.com` from a session | on the page; 81 refusals, as `grep -c TCP_DENIED` counts |
+| A connection past Squid, to `1.1.1.1:443` | refused; the count went from 0 to 1 |
+| The end of a session | gone from the page with the next reading |
+| The probe's cost | about 1.5 % of one CPU with one container; 13 MB, and 7 MB for `sudo` |
+| `sudo` entries in the journal | one for the connection |
+| `SIGINT` to the script; `kill -9` on its `ssh`; 75 s without a request | no probe left on the VM, each time; after the killed `ssh`, connected again by itself |
+| The VM off | shown as off, no `ssh` |
+| The page in its final style, opened by the maintainer, with an editor, a shell and a session under `--tmux` | works, each shown |
+| Chromium, 1240 and 500 px wide, with an `<img onerror>` as a host's name in stand-in data | shown as text, nothing in the console |
+
+### What is open
+
+- **The Intercom panel with a real broker** and two linked sessions:
+  stand-in data only.
+- **Many projects or containers at once:** the probe's cost with more than
+  one was not measured.
+- **Browsers other than Chromium.**
+- **Actions**, such as stopping a session or taking a snapshot. Starting a
+  session would need a launcher change, since `--tmux` wants a terminal.
+- **Which project a refused request came from.** Squid sees one address
+  for all.
+
+---
+
 ## Core and extensions
 
 The collection is the **core**: the sandbox as it runs, with no optional
@@ -3577,7 +3681,7 @@ decision that is revised keeps its number and says so.
     `podman run` lines and the macro they share. A browser terminal was considered instead, and left
     out: it would need a web service holding a way into every session, a
     WebSocket and a JavaScript terminal, for little more than what
-    `ssh -t` and tmux give. Getting there is `examples/agentbox-remote`,
+    `ssh -t` and tmux give; the dashboard (28) has none either. Getting there is `examples/agentbox-remote`,
     one command on the controller, outside the collection's roles.
     The tmux session's second window, `shell` (`agentbox_tmux_shell`, on
     by default), is `agentbox --shell`: a shell in a container of its own
@@ -3678,3 +3782,14 @@ decision that is revised keeps its number and says so.
     launcher choosing. `false` is written out in the others. `/var/tmp`
     stays a setting for every project: it is the container's own layer, and
     nothing of Claude Code's is in it. Issue #44 (decided 2026-12-19).
+28. **The dashboard is read-only and runs on the controller**
+    ([The dashboard](#the-dashboard)). The state of the sandbox was spread
+    over two machines and half a dozen commands. On the controller, which
+    has SSH, `VBoxManage` and the playbooks already; a web service on the
+    VM would sit on the untrusted side and hold a way into every session.
+    On `127.0.0.1` only, so that it needs neither TLS nor accounts.
+    Read-only, because a page that shows what an agent wrote should not
+    also hold power over the sandbox; actions would be a decision of their
+    own. No terminal, so Decision 22 stands. A script in `examples/`, like
+    `agentbox-remote`, not a role: nothing about it belongs on the VM
+    (decided 2026-12-22).
