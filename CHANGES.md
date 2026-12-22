@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.19.0`, on `608e107`. Steps 1 to 9; the upgrade test from `v0.18.0`, where `sandbox` changed the stamp and nothing else; the first check of a refused inventory, six inventories, each refused with `changed=0`. Two observations, none a finding: a refused inventory no longer changes anything in the role `agentbox`, and Claude could not write `.git/config` this time, issue #48.
 - `meta/updates.yml`: the entry for 0.19.0, with nothing to run.
 - `docs/release-tests.md`: the check of a refused inventory, in "The steps".
 - The role `agentbox` checks more of the inventory: `agentbox_sandbox_allow_write` holds only paths that start with `/` or `~/`; `egress_allowlist` only host names, with no scheme, port or path, in the role `egress_proxy` too; `agentbox_apt_packages` and `agentbox_apt_packages_extra` only names of Debian packages; `agentbox_peer_budget` and `agentbox_peer_max_bytes` are whole numbers above 0; and a list or mapping with a header but no items is refused with a message that says what to write. Found with links whose own line, `agentbox_peer_links:`, was still commented out: they became entries of `agentbox_sandbox_allow_write`, which Claude Code ignored with a warning at the start of a session. **Action needed on an existing install:** none, unless a run names a value it now refuses.

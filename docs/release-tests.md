@@ -131,6 +131,11 @@ led to.
   - [YOLO, packages, tmux, the shell, the managed CLAUDE.md and the editor](#yolo-packages-tmux-the-shell-the-managed-claudemd-and-the-editor)
   - [Steps 1 to 9 for v0.18.0](#steps-1-to-9-for-v0180)
   - [Observations of v0.18.0](#observations-of-v0180)
+- [The release test of v0.19.0](#the-release-test-of-v0190)
+  - [Upgrade from v0.18.0](#upgrade-from-v0180)
+  - [A refused inventory](#a-refused-inventory)
+  - [Steps 1 to 9 for v0.19.0](#steps-1-to-9-for-v0190)
+  - [Observations of v0.19.0](#observations-of-v0190)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2580,6 +2585,85 @@ A new `rt-vm`, set up from the release's tree as for the upgrade, with
    Code version as in `v0.17.0`, where it could not; see "Not covered
    yet". Issue #48.
 
+## The release test of v0.19.0
+
+On 2026-12-22, before `v0.19.0` was tagged, on `608e107`: `main` with the
+checks of the inventory that run first and the release's entry in
+`meta/updates.yml`. Claude Code 2.1.336, as in `v0.18.0`. The tasks of two
+roles change and no template does, so steps 1 to 9, the upgrade test and
+the new check of a refused inventory. The known-unknowns session and the
+checks of the launcher, the managed settings, YOLO projects, Unix sockets
+and the editor did not run. The linked sessions' table did not run either:
+the peer broker does not change, and `python3 dev/test-peer-broker.py`
+ended with `ok`.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was a `git archive` of that commit,
+with `galaxy.yml` at 0.19.0 in that copy only, installed with `-p` into a
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the archive's. VirtualBox 7.0.26;
+`rt-vm` had 4 GB, with no other VM running.
+
+### Upgrade from v0.18.0
+
+On a new VM `rt-vm`, before steps 1 to 9: `examples/` from `v0.18.0`, the
+host renamed, its own address (`.30`), MACs and a new key, and
+`vm_memory_mb: 4096`; the collection of that tag. `provision` `changed=15`,
+`sandbox` `changed=35`, then `changed=0`. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check` | the entry for 0.19.0 only, with its note and nothing to run. The five variables the example now sets to `[]` or `{}` listed as set in `examples/` and not in the inventory |
+| `snapshot` take `pre-update` | `changed=5` |
+| `sandbox --check --diff` | `changed=1`: the stamp, nothing else |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=1`; the session ran on, in the same container |
+| `sandbox`, again; `update_check` | `changed=0`; "Up to date: nothing to run." |
+| The running session, then a new one | ended by `exit`, no container and no tmux session left; a new one had 2.1.336, as `dev` |
+
+### A refused inventory
+
+On the VM of step 3, each case in a copy of the working directory of its
+own, with `sandbox --tags agentbox`. Every run failed with `changed=0`:
+
+| Inventory | Failed at |
+|---|---|
+| Two links under a commented-out `agentbox_peer_links:` | "Check agentbox_sandbox_allow_write", which shows the two links and says to look for a commented-out line |
+| A link between a YOLO project and a guarded one | "Check that no link joins a YOLO project and a guarded one" |
+| `my proj` in `agentbox_unix_socket_projects` | "Check the projects with Unix sockets" |
+| `agentbox_yolo_projects:` with no items | "Check that the lists are lists", which says to write `agentbox_yolo_projects: []` |
+| `https://example.com/x` in `egress_allowlist` | "Check egress_allowlist"; with `sandbox --tags egress` too, in the role `egress_proxy` |
+| `agentbox_peer_budget: forty` | "Check the limits of the Agent Intercom" |
+
+With the inventory put back, `sandbox` was `changed=0`.
+
+### Steps 1 to 9 for v0.19.0
+
+A new `rt-vm`, set up from the release's tree as for the upgrade, with
+`agentbox_git_tokens` for step 5 as in `v0.18.0`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 40 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 21 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone at the first check after `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 2](#observations-of-v0190)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### Observations of v0.19.0
+
+1. **A refused inventory changes nothing** in the role `agentbox`, unlike
+   in [v0.18.0](#observations-of-v0180) 1. In a full `sandbox` run, `podman`
+   and `egress_proxy` are applied before it.
+2. **Claude could not write `.git/config`** this time: `git push -u` said
+   `could not write config file .git/config: Device or resource busy`, then
+   that the branch was set up to track, and exited 0. The clone and the push
+   were separate commands. Same Claude Code version as in `v0.18.0`, where
+   it could; see "Not covered yet". Issue #48.
+
 ## Not covered yet
 
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
@@ -2674,8 +2758,9 @@ A new `rt-vm`, set up from the release's tree as for the upgrade, with
   `v0.4.0`, `v0.7.0`, `v0.10.0` and
   [`v0.18.0`](#observations-of-v0180), and not in those of `v0.2.0`,
   `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120),
-  [`v0.16.0`](#observations-of-v0160) and
-  [`v0.17.0`](#observations-of-v0170):
+  [`v0.16.0`](#observations-of-v0160),
+  [`v0.17.0`](#observations-of-v0170) and
+  [`v0.19.0`](#observations-of-v0190):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
