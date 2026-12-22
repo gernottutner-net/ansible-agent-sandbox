@@ -136,6 +136,10 @@ led to.
   - [A refused inventory](#a-refused-inventory)
   - [Steps 1 to 9 for v0.19.0](#steps-1-to-9-for-v0190)
   - [Observations of v0.19.0](#observations-of-v0190)
+- [The release test of v0.20.0](#the-release-test-of-v0200)
+  - [Steps 1 to 9 for v0.20.0](#steps-1-to-9-for-v0200)
+  - [Upgrade from v0.19.0](#upgrade-from-v0190)
+  - [Observations of v0.20.0](#observations-of-v0200)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2664,6 +2668,74 @@ A new `rt-vm`, set up from the release's tree as for the upgrade, with
    were separate commands. Same Claude Code version as in `v0.18.0`, where
    it could; see "Not covered yet". Issue #48.
 
+## The release test of v0.20.0
+
+On 2026-12-22, before `v0.20.0` was tagged, on `123500b`: `main` with the
+example policy in two files and the release's entry in `meta/updates.yml`.
+Claude Code 2.1.336, as in `v0.19.0`. No task and no template of a role
+changes, only a comment in the defaults of three roles, so steps 1 to 9, and
+the upgrade test with the README's
+[move from one file to two](../README.md#moving-from-one-file-to-two). The
+known-unknowns session, the checks of the launcher, the managed settings,
+YOLO projects, Unix sockets, the editor and a refused inventory, and the
+linked sessions' table did not run; `python3 dev/test-peer-broker.py` ended
+with `ok`.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was a `git archive` of that commit,
+with `galaxy.yml` at 0.20.0 in that copy only, installed with `-p` into a
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the archive's. VirtualBox 7.0.26;
+`rt-vm` had 4 GB, with no other VM running.
+
+### Steps 1 to 9 for v0.20.0
+
+On a new VM `rt-vm`: `examples/` from the release's tree, with the policy in
+two files, the host renamed, its own address (`.30`), MACs and a new key,
+and `vm_memory_mb: 4096`; for step 5, `agentbox_git_tokens` as in `v0.19.0`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 12 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 6 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone within 1 s of `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 1](#observations-of-v0200)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 8 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### Upgrade from v0.19.0
+
+After steps 1 to 9, on a second new `rt-vm`, set up the same way from
+`v0.19.0`, with that release's one policy file and two values of its own in
+it: a host added to `egress_allowlist`, and `agentbox_peer_budget`, each with
+a comment. `provision` `changed=15`, `sandbox` `changed=35`, then
+`changed=0`. Then the release's tree:
+
+| Step | Result |
+|---|---|
+| `update_check`, before the move | the entry for 0.20.0 only, with its note and nothing to run |
+| `snapshot` take `pre-update` | `changed=5` |
+| README, "Moving from one file to two", steps 1 to 3 | no difference between the values before and after |
+| Steps 4 to 6 | step 4 lists `egress_allowlist` and `agentbox_peer_budget`, the two changed; with every other variable deleted from `50-mine.yml`, still no difference, and both comments kept |
+| `sandbox --check --diff` | `changed=1`: the stamp, nothing else |
+| A session `agentbox pre bash` under `tmux`, then `sandbox` | `changed=1`; the session ran on, in the same container |
+| `sandbox`, again; `update_check` | `changed=0`; "Up to date: nothing to run." |
+| The running session, then a new one | ended by `exit`, no container and no tmux session left; a new one had 2.1.336, as `dev` |
+
+The move's commands were the README's, but for the directory of the
+collection, which was not under `~/.ansible/collections`, and the names of
+the two JSON files. Step 5, done by hand in the README, was done by a script.
+
+### Observations of v0.20.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.19.0](#observations-of-v0190) 2: `git push -u` said `could not write
+   config file .git/config: Device or resource busy`, then that the branch
+   was set up to track, and exited 0. See "Not covered yet". Issue #48.
+
 ## Not covered yet
 
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
@@ -2759,8 +2831,9 @@ A new `rt-vm`, set up from the release's tree as for the upgrade, with
   [`v0.18.0`](#observations-of-v0180), and not in those of `v0.2.0`,
   `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120),
   [`v0.16.0`](#observations-of-v0160),
-  [`v0.17.0`](#observations-of-v0170) and
-  [`v0.19.0`](#observations-of-v0190):
+  [`v0.17.0`](#observations-of-v0170),
+  [`v0.19.0`](#observations-of-v0190) and
+  [`v0.20.0`](#observations-of-v0200):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,

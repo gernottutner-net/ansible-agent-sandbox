@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.20.0`, on `123500b`. Steps 1 to 9, with the example policy in two files; the upgrade test from `v0.19.0`, with the README's move from one file to two: the same values before and after, and `sandbox` changed the stamp and nothing else. No findings, one observation: Claude could not write `.git/config`, issue #48.
 - `meta/updates.yml`: the entry for 0.20.0, with nothing to run.
 
 #### Changed
