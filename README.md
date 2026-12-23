@@ -637,8 +637,9 @@ and `--editor` or `--no-editor` ([The editor](#the-editor)).
   running `npm install`, peaked at about 310 MB each of their 2 GiB, on a
   6 GB VM; about 240 MB each with Claude Code 2.1.323, on a 4 GB VM, and
   about 230 MB each with 2.1.336, on a 6 GB VM.
-- Everything outside `/work` and Claude Code's state is gone when the
-  session ends (`--rm`). A lost terminal ends the session too: on a
+- Each session is a fresh container, removed when the session ends
+  (`--rm`). Only the project directory (`/work`) and Claude Code's state
+  for that project survive. A lost terminal ends the session too: on a
   dropped SSH connection the launcher stops the container. For a session
   that should outlive the connection, use `--tmux`: see
   [Sessions that outlive the connection](#sessions-that-outlive-the-connection).

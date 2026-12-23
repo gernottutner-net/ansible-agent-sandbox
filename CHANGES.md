@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Changed
+
+- README, "The launcher": says outright that each session is a fresh container, and that only the project directory and Claude Code's state for that project survive it. The old sentence could be read as if the state were lost too.
+
 ### 2026-12-22
 
 #### Changed
