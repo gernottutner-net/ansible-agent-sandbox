@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-23 — Update with one command
+
 ### 2026-12-23
 
 #### Added
