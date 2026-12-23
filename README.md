@@ -240,8 +240,11 @@ one that last applied the VM, and goes on.
 controller. Install it with
 `ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`,
 which offers it from the first release that has it, or copy it into a
-directory on your `PATH` yourself. Read the release's notes first, then run
-it from your working directory, with the VM running:
+directory on your `PATH` yourself.
+
+Read the release's notes first. **The VM must be running:** start it as
+[Starting and stopping the VM](#starting-and-stopping-the-vm) says. Then run
+the script from your working directory:
 
 ```bash
 agentbox-update vX.Y.Z               # the release's tag

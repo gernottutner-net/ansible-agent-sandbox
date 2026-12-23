@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Changed
+
+- README, "With one command": says in a sentence of its own that the VM must be running, with a link to how to start it. Before, it was half a sentence that was easy to miss.
+
 ## [0.21.0] - 2026-12-23 — Update with one command
 
 ### 2026-12-23
