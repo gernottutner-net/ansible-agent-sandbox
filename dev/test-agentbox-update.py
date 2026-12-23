@@ -21,15 +21,26 @@ OLD, NEW = "limit: 1\n", "limit: 2\n"
 MINE_TEXT = "mine: true   # a comment\n"
 
 # $T is the test's directory; $T/fail holds a pattern of a call that fails.
+# update_check writes $T/needs as its findings, and once sandbox has run,
+# $T/needs-after; the check of sandbox prints $T/dry.
 STUB = r"""#!/bin/sh
 call="$(basename "$0") $*"
-echo "$call" >> "$T/calls"
+echo "$call" | sed "s/ -e findings_file='[^']*'/ FINDINGS/" >> "$T/calls"
 coll="$T/coll/tutner/agent_sandbox"
 case $call in
     "ansible-galaxy collection list"*)
         printf '\n# %s\nCollection           Version\n-------------------- -------\n' "$T/coll"
         printf 'tutner.agent_sandbox %s\n' "$(cat "$coll/version")"
         exit 0 ;;
+esac
+case $call in
+    *"--check --diff") cat "$T/dry" ;;
+    *update_check*)
+        echo "stub: the report of update_check"
+        file=${call#*findings_file=\'}
+        file=${file%%\'*}
+        [ ! -s "$T/needs" ] || cp "$T/needs" "$file"
+        [ ! -e "$T/ran" ] || cp "$T/needs-after" "$file" ;;
 esac
 if [ -s "$T/fail" ] && echo "$call" | grep -q -- "$(cat "$T/fail")"; then
     echo "stub: failed"
@@ -39,20 +50,52 @@ case $call in
     "ansible-galaxy collection install"*)
         echo "${call##*,v}" > "$coll/version"
         cp "$T/new-example" "$coll/examples/group_vars/agent_sandbox/00-example.yml" ;;
+    *agent_sandbox.sandbox) echo "stub: sandbox ran"; touch "$T/ran" ;;
     "ansible agent_sandbox"*) echo "vm | SUCCESS => {}" ;;
 esac
 """
 
-CHECK = "ansible-playbook tutner.agent_sandbox.update_check"
+CHECK = "ansible-playbook tutner.agent_sandbox.update_check FINDINGS"
 DRY = "ansible-playbook tutner.agent_sandbox.sandbox --check --diff"
 RUN = "ansible-playbook tutner.agent_sandbox.sandbox"
 SNAP = "ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=take -e snapshot_name=pre-update"
 PING = "ansible agent_sandbox -m ansible.builtin.ping"
 INSTALL = "ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.21.0"
 
+PENDING = "vm\tstate\tpending\n"
+CURRENT = "vm\tstate\tcurrent\n"
+LOOK = "agentbox : Look for the image as the sandbox user (localhost/%s)"
+SAME = "agentbox : Assert an existing tag was built from this recipe (localhost/%s)"
+STAMP = "Stamp the roles this run applied with the collection's version"
+
+
+def task(name, *results):
+    """One task as Ansible's default callback prints it."""
+    if not name.startswith("Stamp"):
+        name = "tutner.agent_sandbox." + name
+    return f"\nTASK [{name}] ****\n" + "".join(f"{r}\n" for r in results)
+
+
+def recap(**failed):
+    return "\nPLAY RECAP ****\n" + "".join(
+        f"{vm:<26} : ok=9    changed=1    unreachable=0    failed={n}    skipped=1    rescued=0    ignored=0\n"
+        for vm, n in failed.items())
+
+
+def refused(image, setting, vm="vm"):
+    """The role refusing an image, as an assert prints it: over several lines."""
+    return task(LOOK % image, f"ok: [{vm}]") + task(
+        SAME % image, f"fatal: [{vm}]: FAILED! => {{", '    "assertion": "_labels == _image_sha",',
+        '    "changed": false,', '    "evaluated_to": false,',
+        f'    "msg": "localhost/{image} exists but was built from a different recipe (abc, now def). '
+        f'Bump {setting} in your inventory rather than rebuilding the tag."', "}")
+
+
+DRY_OUT = task("agentbox : Write the Containerfile", "ok: [vm]") + task(STAMP, "changed: [vm]") + recap(vm=0)
+
 
 class Case:
-    def __init__(self, example=OLD, new=NEW, installed="0.20.0", fail=""):
+    def __init__(self, example=OLD, new=NEW, installed="0.20.0", fail="", needs=PENDING, after=CURRENT, dry=DRY_OUT):
         self.t = tempfile.mkdtemp()
         self.work = f"{self.t}/work"
         self.write("coll/tutner/agent_sandbox/version", installed + "\n")
@@ -60,6 +103,9 @@ class Case:
         self.write("new-example", new)
         self.write("fail", fail)
         self.write("calls", "")
+        self.write("needs", needs)
+        self.write("needs-after", after)
+        self.write("dry", dry)
         self.write(f"work/{EXAMPLE}", example)
         self.write(f"work/{MINE}", MINE_TEXT)
         for name in ("ansible", "ansible-galaxy", "ansible-playbook"):
@@ -92,6 +138,11 @@ class Case:
         assert self.read(f"work/{MINE}") == MINE_TEXT, "50-mine.yml was written"
         return done.returncode
 
+    def has(self, *texts):
+        """The texts are in the output, wherever its lines are wrapped."""
+        flat = " ".join(self.out.split())
+        return all(" ".join(t.split()) in flat for t in texts)
+
     def backups(self):
         return [n for n in os.listdir(f"{self.work}/group_vars/agent_sandbox") if n.endswith("~")]
 
@@ -102,6 +153,21 @@ def check(name, ok, case):
     shutil.rmtree(case.t)
 
 
+# Every name words() maps is a task or handler of the playbook sandbox: a
+# renamed one would silently be shown by its new name.
+ROOT = os.path.dirname(os.path.dirname(SCRIPT))
+names = set()
+for top in ("roles/podman", "roles/egress_proxy", "roles/agentbox", "playbooks"):
+    for where, _, files in os.walk(f"{ROOT}/{top}"):
+        for f in files:
+            if f.endswith(".yml"):
+                with open(f"{where}/{f}") as text:
+                    names |= {re.sub(r"\{\{.*", "*", n) for n in re.findall(r"(?m)^\s*- name: (.*)$", text.read())}
+with open(SCRIPT) as text:
+    table = re.search(r"(?s)<<'EOF'\n(.*?)\nEOF\n", text.read()).group(1)
+gone = [line for line in table.splitlines() if line.split("|")[0] not in names]
+assert not gone, f"no such task: {gone}"
+
 c = Case()
 rc = c.run("v0.21.0", answers="y\n")
 backup = c.backups()
@@ -110,7 +176,111 @@ check("a normal run", rc == 0 and c.calls == [PING, INSTALL, CHECK, DRY, RUN, CH
       and re.fullmatch(r"00-example\.yml\.\d{8}-\d{6}~", backup[0])
       and c.read(f"work/group_vars/agent_sandbox/{backup[0]}") == OLD
       and "ansible-agent-sandbox.git,v0.20.0" in c.out and "snapshot_action=restore" not in c.out
-      and "take back what you changed in group_vars/agent_sandbox/50-mine.yml" in c.out, c)
+      and "take back what you changed in group_vars/agent_sandbox/50-mine.yml" in c.out
+      and c.has("v0.20.0 -> v0.21.0, checked", "Other playbooks needed first: none",
+                "Your own values: nothing to decide", "sandbox would change 1 thing: the version stamp",
+                "Example policy: replaced with v0.21.0's", "Full output: agentbox-update.log",
+                "Apply this to vm now? [y/N/d]", "done: vm up to date with v0.21.0")
+      and "TASK [" not in c.out and "stub:" not in c.out
+      and "TASK [" in c.read("work/agentbox-update.log") and "+limit: 2" in c.read("work/agentbox-update.log")
+      and os.stat(f"{c.work}/agentbox-update.log").st_mode & 0o777 == 0o600, c)
+
+# The log of the run before is replaced, with its mode.
+c = Case()
+c.write("work/agentbox-update.log", "the run before\n")
+os.chmod(f"{c.work}/agentbox-update.log", 0o644)
+c.run("v0.21.0", answers="n\n")
+check("the log replaced", "the run before" not in c.read("work/agentbox-update.log")
+      and os.stat(f"{c.work}/agentbox-update.log").st_mode & 0o777 == 0o600, c)
+
+# What sandbox would change: plain words once each, an unknown task by its name,
+# a new image though --check builds none, no image for the editor that is off.
+c = Case(dry=task("agentbox : Write the Containerfile of project pre", "--- before", "+++ after", "+changed: [no]",
+                  "changed: [vm]")
+         + task(LOOK % "agentbox:2", "ok: [vm]") + task(SAME % "agentbox:2", "skipping: [vm]")
+         + task(LOOK % "agentbox-pre:2-1", "ok: [vm]") + task(SAME % "agentbox-pre:2-1", "skipping: [vm]")
+         + task(LOOK % "agentbox-editor:1", "skipping: [vm]") + task(SAME % "agentbox-editor:1", "skipping: [vm]")
+         + task("agentbox : Write Claude Code's managed settings", "changed: [vm]")
+         + task("agentbox : Create the projects and state directories", "changed: [vm] => (item=/a)",
+                "changed: [vm] => (item=/b)")
+         + task("agentbox : A task of a later release", "changed: [vm -> localhost]")
+         + "\nRUNNING HANDLER [tutner.agent_sandbox.egress_proxy : Restart squid service] ****\nchanged: [vm]\n"
+         + recap(vm=0))
+rc = c.run("v0.21.0", answers="n\n")
+check("what sandbox would change", rc == 1 and c.has(
+    "sandbox would change 7 things: the image recipe of project pre a new session image a new image for project pre "
+    "Claude Code's managed settings the projects and state directories A task of a later release a restart of Squid "
+    "Example policy:"), c)
+
+c = Case(dry=recap(vm=0))
+c.run("v0.21.0", answers="n\n")
+check("nothing to change", c.has("sandbox would change: nothing"), c)
+
+# d shows the diff and asks again.
+c = Case()
+rc = c.run("v0.21.0", answers="d\ny\n")
+check("the diff on request", rc == 0 and RUN in c.calls and "TASK [" in c.out and c.out.count("[y/N/d]") == 2
+      and c.out.count("sandbox would change 1 thing:") == 2, c)
+
+c = Case(needs=PENDING + "vm\tplaybook\tprovision\nvm\tnote\tapplies vm_cpus to a VM it finds off\n")
+rc = c.run("v0.21.0", answers="\n")
+check("another playbook first", rc == 1 and RUN not in c.calls and c.has(
+    "Other playbooks needed first: provision: applies vm_cpus to a VM it finds off",
+    "run first: ansible-playbook tutner.agent_sandbox.provision",
+    "Apply this to vm now, without running provision first? [y/N/d]"), c)
+
+c = Case(needs=PENDING + "vm\town\tegress_allowlist lacks docs.podman.io, which the new example adds\n")
+rc = c.run("v0.21.0", answers="y\n")
+check("hidden values", rc == 0 and c.has(
+    "Your own values: egress_allowlist lacks docs.podman.io, which the new example adds "
+    "-> yours to decide, in group_vars/agent_sandbox/50-mine.yml"), c)
+
+c = Case(needs=PENDING + "vm\ttag\t0.21.0\n", fail="--check",
+         dry=refused("agentbox:0.20.0-mine", "sandbox_image_tag") + recap(vm=1))
+rc = c.run("v0.21.0")
+check("the session image needs a new tag", rc == 1 and c.calls[-1] == DRY and "TASK [" not in c.out and c.has(
+    "sandbox cannot run yet", "sandbox stops at an image: localhost/agentbox:0.20.0-mine was built from another recipe "
+    "-> set sandbox_image_tag to 0.21.0 or 0.21.0-cc<Claude Code version>, in group_vars/agent_sandbox/50-mine.yml",
+    "start again: agentbox-update v0.21.0"), c)
+
+c = Case(fail="--check", dry=refused("agentbox-pre:2-1", "the tag of pre in agentbox_project_packages") + recap(vm=1))
+rc = c.run("v0.21.0")
+check("a project's image needs a new tag", rc == 1 and "TASK [" not in c.out
+      and c.has("-> set the tag of pre in agentbox_project_packages to a new value, in"), c)
+
+# One summary per VM; an error the summary does not explain is shown in full.
+two = PENDING + "vm2\tstate\tpending\nvm2\town\tegress_allowlist lacks a.example, which the new example adds\n"
+c = Case(needs=two, dry=task(STAMP, "changed: [vm]", "changed: [vm2]")
+         + task("agentbox : Install the launcher", "ok: [vm]", "changed: [vm2]") + recap(vm=0, vm2=0))
+rc = c.run("v0.21.0", answers="n\n")
+check("two VMs", rc == 1 and c.has(
+    "vm: Other playbooks needed first: none Your own values: nothing to decide sandbox would change 1 thing: "
+    "the version stamp vm2: Other playbooks needed first: none Your own values: egress_allowlist lacks",
+    "sandbox would change 2 things: the version stamp the launcher", "Apply this to vm and vm2 now?"), c)
+
+c = Case(needs=two, fail="--check", dry=refused("agentbox:1", "sandbox_image_tag") + task(
+    "podman : Install Podman and rootless prerequisites", 'fatal: [vm2]: FAILED! => {"msg": "no apt"}')
+    + recap(vm=1, vm2=1))
+rc = c.run("v0.21.0")
+check("two VMs, one with another error", rc == 1 and "no apt" in c.out
+      and c.has("sandbox stops at an image:", "sandbox stops: see the error above"), c)
+
+# A failed step shows its output, and no other step's.
+c = Case(fail="agent_sandbox.sandbox$")
+rc = c.run("v0.21.0", answers="y\n")
+check("sandbox failed", rc == 1 and "stub: failed" in c.out and "TASK [" not in c.out
+      and "start again: agentbox-update v0.21.0" in c.out, c)
+
+# Back to a release whose update_check writes no findings.
+c = Case(needs="", after="")
+rc = c.run("v0.21.0", answers="y\n")
+check("no findings", rc == 0 and c.out.count("stub: the report of update_check") == 2
+      and c.has("Other playbooks needed first: not known, see the report above"), c)
+
+c = Case(after=CURRENT + "-\tscript\tagentbox-update\n")
+rc = c.run("v0.21.0", answers="y\n")
+check("a controller script differs", rc == 0 and c.has(
+    "agentbox-update differs from v0.21.0's", "update_check -e install_scripts=true"), c)
 
 c = Case()
 rc = c.run("--snapshot", "v0.21.0", answers="y\n")
@@ -153,14 +323,18 @@ rc = c.run("v0.21.0")
 check("a failed install", rc == 1 and c.calls == [PING, INSTALL] and c.read(f"work/{EXAMPLE}") == OLD, c)
 
 # The image stop, and the run after the tag was changed.
-c = Case(fail="--check")
+c = Case(fail="--check", dry="")
 rc = c.run("v0.21.0", answers="y\n")
-assert rc == 1 and c.calls[-1] == DRY and RUN not in c.calls and "start again: agentbox-update v0.21.0" in c.out, c.out
+assert rc == 1 and c.calls[-1] == DRY and RUN not in c.calls and "stub: failed" in c.out \
+    and c.has("start again: agentbox-update v0.21.0"), c.out
 c.write("fail", "")
 c.write("calls", "")
+c.write("dry", DRY_OUT)
 rc = c.run("v0.21.0", answers="y\n")
-check("the second run after a stop", rc == 0 and c.calls == [PING, INSTALL, CHECK, DRY, RUN, CHECK]
-      and len(c.backups()) == 1 and "installed already" in c.out, c)
+# Its update_check compares with the example the stopped run replaced.
+AGAIN = f"{CHECK} -e old_example={c.backups()[0]}"
+check("the second run after a stop", rc == 0 and c.calls == [PING, INSTALL, AGAIN, DRY, RUN, CHECK]
+      and len(c.backups()) == 1 and "installed already" in c.out and "agentbox-update: v0.21.0, checked" in c.out, c)
 
 for answer in ("n\n", "\n"):
     c = Case()

@@ -1,0 +1,4 @@
+# For a working directory that is a Git repository: the logs hold values of
+# your inventory, which --diff prints.
+agentbox-update.log
+ansible.log

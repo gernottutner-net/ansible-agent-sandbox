@@ -200,7 +200,8 @@ and nothing that does not apply to that VM; after it, `Up to date`.
 A release that changes `agentbox-update` or `update_check` also runs the
 upgrade with [`agentbox-update`](../README.md#with-one-command), on a VM
 built from the previous release, with a list and a single value of the
-example replaced in `50-mine.yml`: `update_check` names what they hide;
+example replaced in `50-mine.yml`: the summary names what they hide, and
+its list of changes matches what `sandbox --check --diff` reports in the log;
 `50-mine.yml` is unchanged, and the old example is kept as the backup; no to
 the last question leaves the VM as it was. With a changed image recipe under
 the old tag it stops at the check, and `sandbox` has not run; with a new tag,
@@ -2820,6 +2821,10 @@ around `ansible-galaxy`; `AGENTBOX_UPDATE_SOURCE` named the clone.
 
 ## Not covered yet
 
+- The summary of [`agentbox-update`](../README.md#with-one-command), issue
+  #55: an update that is applied, with the check afterwards. Only the way up
+  to the question ran against a VM
+  ([docs/design.md, "Decisions"](design.md#decisions) 30).
 - [`agentbox-update`](../README.md#with-one-command) with more than one VM:
   not tried at all. With a release that changes the session image's recipe,
   or a single value that `50-mine.yml` overrides: tried on a VM

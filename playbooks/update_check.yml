@@ -17,6 +17,20 @@
 # agentbox-remote, are installed and current. install_scripts=true copies
 # them to agent_sandbox_bin_dir (default ~/.local/bin), with a backup of a
 # copy that differs.
+#
+# For a script, such as agentbox-update, two more variables:
+#   findings_file  also write the findings to this file on the controller, one
+#                  per line: <host> TAB <kind> TAB <text>. The kinds:
+#                    state     current or pending
+#                    playbook  a playbook other than sandbox to run first
+#                    note      why, for the playbook before it
+#                    own       what your own values hide of the new example
+#                    tag       the new default of sandbox_image_tag, when the
+#                              recipe changed and yours is no tag for it
+#                    warning   anything else to know before going on
+#                    script    a controller script that differs; its host is -
+#   old_example    compare the new example with this file beside
+#                  00-example.yml, such as its backup, not with 00-example.yml
 - name: What an update needs on the VM and on the controller
   hosts: agent_sandbox
   gather_facts: false
@@ -42,10 +56,25 @@
     # default this play does not have, such as agentbox_image_user.
     _policy_dir: "{{ inventory_dir | default('', true) }}/group_vars/agent_sandbox"
     _old_example_file: "{{ _policy_dir }}/00-example.yml"
+    _compare_file: "{{ (_policy_dir ~ '/' ~ old_example) if old_example is defined else _old_example_file }}"
     _new_example: >-
       {{ lookup('ansible.builtin.file', _collection_root ~ '/examples/group_vars/agent_sandbox/00-example.yml')
          | from_yaml }}
     _scripts: "{{ _updates | map(attribute='scripts') | flatten | unique | sort }}"
+    # What is left to apply on this VM, from the facts the first tasks set.
+    _missing: "{{ _sandbox_role_tags.keys() | difference(_stamp.keys()) | sort }}"
+    _newer: >-
+      {{ _stamp | dict2items
+         | selectattr('value', 'version', _collection_version, '>')
+         | map(attribute='key') | sort }}
+    # Oldest first, the order to apply them in.
+    _pending: >-
+      {{ (_updates
+          | selectattr('version', 'version', _oldest, '>')
+          | selectattr('version', 'version', _collection_version, '<=')
+          | reverse | list) if _oldest else [] }}
+    _image: "{{ _pending | selectattr('image', 'defined') | selectattr('image') | list }}"
+    _tag: "{{ hostvars[inventory_hostname].sandbox_image_tag | default('') | string }}"
 
   tasks:
     - name: Read which collection version last applied each role
@@ -80,7 +109,8 @@
           {%- for f in _files -%}
           {%- set text = lookup('ansible.builtin.file', f) -%}
           {%- if '!vault' in text -%}
-          {%- set ns.l = ns.l + ['Not compared with the new example, since it holds a !vault value: ' ~ f] -%}
+          {%- set ns.l = ns.l + [{'report': 'Not compared with the new example, since it holds a !vault value: ' ~ f,
+                                 'short': 'not compared, since it holds a !vault value: ' ~ f}] -%}
           {%- else -%}
           {%- set ns.mine = ns.mine | combine(text | from_yaml | default({}, true)) -%}
           {%- endif -%}
@@ -92,17 +122,21 @@
           {%- set added = new | list | difference(old | default([], true) | list)
                           | difference(mine | default([], true) | list) -%}
           {%- if added -%}
-          {%- set ns.l = ns.l + ['The new example adds to ' ~ k ~ ', which your own value replaces: '
-                ~ (added | join(', '))] -%}
+          {%- set ns.l = ns.l + [{'report': 'The new example adds to ' ~ k ~ ', which your own value replaces: '
+                                           ~ (added | join(', ')),
+                                 'short': k ~ ' lacks ' ~ (added | join(', '))
+                                          ~ ', which the new example adds'}] -%}
           {%- endif -%}
           {%- elif k in _old and new != old and mine != new -%}
-          {%- set ns.l = ns.l + ['The new example changes ' ~ k ~ ' from ' ~ old ~ ' to ' ~ new
-                ~ '; your own value stays: ' ~ mine] -%}
+          {%- set ns.l = ns.l + [{'report': 'The new example changes ' ~ k ~ ' from ' ~ old ~ ' to ' ~ new
+                                           ~ '; your own value stays: ' ~ mine,
+                                 'short': k ~ ' stays ' ~ mine ~ ', the new example changes it from '
+                                          ~ old ~ ' to ' ~ new}] -%}
           {%- endif -%}
           {%- endfor -%}
           {{ ns.l }}
       vars:
-        _old: "{{ lookup('ansible.builtin.file', _old_example_file) | from_yaml }}"
+        _old: "{{ lookup('ansible.builtin.file', _compare_file) | from_yaml }}"
         _files: >-
           {{ (query('ansible.builtin.fileglob', _policy_dir ~ '/*.yml', _policy_dir ~ '/*.yaml')
               | reject('eq', _old_example_file) | sort)
@@ -110,28 +144,15 @@
              + (query('ansible.builtin.fileglob', _host_dir ~ '/*.yml') | sort if _host_dir is directory else []) }}
         _host_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
         _host_file: "{{ _host_dir }}.yml"
-      when: _old_example_file is file
+      when: _compare_file is file
 
     - name: Report what this VM needs
       ansible.builtin.debug:
         msg: "{{ _report }}"
       vars:
-        _missing: "{{ _sandbox_role_tags.keys() | difference(_stamp.keys()) | sort }}"
-        _newer: >-
-          {{ _stamp | dict2items
-             | selectattr('value', 'version', _collection_version, '>')
-             | map(attribute='key') | sort }}
-        # Oldest first, the order to apply them in.
-        _pending: >-
-          {{ (_updates
-              | selectattr('version', 'version', _oldest, '>')
-              | selectattr('version', 'version', _collection_version, '<=')
-              | reverse | list) if _oldest else [] }}
         _unset_examples: >-
           {{ _example_keys | reject('in', hostvars[inventory_hostname])
              | reject('match', 'ansible_') | sort }}
-        _image: "{{ _pending | selectattr('image', 'defined') | selectattr('image') | list }}"
-        _tag: "{{ hostvars[inventory_hostname].sandbox_image_tag | default('') | string }}"
         _report: >-
           {%- set ns = namespace(l=[], pb=[]) -%}
           {%- set ns.l = ns.l + ['Installed collection: ' ~ _collection_version] -%}
@@ -201,7 +222,7 @@
           {%- set ns.l = ns.l + ['examples/ sets, your inventory does not (the role defaults apply): '
                 ~ (_unset_examples | join(', '))] -%}
           {%- endif -%}
-          {{ ns.l + (_hidden | default([])) }}
+          {{ ns.l + (_hidden | default([]) | map(attribute='report') | list) }}
 
     # ---- the controller scripts -------------------------------------------------
 
@@ -273,3 +294,68 @@
             backup: true
           loop: "{{ _scripts }}"
           when: _install
+
+    # ---- the findings, for a script ---------------------------------------------
+
+    - name: Collect the findings for this VM
+      ansible.builtin.set_fact:
+        _findings: >-
+          {%- set ns = namespace(l=[]) -%}
+          {%- set current = _stamp and not _pending and not _missing and not _newer -%}
+          {%- set ns.l = ns.l + [['state', 'current' if current else 'pending']] -%}
+          {%- if _stamp_file.unreachable | default(false) -%}
+          {%- set ns.l = ns.l + [['warning', 'not reachable over SSH: what it needs is not known']] -%}
+          {%- elif not _stamp -%}
+          {%- set ns.l = ns.l + [['warning', 'no stamp on this VM: which release it is at is not known']] -%}
+          {%- endif -%}
+          {%- if _newer -%}
+          {%- set ns.l = ns.l + [['warning', _collection_version ~ ' is older than what last applied '
+                ~ (_newer | join(', ')) ~ ': go on only to go back']] -%}
+          {%- endif -%}
+          {%- for r in _pending -%}
+          {%- for p in r.run | default([]) if p.playbook != 'sandbox' -%}
+          {%- set ns.l = ns.l + [['playbook', p.playbook
+                ~ ((' --tags ' ~ (p.tags | join(','))) if p.tags is defined else '')]] -%}
+          {%- if p.note is defined -%}{%- set ns.l = ns.l + [['note', p.note]] -%}{%- endif -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {%- if _image -%}
+          {%- set new = (_image | last).default_tag -%}
+          {%- if _tag != '' and _tag != new and not _tag.startswith(new ~ '-') -%}
+          {%- set ns.l = ns.l + [['tag', new]] -%}
+          {%- endif -%}
+          {%- endif -%}
+          {%- if _hidden is defined -%}
+          {%- for h in _hidden -%}{%- set ns.l = ns.l + [['own', h.short]] -%}{%- endfor -%}
+          {%- else -%}
+          {%- set ns.l = ns.l + [['own', 'not compared with the new example: no ' ~ _compare_file]] -%}
+          {%- endif -%}
+          {{ ns.l }}
+      when: findings_file is defined
+
+    - name: Write the findings
+      ansible.builtin.copy:
+        content: "{{ _lines | join('\n') }}\n"
+        dest: "{{ findings_file }}"
+        mode: "0600"
+      run_once: true
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_become: false
+        # One finding per line, so no tab and no line break inside one.
+        _lines: >-
+          {%- set ns = namespace(l=[]) -%}
+          {%- for h in ansible_play_hosts -%}
+          {%- for f in hostvars[h]._findings | default([]) -%}
+          {%- set ns.l = ns.l + [[h, f[0], f[1] | string | regex_replace('\s+', ' ')] | join('\t')] -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {%- for src in _script_src.results -%}
+          {%- set d = _script_dest.results[loop.index0].stat -%}
+          {%- if d.exists and d.checksum != src.stat.checksum -%}
+          {%- set ns.l = ns.l + [['-', 'script', src.item] | join('\t')] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.l }}
+      when: findings_file is defined

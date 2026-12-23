@@ -127,6 +127,8 @@ python3 dev/test-agentbox-update.py
 
 It ends with `ok`. They run the script on a pseudo-terminal, in a temporary
 working directory, with stand-ins for the Ansible commands that log their
-calls: the order of the steps, each refusal and each question, and that
-`50-mine.yml` is never written. What only a real VM can show is in
+calls: the order of the steps, each refusal and each question, the summary,
+and that `50-mine.yml` is never written. They also check that every task name
+in the script's table of plain words is still a task of the playbook
+`sandbox`: rename a task, and its line in `words()` changes with it. What only a real VM can show is in
 [docs/release-tests.md, "The steps"](../docs/release-tests.md#the-steps).

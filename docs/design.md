@@ -3707,3 +3707,29 @@ decision that is revised keeps its number and says so.
     after a no to the last question. With a new tag the same command built
     the image and ended with "Up to date". The way back it had printed
     restored the VM and the example.
+30. **`agentbox-update` shows a summary, and Ansible's output goes to a
+    log** (README, [With one command](../README.md#with-one-command)). The
+    first update of a real install printed several hundred lines before its
+    question, and what the answer depends on was somewhere in them.
+    `update_check` writes its findings to a file when asked to
+    (`findings_file`), one per line, so the script does not depend on the
+    wording of its report. What `sandbox` would change has no such source:
+    the script reads the task names and results from the output of
+    `sandbox --check --diff`, for which it sets Ansible's default output
+    format itself, and puts them in plain words from a table. A task not in
+    the table is shown by its own name, since the installed script may be
+    older than the release it installs. `--check` builds no image; that one
+    will be built shows in the check of its recipe being skipped. With
+    several VMs whose image tags differ, Ansible prints one VM's image name
+    for all, so the summary says "a new session image", without the tag.
+    Decided with it: one log, in the working directory, for the last run
+    only, readable only by its owner, since `--diff` prints values of the
+    inventory; the diff on request, as a third answer; one summary for each
+    VM; and another playbook that is needed first is named in the question,
+    which can still be answered with yes, since the stamp does not show that
+    `provision` has run. Issue #55 (decided 2026-12-23). Tried the same day
+    against a VM with a made-up release, up to the question and answered with
+    no: the summary matched Ansible's output with nothing but the stamp to
+    change, with a new image tag, and at a project image that needed a new
+    tag. The way through to the end has not run on a VM yet
+    ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).

@@ -258,14 +258,42 @@ agentbox-update vX.Y.Z               # the release's tag
 agentbox-update vX.Y.Z --snapshot    # the same, with a snapshot first
 ```
 
-It installs that release, shows what `update_check` reports and what the
-new `00-example.yml` changes, replaces yours with it, and shows what
-`sandbox` would change on the VM. Then it asks, runs `sandbox`, and ends
-with `update_check`: "Up to date".
+It installs that release, runs `update_check`, replaces your
+`00-example.yml` with the new one, and checks what `sandbox` would change on
+the VM. Then it shows a summary, for each VM, and asks:
+
+```text
+agentbox-update: v0.21.0 -> v0.22.0, checked. Nothing on the VM has changed yet.
+
+  Other playbooks needed first:    none
+  Your own values:                 egress_allowlist lacks docs.podman.io,
+                                   which the new example adds
+                                   -> yours to decide, in
+                                   group_vars/agent_sandbox/50-mine.yml
+  sandbox would change 2 things:   the launcher
+                                   the version stamp
+
+  Example policy:                  already current
+  Full output:                     agentbox-update.log
+
+agentbox-update: Apply this to sandbox-vm now? [y/N/d] (d: show the diff)
+```
+
+`y` runs `sandbox` and checks the result with `update_check`. `d` shows the
+output of `sandbox --check --diff`, then asks again. Anything else ends the
+script, with the VM as it was.
+
+- **The log.** Ansible's full output is in `agentbox-update.log` in your
+  working directory, and on the screen when a step fails. To follow a long
+  step, run `tail -f agentbox-update.log` in a second terminal. The log holds
+  values of your inventory, which `--diff` prints, so only you can read it.
+  Each run replaces the log of the one before. If the directory is a Git
+  repository, its `.gitignore` needs a line `agentbox-update.log`; the one
+  from `examples/` has it, one you made before v0.22.0 may not.
 
 - **Your files.** It writes only `00-example.yml`, and keeps the old one
   beside it, as `00-example.yml.<date>-<time>~`, which Ansible does not
-  read. `50-mine.yml` is never written: what `update_check` says about your
+  read. `50-mine.yml` is never written: what the summary says about your
   own values is yours to decide.
 - **An example you edited after all:** it shows your edits and asks before
   anything changes. Answer no to move them into `50-mine.yml` first.
@@ -273,11 +301,12 @@ with `update_check`: "Up to date".
   anything changes. [Move to two files](#moving-from-one-file-to-two) first.
 - **An image that needs a new tag:** the role refuses to build it under the
   old one, already in the check, so the script stops before it changes the
-  VM. Set the new `sandbox_image_tag`, or the project's `tag`, in
+  VM. The summary names the image and the value to change. Change it in
   `50-mine.yml` and start the same command again.
-- **Another playbook a release needs,** such as `provision`: `update_check`
-  names it, and the script does not run it. Answer no to its last question,
-  and run that playbook first.
+- **Another playbook a release needs,** such as `provision`: the summary and
+  the question name it, and the script does not run it. Answer no, run that
+  playbook, and start the script again. The summary still names it then: only
+  `sandbox` records the new version. Answer yes.
 - **`--snapshot`** takes the snapshot `pre-update`, for which the VM is shut
   down and started again: its sessions end. Without it, none is taken. After
   a stop, start again without it: the VM has not changed since.
@@ -359,6 +388,9 @@ playbooks of your own needed. Then adapt it:
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
+- `.gitignore`, a hidden file, which `cp examples/*` leaves out: keeps the
+  logs out of Git, if you make the directory a repository. They hold values
+  of your inventory.
 
 The VM knows only what a playbook wrote to it. A change to your inventory
 does nothing on the VM until the playbook that reads it runs again, and a

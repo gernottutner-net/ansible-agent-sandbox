@@ -5,10 +5,15 @@
 #
 # Run it on the controller, from your working directory, the one with your
 # ansible.cfg and inventory, with the VM running. It installs that release of
-# the collection, shows what update_check reports, replaces
+# the collection, runs update_check, replaces
 # group_vars/agent_sandbox/00-example.yml with the release's, keeping a
-# backup, shows what sandbox would change, asks, and runs sandbox. It never
-# writes 50-mine.yml, and runs no other playbook a release may need.
+# backup, checks what sandbox would change, shows a summary of all that, asks,
+# and runs sandbox. It never writes 50-mine.yml, and runs no other playbook a
+# release may need.
+#
+# Ansible's full output goes to agentbox-update.log in the working directory,
+# readable only by you: --diff prints values of your inventory. Each run
+# replaces the log of the one before.
 #
 #   --snapshot  first take the snapshot pre-update; the VM is shut down for
 #               it and started again, which ends its sessions
@@ -25,6 +30,7 @@ source=${AGENTBOX_UPDATE_SOURCE:-git+https://github.com/gernottutner-net/ansible
 usage="usage: agentbox-update <tag> [--snapshot], e.g. agentbox-update v0.21.0"
 policy=group_vars/agent_sandbox
 example=$policy/00-example.yml
+log=agentbox-update.log
 
 say() {
     echo "agentbox-update: $*"
@@ -45,12 +51,266 @@ ask() {
     esac
 }
 
+# Run a command with its output in the log; $from is where that output starts.
+run() {
+    { echo; echo "==== $(date '+%Y-%m-%d %H:%M:%S')  $*"; } >> "$log"
+    from=$(($(wc -l < "$log") + 1))
+    "$@" >> "$log" 2>&1
+}
+
+output() {
+    sed -n "$from,\$p" "$log"
+}
+
+# The output of the command that failed, then the message.
+fail() {
+    output >&2
+    die "$*"
+}
+
 # The collection Ansible uses from here, as "<version> <directory>": the first
 # one listed, since ansible-galaxy lists the paths in the order it searches.
 installed() {
     ansible-galaxy collection list tutner.agent_sandbox 2>/dev/null | awk '
         /^# / { path = substr($0, 3) }
         $1 == "tutner.agent_sandbox" { print $2, path "/tutner/agent_sandbox"; exit }'
+}
+
+# ---- the summary -------------------------------------------------------------
+
+# What a task of sandbox changes, in plain words. A * at the end stands for a
+# project's name. A task that is not here is shown by its own name, so a newer
+# release's tasks need no newer script.
+words() {
+    cat <<'EOF'
+Install Podman and rootless prerequisites|Podman's packages
+Create the sandbox user|the sandbox account
+Keep the sandbox home private|the sandbox account
+Pin the sandbox user's subordinate id range|the sandbox account's id range
+Enable lingering for the sandbox user|the sandbox account's systemd instance
+Ensure the sandbox user's systemd instance is running|the sandbox account's systemd instance
+Configure registry search|Podman's configuration
+Ensure the containers.conf drop-in directory exists|Podman's configuration
+Configure the Podman engine|Podman's configuration
+Hand the proxy to rootless Podman|Podman's configuration
+Install Squid|Squid's package
+Disable Squid's stock "allow localhost"|Squid's configuration
+Bind Squid to the proxy address only|Squid's configuration
+Write the sandbox access rules|Squid's configuration
+Reload squid service|Squid's configuration
+Write the allowlist|the egress allowlist
+Ensure the squid unit drop-in directory exists|Squid's service
+Start Squid only once the network is online|Squid's service
+Ensure Squid is enabled and running|Squid's service
+Restart squid service|a restart of Squid
+Ensure the nftables drop-in directory exists|the egress firewall rule
+Write the sandbox egress rule|the egress firewall rule
+Install the unit that loads the egress rule|the egress firewall rule
+Ensure the egress rule is loaded now and at boot|the egress firewall rule
+Reload egress rule|the egress firewall rule
+Ensure the build directory exists|the session image's recipe
+Write the Containerfile|the session image's recipe
+Write the credential helper the Containerfile copies|the session image's recipe
+Ensure the build directory of project *|the image recipe of project *
+Write the Containerfile of project *|the image recipe of project *
+Remove the build directories of projects no longer listed|image recipes of projects no longer listed, removed
+Remove the directory of project recipes when there are none|image recipes of projects no longer listed, removed
+Remove the editor's files|the editor, removed
+Remove the editor's group|the editor, removed
+Create the editor's group|the editor's access
+Add the account Ansible connects as to the editor's group|the editor's access
+Write the socket directory's tmpfiles entry, for every boot|the editor's access
+Create the socket directory|the editor's access
+Ensure the editor's build directory exists|the editor image's recipe
+Download the pinned VS Code Server build|the VS Code Server build
+Write the editor's Containerfile|the editor image's recipe
+Write the editor's machine settings|the editor's settings
+Create the editor's state directory|the editor's state directory
+Stop the peer broker|Agent Intercom, removed
+Remove the peer broker's files|Agent Intercom, removed
+Install the broker|the broker of Agent Intercom
+Write the broker's policy|the links of Agent Intercom
+Write the MCP configuration of linked sessions|the links of Agent Intercom
+Write the broker's unit|the broker of Agent Intercom
+Write Claude Code's managed settings|Claude Code's managed settings
+Write the managed settings for YOLO projects|the managed settings of YOLO projects
+Remove the managed settings for YOLO projects when there are none|the managed settings of YOLO projects, removed
+Write the managed settings for projects with Unix sockets|the managed settings of projects with Unix sockets
+Remove the managed settings for projects with Unix sockets when there are none|the managed settings of projects with Unix sockets, removed
+Write the managed settings for YOLO projects with Unix sockets|the managed settings of YOLO projects with Unix sockets
+Remove the managed settings for YOLO projects with Unix sockets when there are none|the managed settings of YOLO projects with Unix sockets, removed
+Write the managed CLAUDE.md|the managed CLAUDE.md
+Write the git ignore file for the temp directory in /work|the git ignore file for the temp directory
+Remove the git ignore file while the temp directory is in /tmp|the git ignore file for the temp directory, removed
+Create the projects and state directories|the projects and state directories
+Install tmux for sessions that outlive the connection|the package tmux
+Install the launcher|the launcher
+Ensure the stamp's directory exists|the version stamp
+Stamp the roles this run applied with the collection's version|the version stamp
+EOF
+}
+
+# What sandbox --check --diff says it would do, from its output, one finding
+# per line as update_check writes them: <host> TAB <kind> TAB <text>.
+#   vm      a VM it ran for
+#   change  what it would change, in plain words
+#   stop    the image whose tag stands for another recipe, TAB what sets the tag
+#   failed  it ended with an error on this VM
+# --check builds no image: that one will be built shows in the role having
+# looked for it, and in the check of its recipe being skipped, since there is
+# none.
+findings() {
+    { words; echo =; output; } | awk '
+        BEGIN { FS = "|"; OFS = "\t" }
+        function plain(name,    i) {
+            if (name in word) return word[name]
+            for (i = 1; i <= n; i++)
+                if (substr(name, 1, length(start[i])) == start[i]) {
+                    name = substr(name, length(start[i]) + 1)
+                    sub(/ exists$/, "", name)
+                    return start_word[i] name
+                }
+            return name
+        }
+        function host(line) {
+            sub(/^[a-z]+: \[/, "", line)
+            sub(/( -> [^]]*)?\].*$/, "", line)
+            return line
+        }
+        function change(vm, what) {
+            if (!((vm, what) in seen)) print vm, "change", what
+            seen[vm, what] = 1
+        }
+        !table && $0 == "=" { table = 1; next }
+        !table && $1 ~ /\*$/ {
+            start[++n] = substr($1, 1, length($1) - 1)
+            start_word[n] = substr($2, 1, length($2) - 1)
+            next
+        }
+        !table { word[$1] = $2; next }
+
+        /^TASK \[/ || /^RUNNING HANDLER \[/ {
+            task = $0
+            sub(/^[A-Z ]+\[/, "", task)
+            sub(/\][ *]*$/, "", task)
+            sub(/^tutner\.agent_sandbox\.[a-z_]+ : /, "", task)
+            image = ""
+            if (task ~ /\(localhost\/.*\)$/) {
+                image = task
+                sub(/^.*\(localhost\//, "", image)
+                sub(/:.*$/, "", image)
+            }
+            bad = ""
+        }
+        /^changed: \[/ { change(host($0), plain(task)) }
+        /^ok: \[/ && task ~ /^Look for the image / { looked[host($0), image] = 1 }
+        /^skipping: \[/ && task ~ /^Assert an existing tag / && ((host($0), image) in looked) {
+            if (image == "agentbox") what = "a new session image"
+            else if (image == "agentbox-editor") what = "a new editor image"
+            else what = "a new image for project " substr(image, length("agentbox-") + 1)
+            change(host($0), what)
+        }
+        /^fatal: \[/ { bad = host($0) }
+        bad != "" && /exists but was built from a different recipe/ {
+            what = $0
+            sub(/ exists but was built.*$/, "", what)
+            sub(/^.*localhost\//, "localhost/", what)
+            setting = $0
+            sub(/^.*\)\. Bump /, "", setting)
+            sub(/ in your inventory.*$/, "", setting)
+            print bad, "stop", what, setting
+            bad = ""
+        }
+        /^PLAY RECAP/ { recap = 1; next }
+        recap && / ok=[0-9]/ {
+            split($0, part, " ")
+            print part[1], "vm", ""
+            if ($0 ~ /(failed|unreachable)=[1-9]/) print part[1], "failed", ""
+        }'
+}
+
+# The summary, from the findings in $1. Shared lines come last.
+summary() {
+    awk -v tag="$tag" -v mine="$policy/50-mine.yml" -v example="$example_note" \
+        -v requirements="$requirements" -v log_file="$log" -v reported="$reported" '
+        BEGIN { FS = "\t"; width = 45 }
+        # Label and text in two columns, the text wrapped between words.
+        function row(label, text,    i, k, part, line) {
+            k = split(text, part, " ")
+            line = part[1]
+            for (i = 2; i <= k; i++)
+                if (length(line) + 1 + length(part[i]) <= width) line = line " " part[i]
+                else { printf "  %-32s %s\n", label, line; label = ""; line = part[i] }
+            printf "  %-32s %s\n", label, line
+        }
+        # The texts of one kind, one below the other.
+        function rows(label, vm, kind,    i) {
+            for (i = 1; i <= count[vm, kind]; i++) row(i == 1 ? label : "", text[vm, kind, i])
+        }
+        # A command goes on a line of its own, never wrapped, to be copied.
+        function command(line) { printf "      %s\n", line }
+        $2 == "vm" { vms[++n] = $1; next }
+        $2 == "note" { text[$1, "playbook", count[$1, "playbook"]] = \
+                           text[$1, "playbook", count[$1, "playbook"]] ": " $3; next }
+        $2 == "playbook" { runs[$1, count[$1, "playbook"] + 1] = $3 }
+        { text[$1, $2, ++count[$1, $2]] = $3; setting[$1, $2, count[$1, $2]] = $4 }
+        END {
+            for (v = 1; v <= n; v++) {
+                vm = vms[v]
+                print ""
+                if (n > 1) print vm ":"
+                rows("Note:", vm, "warning")
+                if (!reported) {
+                    row("Other playbooks needed first:", "not known, see the report above")
+                    row("Your own values:", "not known, see the report above")
+                } else {
+                    if (!count[vm, "playbook"]) row("Other playbooks needed first:", "none")
+                    else {
+                        rows("Other playbooks needed first:", vm, "playbook")
+                        row("", "-> unless done already, run first:")
+                        for (i = 1; i <= count[vm, "playbook"]; i++)
+                            if (!((vm, runs[vm, i]) in shown)) {
+                                shown[vm, runs[vm, i]] = 1
+                                command("ansible-playbook tutner.agent_sandbox." runs[vm, i])
+                            }
+                    }
+                    if (!count[vm, "own"]) row("Your own values:", "nothing to decide")
+                    else {
+                        rows("Your own values:", vm, "own")
+                        row("", "-> yours to decide, in " mine)
+                    }
+                }
+                if (count[vm, "stop"]) {
+                    row("sandbox stops at an image:", text[vm, "stop", 1] " was built from another recipe")
+                    what = setting[vm, "stop", 1]
+                    new = "a new value"
+                    if (what == "sandbox_image_tag" && count[vm, "tag"])
+                        new = text[vm, "tag", 1] " or " text[vm, "tag", 1] "-cc<Claude Code version>"
+                    row("", "-> set " what " to " new ", in " mine)
+                } else if (count[vm, "failed"])
+                    row("sandbox stops:", "see the error above")
+                else if (!count[vm, "change"]) row("sandbox would change:", "nothing")
+                else rows("sandbox would change " count[vm, "change"] \
+                          (count[vm, "change"] == 1 ? " thing:" : " things:"), vm, "change")
+            }
+            print ""
+            row("Example policy:", example)
+            if (requirements) row("requirements.yml:", "names the collection too -> set its version to " tag " yourself")
+            row("Full output:", log_file)
+            print ""
+        }' "$1"
+}
+
+# The third column of the findings of one kind in $1, each once.
+texts() {
+    awk -F '\t' -v kind="$2" '$2 == kind && !($3 in seen) { print $3; seen[$3] = 1 }' "$1"
+}
+
+# The lines of standard input as "a", "a and b" or "a, b and c".
+listed() {
+    awk '{ line[NR] = $0 }
+         END { for (i = 1; i <= NR; i++)
+                   printf "%s%s", (i == 1 ? "" : i == NR ? " and " : ", "), line[i] }'
 }
 
 # ---- checks, before anything changes ----------------------------------------
@@ -110,9 +370,11 @@ fi
 backup=
 snapshot_taken=
 changed=
+tmp=
 
 way_back() {
     status=$?
+    [ -z "$tmp" ] || rm -rf "$tmp"
     [ -n "$changed" ] || exit "$status"
     echo
     if [ "v$old_version" = "$tag" ]; then
@@ -136,59 +398,126 @@ trap way_back EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# findings() reads Ansible's output: the default form of it, whatever
+# ansible.cfg sets.
+export ANSIBLE_STDOUT_CALLBACK=default ANSIBLE_DISPLAY_OK_HOSTS=1 ANSIBLE_DISPLAY_SKIPPED_HOSTS=1
+export ANSIBLE_CHECK_MODE_MARKERS=0 ANSIBLE_NOCOWS=1 ANSIBLE_NOCOLOR=1 ANSIBLE_FORCE_COLOR=0
+
+tmp=$(mktemp -d)
+rm -f "$log"
+(umask 077 && : > "$log")
+say "Ansible's full output goes to $log"
+
 if [ -n "$snapshot" ]; then
     say "taking the snapshot $snapshot: the VM is shut down and started again, its sessions end"
-    ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=take -e "snapshot_name=$snapshot" ||
-        die "the snapshot failed; the collection was not updated"
+    run ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=take -e "snapshot_name=$snapshot" ||
+        fail "the snapshot failed; the collection was not updated"
     snapshot_taken=1
 fi
 
 say "installing $tag"
 changed=1
-ansible-galaxy collection install "$source,$tag" || die "the install failed"
+run ansible-galaxy collection install "$source,$tag" || fail "the install failed"
 after=$(installed)
 [ "${after%% *}" = "${tag#v}" ] ||
     die "Ansible finds version ${after%% *} in ${after#* }, not $tag: is another collections path searched first?"
 new_example=${after#* }/examples/$example
 [ -f "$new_example" ] || die "$tag has no $example"
 
+requirements=
 if [ -f requirements.yml ] && grep -Eq 'ansible-agent-sandbox|tutner\.agent_sandbox' requirements.yml; then
-    say "requirements.yml names the collection too: set its version to $tag yourself"
+    requirements=1
 fi
 
-# Before the example is replaced: it compares the old one with the new one.
-ansible-playbook tutner.agent_sandbox.update_check || die "update_check failed"
+# update_check compares the example with the new one before it is replaced. A
+# run that stopped has replaced it already: then with the newest backup.
+set --
+if [ "v$old_version" = "$tag" ] && cmp -s "$new_example" "$example"; then
+    for copy in "$example".*~; do
+        [ ! -f "$copy" ] || set -- -e "old_example=${copy##*/}"
+    done
+fi
+say "checking what the update needs"
+run ansible-playbook tutner.agent_sandbox.update_check -e "findings_file='$tmp/needs'" "$@" ||
+    fail "update_check failed"
+reported=1
+if [ ! -s "$tmp/needs" ]; then
+    # A release before v0.22.0, on the way back to it, writes no findings.
+    reported=
+    : > "$tmp/needs"
+    output
+fi
 
 if cmp -s "$new_example" "$example"; then
-    say "$example is $tag's already"
+    example_note="already current"
 else
-    say "what $tag changes in $example:"
-    diff -u "$example" "$new_example" || true
+    run diff -u "$example" "$new_example" || true
     # Ansible reads no file in group_vars whose name ends in ~.
     copy=$example.$(date +%Y%m%d-%H%M%S)~
     cp "$example" "$copy"
     backup=$copy
     cp "$new_example" "$example"
-    say "replaced; the old one is $backup"
+    example_note="replaced with $tag's; the old one is ${backup##*/}, beside it"
 fi
 
-say "what sandbox would change:"
-if ! ansible-playbook tutner.agent_sandbox.sandbox --check --diff; then
-    say "sandbox was not run, the VM is as it was. Fix what the error above names."
-    say "\"was built from a different recipe\" asks for a new tag in $policy/50-mine.yml:"
-    say "sandbox_image_tag, or a project's tag in agentbox_project_packages."
-    say "Then start again: agentbox-update $tag"
+say "checking what sandbox would change"
+checked=1
+run ansible-playbook tutner.agent_sandbox.sandbox --check --diff || checked=
+findings > "$tmp/changes"
+cat "$tmp/needs" "$tmp/changes" > "$tmp/all"
+
+from_to="v$old_version -> $tag"
+[ "v$old_version" != "$tag" ] || from_to=$tag
+
+if [ -z "$checked" ]; then
+    # The summary explains an image that needs a new tag. Any other error, on
+    # any VM, is shown as Ansible reports it.
+    if ! awk -F '\t' '$2 == "failed" { failed[$1] = 1 } $2 == "stop" { stop[$1] = 1 }
+                      END { for (vm in failed) { n++; if (!(vm in stop)) exit 1 }; exit !n }' "$tmp/changes"; then
+        output >&2
+    fi
+    say "$from_to: sandbox cannot run yet. Nothing on the VM has changed."
+    summary "$tmp/all"
+    say "fix what stops it, then start again:"
+    echo "  agentbox-update $tag"
     exit 1
 fi
 
-say "this runs sandbox only. If update_check, further up, names another playbook"
-say "to run, such as provision, answer no and run it first."
-if ! ask "Run sandbox now?"; then
-    say "sandbox was not run, the VM is as it was. To go on later:"
-    echo "  ansible-playbook tutner.agent_sandbox.sandbox"
-    exit 1
+vms=$(awk -F '\t' '$2 == "vm" { print $1 }' "$tmp/changes" | listed)
+first=$(texts "$tmp/needs" playbook | listed)
+question="Apply this to ${vms:-the VM} now${first:+, without running $first first}?"
+say "$from_to, checked. Nothing on the VM has changed yet."
+summary "$tmp/all"
+while :; do
+    printf 'agentbox-update: %s [y/N/d] (d: show the diff) ' "$question"
+    read -r answer || answer=
+    case $answer in
+        [Yy] | [Yy][Ee][Ss]) break ;;
+        [Dd])
+            output
+            summary "$tmp/all" ;;
+        *)
+            say "sandbox was not run, the VM is as it was. To go on later:"
+            echo "  agentbox-update $tag"
+            exit 1 ;;
+    esac
+done
+
+say "running sandbox; a new image takes several minutes"
+run ansible-playbook tutner.agent_sandbox.sandbox ||
+    fail "sandbox failed. Fix what the error above names, then start again: agentbox-update $tag"
+say "checking the result"
+rm -f "$tmp/needs"
+run ansible-playbook tutner.agent_sandbox.update_check -e "findings_file='$tmp/needs'" ||
+    fail "update_check failed"
+if [ ! -s "$tmp/needs" ] || texts "$tmp/needs" state | grep -qx pending; then
+    output
+    say "done: $tag; what is left, if anything, is in the report above"
+else
+    say "done: ${vms:-the VM} up to date with $tag"
 fi
-ansible-playbook tutner.agent_sandbox.sandbox ||
-    die "sandbox failed. Fix what the error above names, then start again: agentbox-update $tag"
-ansible-playbook tutner.agent_sandbox.update_check || die "update_check failed"
-say "done: $tag"
+scripts=$(texts "$tmp/needs" script 2>/dev/null | listed)
+if [ -n "$scripts" ]; then
+    say "on this computer, $scripts differs from $tag's. To replace it, with a backup:"
+    echo "  ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true"
+fi

@@ -7,10 +7,20 @@ level.
 
 ### 2026-12-23
 
+#### Added
+
+- `examples/.gitignore`, for a working directory that is a Git repository: it leaves out `agentbox-update.log` and `ansible.log`, which hold values of the inventory. README, "Configure". An existing working directory needs the lines added by hand.
+- `update_check -e findings_file=<path>` also writes its findings to a file, for a script; `old_example` names the file to compare the new example with. Run without them, it reports as before.
+
 #### Changed
 
+- `agentbox-update` shows a summary before its question, issue #55: the playbooks needed first, what your own values hide, and what `sandbox` would change, in plain words, for each VM. Ansible's full output goes to `agentbox-update.log` in the working directory, readable only by you, and to the screen when a step fails. The question is now `[y/N/d]`: `d` shows the diff and asks again. It names a playbook that should run first. A stop at an image that needs a new tag ends with the same summary, and names the value to change. A second run after such a stop still names what your own values hide. README, "With one command". **Action needed on an existing install:** `update_check -e install_scripts=true` replaces the script; add `agentbox-update.log` to `.gitignore` if your working directory is a Git repository.
 - README, "With one command": says how to get the script the first time: install the collection by hand once, then the script from it, then let the script do the rest.
 - README, "With one command": says in a sentence of its own that the VM must be running, with a link to how to start it. Before, it was half a sentence that was easy to miss.
+
+#### Decisions
+
+- `agentbox-update` reads what `sandbox` would change from Ansible's output, and what an update needs from a file `update_check` writes: `docs/design.md`, "Decisions" 30.
 
 ## [0.21.0] - 2026-12-23 — Update with one command
 
