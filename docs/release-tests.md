@@ -140,6 +140,10 @@ led to.
   - [Steps 1 to 9 for v0.20.0](#steps-1-to-9-for-v0200)
   - [Upgrade from v0.19.0](#upgrade-from-v0190)
   - [Observations of v0.20.0](#observations-of-v0200)
+- [The release test of v0.21.0](#the-release-test-of-v0210)
+  - [Steps 1 to 9 for v0.21.0](#steps-1-to-9-for-v0210)
+  - [Upgrade from v0.20.0 with agentbox-update](#upgrade-from-v0200-with-agentbox-update)
+  - [Observations of v0.21.0](#observations-of-v0210)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2747,13 +2751,80 @@ the two JSON files. Step 5, done by hand in the README, was done by a script.
    config file .git/config: Device or resource busy`, then that the branch
    was set up to track, and exited 0. See "Not covered yet". Issue #48.
 
+## The release test of v0.21.0
+
+On 2026-12-23, before `v0.21.0` was tagged, on `b916369`: `main` with
+`agentbox-update`, the addition to `update_check` and the release's entry in
+`meta/updates.yml`. Claude Code 2.1.336, as in `v0.20.0`. No role changes, so
+steps 1 to 9, and the upgrade test with `agentbox-update`. The known-unknowns
+session, the checks of the launcher, the managed settings, YOLO projects,
+Unix sockets, the editor and a refused inventory, and the linked sessions'
+table did not run; `python3 dev/test-peer-broker.py` and
+`python3 dev/test-agentbox-update.py` ended with `ok`.
+
+`ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. "The release's tree" was a `git archive` of that commit,
+with `galaxy.yml` at 0.21.0 in that copy only, installed with `-p` into a
+directory named by `ANSIBLE_COLLECTIONS_PATH`; its roles, playbooks,
+`meta/` and `examples/` were identical to the archive's. VirtualBox 7.0.26;
+`rt-vm` had 4 GB, with no other VM running.
+
+### Steps 1 to 9 for v0.21.0
+
+On a new VM `rt-vm`, set up as for `v0.20.0`, with `agentbox_git_tokens` for
+step 5 as there.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 8 s |
+| 2 | `sandbox`, first run | `changed=35`, in 2 min 48 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone at the first check after `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 1](#observations-of-v0210)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### Upgrade from v0.20.0 with agentbox-update
+
+After steps 1 to 9, on a second new `rt-vm`, set up from `v0.20.0` with an
+allowlist, an image tag, a Claude Code version and a project `pre` with a
+package of its own in `50-mine.yml`. `provision` `changed=15`, `sandbox`
+`changed=38`, then `changed=0`. The release leaves the example as it was, so
+the copy in the working directory was edited: a host taken off its allowlist,
+and another Claude Code version. The project got a second package under its
+old `tag`, which stands for a recipe that changed.
+
+The release was a commit in a clone, `galaxy.yml` raised to 0.21.0 there, and
+the tag `v0.21.0`, which did not exist yet, was mapped to it by a wrapper
+around `ansible-galaxy`; `AGENTBOX_UPDATE_SOURCE` named the clone.
+
+| Step | Result |
+|---|---|
+| `agentbox-update v0.21.0`, no to the edited example | the edits shown; ended, the example untouched |
+| The same with one policy file | refused; v0.20.0 still installed |
+| `agentbox-update v0.21.0 --snapshot`, yes to the edited example | took `pre-update`; `update_check` named the host the new example adds and the own allowlist lacks; the example replaced, the edited one kept as the backup; `sandbox --check` refused the project's image under its old tag, and the script stopped, after 76 s in all. `50-mine.yml` unchanged; on the VM the same files in `/etc/agentbox`, `/etc/squid`, `/etc/agent-sandbox` and `/usr/local/bin`, the same nftables rules and images |
+| With the project's `tag` at `"2"` and a session `agentbox pre bash` under `tmux`: the same command without `--snapshot`, no to the last question | the VM unchanged |
+| The same, yes | "Up to date: nothing to run.", in 74 s. The project's new image, its Containerfile, the launcher and the stamp changed, nothing else; the session ran on, in the same container |
+| `sandbox`, again | `changed=0` |
+| A new session in `pre` | the new image, with both packages; 2.1.336, as `dev` |
+| The way back, the three commands the stopped run had printed, with `50-mine.yml` put back | v0.20.0 installed, the example and the VM as before the update; `sandbox --check` `changed=0` |
+
+### Observations of v0.21.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.20.0](#observations-of-v0200) 1: `git push -u` said `could not write
+   config file .git/config: Device or resource busy`, then that the branch
+   was set up to track, and exited 0. See "Not covered yet". Issue #48.
+
 ## Not covered yet
 
-- [`agentbox-update`](../README.md#with-one-command) in a release test: it
-  was tried on a VM outside one
-  ([docs/design.md, "Decisions"](design.md#decisions) 29). An image of a
-  project's own that needs a new tag, more than one VM, and an update that
-  runs while a session is open were not tried.
+- [`agentbox-update`](../README.md#with-one-command) with more than one VM:
+  not tried at all. With a release that changes the session image's recipe,
+  or a single value that `50-mine.yml` overrides: tried on a VM
+  ([docs/design.md, "Decisions"](design.md#decisions) 29), but not in the
+  [release test of v0.21.0](#upgrade-from-v0200-with-agentbox-update).
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
   command can do with the broker's socket
   ([docs/design.md, "What is open"](design.md#what-is-open-6)).
@@ -2848,8 +2919,9 @@ the two JSON files. Step 5, done by hand in the README, was done by a script.
   `v0.8.0`, `v0.11.0`, [`v0.12.0`](#observations-of-v0120),
   [`v0.16.0`](#observations-of-v0160),
   [`v0.17.0`](#observations-of-v0170),
-  [`v0.19.0`](#observations-of-v0190) and
-  [`v0.20.0`](#observations-of-v0200):
+  [`v0.19.0`](#observations-of-v0190),
+  [`v0.20.0`](#observations-of-v0200) and
+  [`v0.21.0`](#observations-of-v0210):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
