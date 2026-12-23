@@ -6,9 +6,18 @@
 # Preflight and the image download run once, for every targeted VM; the
 # creation runs per host, with every value from that host's variables.
 
+# Per host, before the preflight: hostvars[] does not carry role defaults, and
+# the preflight compares the MACs of all VMs.
+- name: Record the VM's MAC addresses
+  ansible.builtin.set_fact:
+    _vm_macs: "{{ [vm_nat_mac | string | upper, vm_hostonly_mac | string | upper] }}"
+
 - name: Run VirtualBox host preflight checks
   ansible.builtin.include_tasks: preflight.yml
   run_once: true
+
+- name: Check the VM's address
+  ansible.builtin.include_tasks: check_address.yml
 
 - name: Download and verify the shared base image
   ansible.builtin.include_tasks: fetch_image.yml

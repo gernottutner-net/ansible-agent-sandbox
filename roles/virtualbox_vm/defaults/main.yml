@@ -3,13 +3,19 @@
 # sandbox roles; they only see a Debian 13 host over SSH.
 
 # ---- Per host (set in host_vars) -------------------------------------------
-# Required, no default: vm_nat_mac, vm_hostonly_mac (12 hex digits, no
-# separators, unique across VMs), vm_hostonly_ip, vm_ssh_public_key_file.
+# Required, no default: vm_hostonly_ip, vm_ssh_public_key_file.
 vm_name: "{{ inventory_hostname }}"
 vm_hostname: "{{ vm_name }}"
 
 # Optional domain for the guest's FQDN in cloud-init. Empty: hostname only.
 vm_domain: ""
+
+# The MACs of the two NICs, derived from the VM's name: VirtualBox's prefix
+# 080027, then six digits of a hash. Names are unique on a VirtualBox host, so
+# the MACs are too, and a rebuilt VM gets the same ones again. Used only when
+# the VM is created. To choose your own: 12 hex digits, no separators.
+vm_nat_mac: "080027{{ ((vm_name ~ ' nat') | hash('sha256'))[:6] | upper }}"
+vm_hostonly_mac: "080027{{ ((vm_name ~ ' hostonly') | hash('sha256'))[:6] | upper }}"
 
 # ---- Base image ------------------------------------------------------------
 # Debian 13 (trixie) generic cloud image. "generic" (not "genericcloud")

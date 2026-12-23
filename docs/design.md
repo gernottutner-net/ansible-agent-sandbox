@@ -3733,3 +3733,55 @@ decision that is revised keeps its number and says so.
     change, with a new image tag, and at a project image that needed a new
     tag. An update applied to the end ran in the
     [release test of v0.22.0](release-tests.md#upgrade-from-v0210-with-agentbox-update).
+31. **A fresh working directory is set up by a playbook, `init`** (README,
+    [Configure](../README.md#configure)), not by a script as `agentbox-update`
+    is. The reason for a script there, that a playbook cannot replace the
+    collection it runs from, does not apply here, and a new user has no script
+    on the `PATH` yet, while a playbook runs by its name right after the
+    install, with no inventory. Decided with it: it asks for the VM's name,
+    address and size, suggesting a free name and address (33), and `-e`
+    answers in advance; there are no MACs to set,
+    since the role derives them from the VM's name (32); it refuses a directory that holds
+    any part of the configuration, before the first question, instead of
+    filling in what is missing; it does not create the SSH key, which stays in
+    `~/.ssh` and is made by hand (a key in the working directory is issue #4);
+    it does not run `git init`, but the `.gitignore` it writes also leaves out
+    the example's backups and `state/`. Issue #56 (decided 2026-12-23). Its
+    tests are in [dev/linting.md](../dev/linting.md#the-init-playbook). Tried
+    the same day, from the uncommitted tree: a directory made with a name, an
+    address and sizes of its own given with `-e`, then only the steps it
+    printed, with no file edited. `provision` and `sandbox` went through, the
+    second run of each was `changed=0`, and the README's
+    [checks](../README.md#check-the-sandbox) gave what they should.
+32. **The VM's MACs are derived from its name,** as role defaults: VirtualBox's
+    prefix `080027` and six hex digits of a hash. Before, every VM needed two
+    MACs in its `host_vars`, and a copy of the example with another name kept
+    the example's, which breaks the host-only network with two such VMs.
+    They stay pinned, as cloud-init's match needs it, and a rebuilt VM gets
+    the same ones; MACs VirtualBox generates would have to be read back
+    before the seed is built, and change with a rebuild. VirtualBox names are
+    unique on a host, and two names getting the same digits is improbable;
+    the preflight still compares the VMs of one run. MACs in `host_vars` win,
+    and an existing VM keeps what it was created with, since they are read
+    only at its creation. Issue #56 (decided 2026-12-23). On the VM of 31, both
+    NICs had the derived MACs, and the host-only one its static address.
+33. **The address stays static, and the collection finds a free one.** Squid
+    listens on it, and the egress rule and the containers' proxy setting name
+    it, so an address from VirtualBox's DHCP server could cut sessions off
+    when it changes; and that server registers no names, so the VM would not
+    be found by its host name either. `init` suggests the first free address
+    from the example's on, and a free name; `provision` refuses to create a VM
+    with an address another one has, and to start one while something answers
+    at its address. VirtualBox does not know a guest's static address, but
+    the seed ISO, which stays attached, holds the `network-config`: it is
+    read from there (`roles/virtualbox_vm/files/vm-addresses.py`), also for a
+    VM that is off or older than this, so nothing has to be recorded. `init`
+    only says that a name or an address is taken, since a directory for an
+    existing VM may be what is wanted. Not noticed: a VM that is off and was
+    not made by this collection, or whose address was changed inside it.
+    Issue #56 (decided 2026-12-23). Tried the same day, from the uncommitted
+    tree: with a VM that was off, `provision` refused its address to a new
+    VM and created nothing, and `init` suggested the next one, with which the
+    new VM came up; shut down, `provision` started it again, and a run beside
+    the running VM was `changed=0`. The refusal of an address that answers
+    was tried with stand-ins for `VBoxManage` and `ping` only.

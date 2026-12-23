@@ -1,17 +1,14 @@
 ---
 # Fail fast, with actionable messages, before touching any VM state.
 
-- name: Assert every targeted VM names its addresses and key
+- name: Assert every targeted VM names its address and key
   ansible.builtin.assert:
     that:
-      - hostvars[item].vm_nat_mac is defined
-      - hostvars[item].vm_hostonly_mac is defined
       - hostvars[item].vm_hostonly_ip is defined
       - hostvars[item].vm_ssh_public_key_file is defined
     fail_msg: >-
-      {{ item }} needs vm_nat_mac, vm_hostonly_mac, vm_hostonly_ip and
-      vm_ssh_public_key_file in its host_vars; see
-      examples/host_vars/sandbox-vm.yml.
+      {{ item }} needs vm_hostonly_ip and vm_ssh_public_key_file in its
+      host_vars; see examples/host_vars/sandbox-vm.yml.
     quiet: true
   loop: "{{ ansible_play_hosts }}"
   loop_control:
@@ -129,14 +126,23 @@
     fail_msg: >-
       Duplicate MAC address across VMs: {{ _all_macs }}. Two guests sharing a MAC
       on the same host-only network breaks ARP and cloud-init's interface
-      matching. Give each VM unique vm_nat_mac / vm_hostonly_mac values.
+      matching. Remove vm_nat_mac and vm_hostonly_mac from host_vars, so that
+      they are derived from the VM's name, or give each VM unique values.
     success_msg: "All VM MAC addresses are unique."
   vars:
     _all_macs: >-
-      {{ ansible_play_hosts
-         | map('extract', hostvars, 'vm_nat_mac') | list
-         + ansible_play_hosts
-         | map('extract', hostvars, 'vm_hostonly_mac') | list }}
+      {{ ansible_play_hosts | map('extract', hostvars, '_vm_macs') | flatten }}
+  run_once: true
+
+- name: Assert addresses are unique across targeted VMs
+  ansible.builtin.assert:
+    that: "_all_ips | length == _all_ips | unique | length"
+    fail_msg: >-
+      Duplicate address across VMs: {{ _all_ips }}. Give each VM a
+      vm_hostonly_ip of its own in its host_vars.
+    quiet: true
+  vars:
+    _all_ips: "{{ ansible_play_hosts | map('extract', hostvars, 'vm_hostonly_ip') | list }}"
   run_once: true
 
 - name: Warn about static addresses that collide with the vboxnet DHCP pool

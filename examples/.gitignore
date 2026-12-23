@@ -1,4 +1,8 @@
-# For a working directory that is a Git repository: the logs hold values of
+# For a working directory that is a Git repository. The logs hold values of
 # your inventory, which --diff prints.
 agentbox-update.log
 ansible.log
+# Backups agentbox-update keeps of the example it replaced.
+00-example.yml.*~
+# The snapshot playbook's record of the VM's baseline.
+/state/

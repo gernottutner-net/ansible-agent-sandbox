@@ -5,6 +5,26 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Added
+
+- The playbook `init`, issue #56: `ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox` sets up a fresh working directory from `examples/`, without the two scripts, and ends with the next steps. It asks for the VM's name, address, memory, CPUs and disk size; the name and the address it suggests are free, the sizes are the example's; `-e` answers in advance. It never overwrites a file: a directory that already holds a part of the configuration is refused before the first question. It creates no SSH key and no Git repository, and does not install the two scripts: the next steps have the command for that, and the entry for `~/.ssh/config` that `agentbox-remote` needs. README, "Create the VM and the sandbox", has both too. Copying `examples/` by hand keeps working. README, "Configure", starts with it. Tried with a new VM, no file edited: `docs/design.md`, "Decisions" 31. **Action needed on an existing install:** none.
+- `provision` refuses to create a VM with an address another VM in VirtualBox has, also one that is off, and to start a VM while something answers at its address. The addresses are read from the VMs' seed ISOs, so existing VMs are known too. Two VMs in one run with the same address are refused as well. **Action needed on an existing install:** none.
+- `dev/test-init.py`: the playbook's tests; `dev/linting.md`, "The init playbook", new.
+
+#### Changed
+
+- The VM's two MACs are derived from its name: `vm_nat_mac` and `vm_hostonly_mac` are now role defaults, no longer required in `host_vars`, and gone from the example. A second VM needs only a name and an address of its own. MACs you set still win, and an existing VM keeps what it was created with. **Action needed on an existing install:** none.
+- `examples/.gitignore` also leaves out the backups of `00-example.yml` and `state/`, the record of the VM's snapshot baseline. An existing working directory that is a Git repository needs the lines added by hand, if you want them.
+- `docs/release-tests.md`, "Before": the working directory of a release test is made with `init`.
+
+#### Decisions
+
+- A fresh working directory is set up by a playbook, not a script: `docs/design.md`, "Decisions" 31.
+- The MACs come from the VM's name, not from `host_vars` and not from VirtualBox: `docs/design.md`, "Decisions" 32.
+- The VM's address stays static, and is not left to VirtualBox's DHCP server: `docs/design.md`, "Decisions" 33.
+
 ## [0.22.0] - 2026-12-23 — agentbox-update gives a summary
 
 ### 2026-12-23

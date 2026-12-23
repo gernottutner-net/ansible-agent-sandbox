@@ -1,0 +1,44 @@
+---
+# Refuse an address another machine has, per host: two VMs with one address
+# work until both run, and then SSH reaches one or the other. Before anything
+# is built. files/vm-addresses.py says how an address is known.
+
+- name: "[{{ vm_name }}] Read the addresses of the VMs in VirtualBox"
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/vm-addresses.py", --ping, "{{ vm_hostonly_ip }}"]
+  register: _vm_addresses
+  changed_when: false
+
+- name: "[{{ vm_name }}] Record what was found"
+  ansible.builtin.set_fact:
+    _vm_seen: "{{ _vm_addresses.stdout | from_json }}"
+
+# An existing VM was given its address when it was created; for that one, only
+# the check below applies.
+- name: "[{{ vm_name }}] Assert no other VM was created with this address"
+  ansible.builtin.assert:
+    that: _others | length == 0
+    fail_msg: >-
+      {{ vm_hostonly_ip }} is the address of the VM {{ _others | join(', ') }}.
+      Give {{ vm_name }} another vm_hostonly_ip in its host_vars. Nothing was
+      created.
+    quiet: true
+  vars:
+    _others: "{{ _vm_seen.vms | selectattr('address', 'equalto', vm_hostonly_ip) | map(attribute='name') | list }}"
+  when: vm_name not in _vm_seen.vms | map(attribute='name')
+
+# Also catches a machine VirtualBox does not know the address of. A VM that is
+# running or paused has the address itself.
+- name: "[{{ vm_name }}] Assert nothing answers at this address before the VM starts"
+  ansible.builtin.assert:
+    that: not _vm_seen.answers
+    fail_msg: >-
+      {{ vm_name }} is not running, but something answers at its address,
+      {{ vm_hostonly_ip }}: probably another VM. Shut that one down, or give
+      a new VM another vm_hostonly_ip in its host_vars. {{ vm_name }} was not
+      started.
+    quiet: true
+  when: _state in ['absent', 'poweroff', 'aborted', 'saved', 'aborted-saved']
+  vars:
+    _state: >-
+      {{ _vm_seen.vms | selectattr('name', 'equalto', vm_name) | map(attribute='state') | first | default('absent') }}

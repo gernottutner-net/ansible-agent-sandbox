@@ -1,0 +1,276 @@
+---
+# Set up a fresh working directory: the configuration from examples/, with
+# the VM's name, address and size as you answer them.
+#
+#   ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox
+#
+# Needs no inventory, only the installed collection. It writes into that
+# directory and nowhere else, and changes nothing in VirtualBox or on a VM. To
+# suggest a name and an address that are free, it reads VirtualBox's list of
+# VMs and pings on the host-only network. It never overwrites a file: a
+# directory that already holds a part of the configuration is refused before
+# anything is asked or written.
+#
+# A question is skipped when -e gives its value: vm_name, vm_hostonly_ip,
+# vm_memory_mb, vm_cpus, vm_disk_size. Without a terminal, nothing is asked
+# and the suggested values are used.
+
+- name: Check the directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_prompt:
+    - name: dir
+      prompt: Directory to create, such as ~/sandbox
+      private: false
+  vars:
+    # Started in a working directory, this play would get the group_vars/all.yml there.
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    # Without a terminal and without -e, Ansible sets the text None.
+    _dir: "{{ '' if dir | string == 'None' else dir | trim | expanduser }}"
+  tasks:
+    - name: Assert a directory was named
+      ansible.builtin.assert:
+        that: _dir | length > 0
+        fail_msg: "Name the directory: ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox"
+        quiet: true
+
+    # Ansible runs a playbook's tasks from the playbook's directory, so a
+    # relative path is resolved against the shell's.
+    - name: Resolve the directory's path
+      ansible.builtin.set_fact:
+        _init_dir: >-
+          {{ (_dir if _dir.startswith('/') else lookup('ansible.builtin.env', 'PWD') ~ '/' ~ _dir)
+             | ansible.builtin.normpath }}
+
+    - name: Look for the directory
+      ansible.builtin.stat:
+        path: "{{ _init_dir }}"
+        follow: true
+      register: _init_stat
+
+    - name: Assert the path is free or a directory
+      ansible.builtin.assert:
+        that: not _init_stat.stat.exists or _init_stat.stat.isdir
+        fail_msg: "{{ _init_dir }} exists and is not a directory. Nothing was changed."
+        quiet: true
+
+    - name: Look for configuration already in it
+      ansible.builtin.stat:
+        path: "{{ _init_dir }}/{{ item }}"
+      loop: [.gitignore, ansible.cfg, group_vars, host_vars, inventory.yml]
+      register: _init_present
+
+    - name: Assert it holds no configuration yet
+      ansible.builtin.assert:
+        that: _found | length == 0
+        fail_msg: >-
+          {{ _init_dir }} already holds {{ _found | join(', ') }}. This playbook
+          never overwrites a file; name another directory. Nothing was changed.
+        quiet: true
+      vars:
+        _found: "{{ _init_present.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+    # From the example's name and address on. Without VirtualBox there are no
+    # VMs in it, and those two are free unless the address answers.
+    - name: Look for a free name and address
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ _root }}/roles/virtualbox_vm/files/vm-addresses.py"
+          - --suggest
+          - sandbox-vm
+          - >-
+            {{ (lookup('ansible.builtin.file', _root ~ '/examples/host_vars/sandbox-vm.yml')
+                | from_yaml).vm_hostonly_ip }}
+      register: _init_scan
+      changed_when: false
+      check_mode: false
+      vars:
+        _root: "{{ playbook_dir | dirname }}"
+
+    - name: Record the VMs and the suggestion
+      ansible.builtin.set_fact:
+        _init_free: "{{ _init_scan.stdout | from_json }}"
+
+- name: Write the working directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  # The name and the address come from the first play; their default() is only
+  # for --syntax-check. The defaults of the sizes are those of examples/host_vars/sandbox-vm.yml;
+  # dev/test-init.py compares them.
+  vars_prompt:
+    - name: vm_name
+      prompt: Name of the VM
+      default: "{{ (hostvars | default({}))['localhost']._init_free.name | default('sandbox-vm') }}"
+      private: false
+    - name: vm_hostonly_ip
+      prompt: Its address on the host-only network, below .100
+      default: "{{ (hostvars | default({}))['localhost']._init_free.address | default('192.168.56.20') }}"
+      private: false
+    - name: vm_memory_mb
+      prompt: Memory in MB
+      default: "6144"
+      private: false
+    - name: vm_cpus
+      prompt: CPUs
+      default: "4"
+      private: false
+    - name: vm_disk_size
+      prompt: Disk size, fixed once the VM is created
+      default: 40G
+      private: false
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    _examples: "{{ playbook_dir | dirname }}/examples"
+    _key: "~/.ssh/id_ed25519_{{ vm_name }}"
+    # The example's host_vars with the answers in it. A size that is the
+    # default stays a comment.
+    _host_vars: >-
+      {{ lookup('ansible.builtin.file', _examples ~ '/host_vars/sandbox-vm.yml', rstrip=false)
+         | replace('sandbox-vm', vm_name)
+         | regex_replace('(?m)^vm_hostonly_ip: .*$', 'vm_hostonly_ip: "' ~ vm_hostonly_ip ~ '"')
+         | regex_replace('(?m)^# vm_memory_mb: (?!' ~ vm_memory_mb ~ '$).*$', 'vm_memory_mb: ' ~ vm_memory_mb)
+         | regex_replace('(?m)^# vm_cpus: (?!' ~ vm_cpus ~ '$).*$', 'vm_cpus: ' ~ vm_cpus)
+         | regex_replace('(?m)^# vm_disk_size: (?!"' ~ vm_disk_size ~ '"$).*$',
+                         'vm_disk_size: "' ~ vm_disk_size ~ '"') }}
+  tasks:
+    - name: Check the answers
+      ansible.builtin.assert:
+        that: "{{ item.ok }}"
+        fail_msg: "{{ item.msg }} Nothing was changed; start again."
+        quiet: true
+      loop:
+        - name: vm_name
+          ok: >-
+            {{ vm_name is match('[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\Z')
+               and vm_name not in ['all', 'ungrouped', 'localhost'] }}
+          msg: "The name is the VM's host name: lower-case letters, digits and hyphens, not '{{ vm_name }}'."
+        - name: vm_hostonly_ip
+          ok: >-
+            {{ vm_hostonly_ip is match('((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(?!\Z)|\Z)){4}\Z')
+               and vm_hostonly_ip.split('.') | last | int is in(range(2, 255)) }}
+          msg: "The address is an IPv4 address such as 192.168.56.20, not '{{ vm_hostonly_ip }}'."
+        - name: vm_memory_mb
+          ok: "{{ vm_memory_mb is match('[1-9][0-9]*\\Z') and vm_memory_mb | int >= 1024 }}"
+          msg: "The memory is a number of MB, 1024 or more, not '{{ vm_memory_mb }}'."
+        - name: vm_cpus
+          ok: "{{ vm_cpus is match('[1-9][0-9]*\\Z') }}"
+          msg: "The CPUs are a whole number above 0, not '{{ vm_cpus }}'."
+        - name: vm_disk_size
+          ok: "{{ vm_disk_size is match('[1-9][0-9]*[GT]\\Z') }}"
+          msg: "The disk size is a number with G or T, such as 40G, not '{{ vm_disk_size }}'."
+      loop_control:
+        label: "{{ item.name }}"
+
+    # An existing directory keeps its mode.
+    - name: Create the directory
+      ansible.builtin.file:
+        path: "{{ _init_dir }}"
+        state: directory
+        mode: "0755"
+      when: not _init_stat.stat.exists
+
+    - name: Create the directories in it
+      ansible.builtin.file:
+        path: "{{ _init_dir }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [group_vars, group_vars/agent_sandbox, host_vars]
+
+    # Every file of examples/ but the controller scripts, which belong on the
+    # PATH, not here: update_check -e install_scripts=true puts them there.
+    - name: Copy the files that need no answer
+      ansible.builtin.copy:
+        src: "{{ _examples }}/{{ item }}"
+        dest: "{{ _init_dir }}/{{ item }}"
+        mode: "0644"
+        force: false
+      loop:
+        - .gitignore
+        - ansible.cfg
+        - group_vars/all.yml
+        - group_vars/agent_sandbox/00-example.yml
+        - group_vars/agent_sandbox/50-mine.yml
+
+    - name: Write the inventory
+      ansible.builtin.copy:
+        content: >-
+          {{ lookup('ansible.builtin.file', _examples ~ '/inventory.yml', rstrip=false)
+             | replace('sandbox-vm', vm_name) }}
+        dest: "{{ _init_dir }}/inventory.yml"
+        mode: "0644"
+        force: false
+
+    - name: Write the VM's host_vars
+      ansible.builtin.copy:
+        content: "{{ _host_vars }}"
+        dest: "{{ _init_dir }}/host_vars/{{ vm_name }}.yml"
+        mode: "0644"
+        force: false
+
+    - name: Look for the VM's SSH key
+      ansible.builtin.stat:
+        path: "{{ (_key ~ '.pub') | expanduser }}"
+      register: _init_key
+
+    # Not refused: the directory of a VM that exists may be what is wanted.
+    # provision refuses an address that is taken.
+    - name: Show what to know about the other VMs
+      ansible.builtin.debug:
+        msg: "{{ _notes }}"
+      when: _notes | length > 0
+      vars:
+        _others: "{{ _init_free.vms | rejectattr('name', 'equalto', vm_name) | list }}"
+        _notes: >-
+          {%- set l = [] -%}
+          {%- if vm_name in _init_free.vms | map(attribute='name') -%}
+          {%- set _ = l.append('The VM ' ~ vm_name ~ ' exists already: provision creates none, but starts it and'
+                ~ ' gives it this memory and CPUs, and sandbox applies this policy to it.') -%}
+          {%- endif -%}
+          {%- for vm in _others if vm.address == vm_hostonly_ip -%}
+          {%- set _ = l.append(vm_hostonly_ip ~ ' is the address of the VM ' ~ vm.name
+                ~ ': provision will refuse to create another one with it.') -%}
+          {%- endfor -%}
+          {%- for vm in _others if vm.network and not vm.address -%}
+          {%- set _ = l.append('The VM ' ~ vm.name ~ ' is on a host-only network too, and its address is not known:'
+                ~ ' check that it is not ' ~ vm_hostonly_ip ~ '.') -%}
+          {%- endfor -%}
+          {{ l }}
+
+    - name: Show the next steps
+      ansible.builtin.debug:
+        msg:
+          - "1. Go there: every playbook runs from this directory."
+          - "       cd {{ _init_dir | quote }}"
+          - >-
+            {{ '2. The SSH key ' ~ _key ~ ' exists already, and will be used.' if _init_key.stat.exists
+               else '2. Create the SSH key for the VM:' }}
+          - >-
+            {{ '' if _init_key.stat.exists
+               else "       ssh-keygen -t ed25519 -N '' -f " ~ _key }}
+          - "3. Adapt what you want; nothing has to change."
+          - "       host_vars/{{ vm_name }}.yml: the VM"
+          - "       group_vars/agent_sandbox/50-mine.yml: your own policy, such as the"
+          - "         allowlist; 00-example.yml explains each variable and stays as it is"
+          - "4. Create the VM, then the sandbox in it:"
+          - "       ansible-playbook tutner.agent_sandbox.provision"
+          - "       ansible-playbook tutner.agent_sandbox.sandbox"
+          - "5. Install the scripts agentbox-remote (sessions from this computer) and"
+          - "   agentbox-update (updates with one command) into ~/.local/bin:"
+          - "       ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true"
+          - "6. For agentbox-remote and ssh, add the VM to ~/.ssh/config:"
+          - "       Host {{ vm_name }}"
+          - "           HostName {{ vm_hostonly_ip }}"
+          - "           User ansible"
+          - "           IdentityFile {{ _key }}"
+          - "           IdentitiesOnly yes"
+          - >-
+            {{ '   Then: agentbox-remote <project>' if vm_name == 'sandbox-vm'
+               else '   Then: AGENTBOX_HOST=' ~ vm_name ~ ' agentbox-remote <project>' }}
+          - "To keep the directory in Git, run git init in it; its .gitignore is in place."

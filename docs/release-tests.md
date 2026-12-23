@@ -163,9 +163,11 @@ not a workaround. Every step is a command from the README or from
 
 - No VM of the test's name, and no snapshot state file for it next to the
   inventory.
-- A working directory with `examples/` copied in afresh from the commit
-  under test, checked with `diff -r` against it, and a new SSH key, as
-  `examples/host_vars/sandbox-vm.yml` says.
+- A working directory made afresh with
+  [`init`](../README.md#configure) from the commit under test, checked with
+  `diff -r` against its `examples/`: only the two scripts are missing, and
+  only the values given in the answers differ. And a new SSH key, as its next
+  steps say.
 - The collection installed from that commit: from the GitHub URL at the
   tag, as under [Install](../README.md#install); before a push, from a
   local clone with `git+file://…` and `--force`. Its roles must be
@@ -2956,6 +2958,8 @@ After the upgrade test, on a second new `rt-vm`, set up as for `v0.21.0`.
   (issue #19);
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
+- `provision` refusing an address that answers: so far only tried with
+  stand-ins for `VBoxManage` and `ping`. Issue #56.
 - `update_check`'s line on the variables `examples/` sets, on a real
   inventory: every inventory tested so far set them all. A VM without a
   stamp and an upgrade with a role change were tested in the

@@ -367,13 +367,50 @@ changed since.
 ## Configure
 
 The collection brings the playbooks and roles; what you supply is
-configuration only. Copy the contents of `examples/` from this repository
-into a working directory of your own; it is the whole working directory, no
-playbooks of your own needed. Then adapt it:
+configuration only, in a working directory of your own. Let the collection
+set it up, from any directory:
+
+```bash
+ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox
+```
+
+Ansible first prints this warning. It is harmless: there is no inventory yet,
+and `init` needs none.
+
+```text
+[WARNING]: provided hosts list is empty, only localhost is available. Note that
+the implicit localhost does not match 'all'
+```
+
+`init` asks for the VM's name, its address on the host-only network, its
+memory, its CPUs and its disk size; Enter takes the value in brackets. The
+name and the address it suggests are free: it leaves out those of the VMs in
+VirtualBox, also of VMs that are off, and addresses that answer. Then it
+writes the files below into that directory, and ends with the next steps: the
+command for the VM's SSH key, what to adapt, the playbooks to run, and how to
+get the two scripts for the controller.
+
+- **It never overwrites a file.** A directory that already holds a part of
+  the configuration is refused before the first question.
+- **It writes nowhere else,** and changes nothing in VirtualBox: it reads the
+  list of VMs there, and pings on the host-only network. It does not create
+  the SSH key.
+- **A VM not made by this collection** has an address `init` cannot know
+  while the VM is off. It names such a VM if it is on a host-only network.
+- **Without questions:** give the values with `-e`: `vm_name`,
+  `vm_hostonly_ip`, `vm_memory_mb`, `vm_cpus`, `vm_disk_size`.
+- **A name or an address that is taken** is not refused here, but said:
+  `provision` starts an existing VM of that name instead of creating one, and
+  refuses to create a VM with an address another one has.
+
+By hand, copy the contents of `examples/` from this repository instead,
+without the two scripts, `agentbox-remote` and `agentbox-update`, which
+belong [on your `PATH`](#what-an-update-needs). Either way, it is the whole
+working directory, no playbooks of your own needed. What is in it:
 
 - `inventory.yml`: the VM, in the group `agent_sandbox`.
-- `host_vars/sandbox-vm.yml`: the VM's host-only address, its two MACs,
-  its SSH key, and optionally its size.
+- `host_vars/sandbox-vm.yml`, named after the VM: its host-only address, its
+  SSH key, and optionally its size.
 - `group_vars/all.yml`: sudo for the `ansible` account cloud-init creates.
 - `group_vars/agent_sandbox/`: the policy, in two files: `00-example.yml`,
   which stays as it is, and `50-mine.yml` for [your own
@@ -388,9 +425,10 @@ playbooks of your own needed. Then adapt it:
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
-- `.gitignore`, a hidden file, which `cp examples/*` leaves out: keeps the
-  logs out of Git, if you make the directory a repository. They hold values
-  of your inventory.
+- `.gitignore`, a hidden file, which `cp examples/*` leaves out: keeps out
+  of Git, if you make the directory a repository, the logs, which hold values
+  of your inventory, the backups of `00-example.yml`, and `state/`, the
+  record of the VM's snapshot baseline.
 
 The VM knows only what a playbook wrote to it. A change to your inventory
 does nothing on the VM until the playbook that reads it runs again, and a
@@ -524,12 +562,30 @@ bit:
 ```bash
 ansible-playbook tutner.agent_sandbox.provision    # the VM, until cloud-init is done
 ansible-playbook tutner.agent_sandbox.sandbox      # the sandbox inside it
+ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true    # the scripts for the controller
 ```
 
 `provision` skips the creation of a VM that exists; if it is off, it
 applies `vm_memory_mb` and `vm_cpus` and starts it. `sandbox`
 takes the tags `podman`, `egress` and `agentbox`; a second run reports
 `changed=0`, and `--check --diff` shows what a run would change.
+
+The third command installs [`agentbox-remote`](#from-the-controller), which
+starts sessions from the controller, and
+[`agentbox-update`](#with-one-command) into `~/.local/bin`, and warns if that
+is not on your `PATH`. `agentbox-remote` reaches the VM as `ssh` does, so give
+`ssh` its address, account and key, in `~/.ssh/config`; `init` prints this
+entry with your values:
+
+```text
+Host sandbox-vm
+    HostName 192.168.56.20
+    User ansible
+    IdentityFile ~/.ssh/id_ed25519_sandbox-vm
+    IdentitiesOnly yes
+```
+
+With another name than `sandbox-vm`, set `AGENTBOX_HOST` to it.
 
 ## Check the sandbox
 
