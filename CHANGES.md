@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- README, "With one command": says how to get the script the first time: install the collection by hand once, then the script from it, then let the script do the rest.
 - README, "With one command": says in a sentence of its own that the VM must be running, with a link to how to start it. Before, it was half a sentence that was easy to miss.
 
 ## [0.21.0] - 2026-12-23 — Update with one command

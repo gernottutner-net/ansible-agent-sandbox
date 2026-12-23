@@ -237,10 +237,17 @@ one that last applied the VM, and goes on.
 ### With one command
 
 [`examples/agentbox-update`](examples/agentbox-update) is a script for the
-controller. Install it with
-`ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`,
-which offers it from the first release that has it, or copy it into a
-directory on your `PATH` yourself.
+controller. It comes with the collection, from v0.21.0 on. If yours is
+older, install v0.21.0 or later by hand first, this one time
+([Install](#install)). Then install the script from it:
+
+```bash
+ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true
+```
+
+After installing the collection by hand, run `agentbox-update` with that same
+release once: it does the rest of the update. From then on, it installs new
+releases itself.
 
 Read the release's notes first. **The VM must be running:** start it as
 [Starting and stopping the VM](#starting-and-stopping-the-vm) says. Then run
