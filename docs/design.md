@@ -3731,5 +3731,5 @@ decision that is revised keeps its number and says so.
     against a VM with a made-up release, up to the question and answered with
     no: the summary matched Ansible's output with nothing but the stamp to
     change, with a new image tag, and at a project image that needed a new
-    tag. The way through to the end has not run on a VM yet
-    ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
+    tag. An update applied to the end ran in the
+    [release test of v0.22.0](release-tests.md#upgrade-from-v0210-with-agentbox-update).

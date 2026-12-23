@@ -9,6 +9,8 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.22.0`, on `c087487` with the entry below. The upgrade from `v0.21.0` with `agentbox-update`, with its summary compared with Ansible's log, and also started with the script of `v0.21.0`; steps 1 to 9. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.22.0, with nothing to run and the changed controller script `agentbox-update`.
 - `examples/.gitignore`, for a working directory that is a Git repository: it leaves out `agentbox-update.log` and `ansible.log`, which hold values of the inventory. README, "Configure". An existing working directory needs the lines added by hand.
 - `update_check -e findings_file=<path>` also writes its findings to a file, for a script; `old_example` names the file to compare the new example with. Run without them, it reports as before.
 

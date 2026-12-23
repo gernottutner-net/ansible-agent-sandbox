@@ -14,6 +14,18 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.22.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-update]
+    note: >-
+      Nothing to run on the VM. agentbox-update shows a summary before its
+      question; update_check -e install_scripts=true replaces the script. If
+      your working directory is a Git repository, add agentbox-update.log to
+      its .gitignore: the log holds values of your inventory. This entry
+      stays listed until the next sandbox run, which changes only the stamp.
+
   - version: "0.21.0"
     run: []
     image: false
