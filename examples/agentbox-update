@@ -81,7 +81,7 @@ before=$(installed)
 old_version=${before%% *}
 old_example=${before#* }/examples/$example
 
-say "from v$old_version to $tag; checking that the VM answers"
+say "v$old_version is installed, updating to $tag; checking that the VM answers"
 if ! ping=$(ansible agent_sandbox -m ansible.builtin.ping 2>&1); then
     printf '%s\n' "$ping" >&2
     die "not every VM answers. Start it with: ansible-playbook tutner.agent_sandbox.provision. Nothing was changed."
@@ -124,6 +124,7 @@ way_back() {
     say "to go back to v$old_version:"
     echo "  ansible-galaxy collection install $source,v$old_version"
     [ -z "$backup" ] || echo "  cp '$backup' $example"
+    say "take back what you changed in $policy/50-mine.yml for $tag, such as a tag, then:"
     if [ -n "$snapshot_taken" ]; then
         echo "  ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=restore -e snapshot_name=$snapshot"
     else

@@ -2749,10 +2749,11 @@ the two JSON files. Step 5, done by hand in the README, was done by a script.
 
 ## Not covered yet
 
-- [`agentbox-update`](../README.md#with-one-command) on a VM: tested only
-  with stand-ins for Ansible, by `dev/test-agentbox-update.py`; and what
-  `update_check` says your own values hide, tested on inventories made for
-  it, with no VM.
+- [`agentbox-update`](../README.md#with-one-command) in a release test: it
+  was tried on a VM outside one
+  ([docs/design.md, "Decisions"](design.md#decisions) 29). An image of a
+  project's own that needs a new tag, more than one VM, and an update that
+  runs while a session is open were not tried.
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
   command can do with the broker's socket
   ([docs/design.md, "What is open"](design.md#what-is-open-6)).

@@ -3700,4 +3700,10 @@ decision that is revised keeps its number and says so.
     replaced only after a yes; a playbook other than `sandbox` is named,
     never run, since `provision` takes effect only on a VM that is off; the
     snapshot is optional, because it ends every session. Issue #54 (decided
-    2026-12-23).
+    2026-12-23). Tried the same day on a new VM set up with v0.20.0, with a
+    made-up release that changed the image recipe and the example: the run
+    with `--snapshot` named the three values `50-mine.yml` hid and stopped
+    at the check; files, images and stamp on the VM were as before, also
+    after a no to the last question. With a new tag the same command built
+    the image and ended with "Up to date". The way back it had printed
+    restored the VM and the example.

@@ -109,7 +109,8 @@ check("a normal run", rc == 0 and c.calls == [PING, INSTALL, CHECK, DRY, RUN, CH
       and c.read(f"work/{EXAMPLE}") == NEW and len(backup) == 1
       and re.fullmatch(r"00-example\.yml\.\d{8}-\d{6}~", backup[0])
       and c.read(f"work/group_vars/agent_sandbox/{backup[0]}") == OLD
-      and "ansible-agent-sandbox.git,v0.20.0" in c.out and "snapshot_action=restore" not in c.out, c)
+      and "ansible-agent-sandbox.git,v0.20.0" in c.out and "snapshot_action=restore" not in c.out
+      and "take back what you changed in group_vars/agent_sandbox/50-mine.yml" in c.out, c)
 
 c = Case()
 rc = c.run("--snapshot", "v0.21.0", answers="y\n")

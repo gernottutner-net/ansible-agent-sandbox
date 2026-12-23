@@ -272,7 +272,9 @@ with `update_check`: "Up to date".
   down and started again: its sessions end. Without it, none is taken. After
   a stop, start again without it: the VM has not changed since.
 - **The way back** is printed when it ends: the command for the release you
-  had, the example's backup, and the snapshot if it took one.
+  had, the example's backup, and the snapshot if it took one. Take back
+  yourself what you changed in `50-mine.yml` for the update, such as a tag.
+  A second run, after a stop, points to what the first one printed.
 
 ### What an update needs
 
