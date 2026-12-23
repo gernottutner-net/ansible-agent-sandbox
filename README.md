@@ -42,6 +42,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Requirements](#requirements)
 - [Install](#install)
 - [Updating the collection](#updating-the-collection)
+  - [With one command](#with-one-command)
   - [What an update needs](#what-an-update-needs)
 - [Configure](#configure)
   - [Your own values in a file of their own](#your-own-values-in-a-file-of-their-own)
@@ -158,7 +159,9 @@ collections:
 
 ## Updating the collection
 
-A new release is installed the same way, over the old one:
+A new release is installed the same way, over the old one. The steps below
+do it by hand; [`agentbox-update`](#with-one-command) does steps 2 to 6 with
+one command, for a working directory with the policy in two files.
 
 1. Read the release's notes on GitHub, or its entry in
    [CHANGES.md](CHANGES.md): "Action needed on an existing install" says
@@ -231,6 +234,46 @@ To go back, install the previous tag the same way, and restore the
 snapshot. `sandbox` warns when the installed collection is older than the
 one that last applied the VM, and goes on.
 
+### With one command
+
+[`examples/agentbox-update`](examples/agentbox-update) is a script for the
+controller. Install it with
+`ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`,
+which offers it from the first release that has it, or copy it into a
+directory on your `PATH` yourself. Read the release's notes first, then run
+it from your working directory, with the VM running:
+
+```bash
+agentbox-update vX.Y.Z               # the release's tag
+agentbox-update vX.Y.Z --snapshot    # the same, with a snapshot first
+```
+
+It installs that release, shows what `update_check` reports and what the
+new `00-example.yml` changes, replaces yours with it, and shows what
+`sandbox` would change on the VM. Then it asks, runs `sandbox`, and ends
+with `update_check`: "Up to date".
+
+- **Your files.** It writes only `00-example.yml`, and keeps the old one
+  beside it, as `00-example.yml.<date>-<time>~`, which Ansible does not
+  read. `50-mine.yml` is never written: what `update_check` says about your
+  own values is yours to decide.
+- **An example you edited after all:** it shows your edits and asks before
+  anything changes. Answer no to move them into `50-mine.yml` first.
+- **One policy file,** `group_vars/agent_sandbox.yml`: it refuses, before
+  anything changes. [Move to two files](#moving-from-one-file-to-two) first.
+- **An image that needs a new tag:** the role refuses to build it under the
+  old one, already in the check, so the script stops before it changes the
+  VM. Set the new `sandbox_image_tag`, or the project's `tag`, in
+  `50-mine.yml` and start the same command again.
+- **Another playbook a release needs,** such as `provision`: `update_check`
+  names it, and the script does not run it. Answer no to its last question,
+  and run that playbook first.
+- **`--snapshot`** takes the snapshot `pre-update`, for which the VM is shut
+  down and started again: its sessions end. Without it, none is taken. After
+  a stop, start again without it: the VM has not changed since.
+- **The way back** is printed when it ends: the command for the release you
+  had, the example's backup, and the snapshot if it took one.
+
 ### What an update needs
 
 Everything the roles put on the VM reaches it with the next `sandbox` run:
@@ -260,6 +303,12 @@ ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true
 - **In your inventory**, the variables `examples/` sets and yours does
   not. The roles have a default for each, so a missing one is not an
   error; it may be one you would want to set.
+- **What your own values hide.** With the policy in two files, it compares
+  your `00-example.yml` with the new one, and names what a value of yours
+  keeps from you: the entries the new example adds to a list or mapping you
+  replace, such as `egress_allowlist`, and a single value it changes, such
+  as `agentbox_claude_code_version`. A file with a `!vault` value in it is
+  not compared, and named.
 - **On the controller**, each script from `examples/`, such as
   [`agentbox-remote`](#from-the-controller): not installed, current, or
   different from the collection's copy. It looks on your `PATH` first,
@@ -336,7 +385,8 @@ example's,** it does not add to it, so copy it whole: an
 your own.
 
 **After an update of the collection**, look at what the new example
-changes, then replace yours with it. Your values stay as they are:
+changes, then replace yours with it. Your values stay as they are.
+[`agentbox-update`](#with-one-command) does this for you; by hand:
 
 ```bash
 collection=~/.ansible/collections/ansible_collections/tutner/agent_sandbox
@@ -345,15 +395,17 @@ cp "$collection/examples/group_vars/agent_sandbox/00-example.yml" group_vars/age
 ```
 
 - **What the new example adds to a list you have**, such as a host on
-  `egress_allowlist`, is not on yours until you put it there.
+  `egress_allowlist`, is not on yours until you put it there; `update_check`
+  names it.
 - **A new Claude Code version in the example** needs a new
   `sandbox_image_tag`. With a tag of your own in `50-mine.yml`, change it
   there; the role refuses to build another image under the old one. An
   `agentbox_claude_code_version` in `50-mine.yml` wins over a newer one in
   the example: delete it there once the example has caught up.
 - **Run `update_check` before you replace the example:** it lists the
-  variables the new one adds. Afterwards it reports them as set in your
-  inventory, since the example's copy is part of it.
+  variables the new one adds, and what your own values hide of it.
+  Afterwards it reports the variables as set in your inventory, since the
+  example's copy is part of it, and has no old example to compare with.
 
 ### Moving from one file to two
 

@@ -9,7 +9,9 @@
 # the playbook sandbox writes), and for every release since then, from
 # meta/updates.yml, the playbooks to run, whether the image needs a new tag,
 # and the new variables with whether your inventory sets them. Also the
-# variables examples/ sets and your inventory does not.
+# variables examples/ sets and your inventory does not, and what this
+# release's 00-example.yml changes that a value of your own hides: run it
+# before you replace the example in your working directory.
 #
 # On the controller: whether the scripts from examples/, such as
 # agentbox-remote, are installed and current. install_scripts=true copies
@@ -35,6 +37,14 @@
                              | from_yaml | list) -%}
       {%- endfor -%}
       {{ ns.k | unique }}
+    # The policy's example here and the collection's, and your own values: read
+    # as they are written, not through hostvars, since a value may name a role
+    # default this play does not have, such as agentbox_image_user.
+    _policy_dir: "{{ inventory_dir | default('', true) }}/group_vars/agent_sandbox"
+    _old_example_file: "{{ _policy_dir }}/00-example.yml"
+    _new_example: >-
+      {{ lookup('ansible.builtin.file', _collection_root ~ '/examples/group_vars/agent_sandbox/00-example.yml')
+         | from_yaml }}
     _scripts: "{{ _updates | map(attribute='scripts') | flatten | unique | sort }}"
 
   tasks:
@@ -59,6 +69,48 @@
         _s: >-
           {{ (_stamp_file.content | b64decode | from_json)
              if _stamp_file.content is defined else {} }}
+
+    # Later files win, as in Ansible: group_vars in alphabetical order, then
+    # host_vars. from_yaml cannot read an inline !vault, so such a file is
+    # left out, and the report names it.
+    - name: Compare the new example with the old one and your own values
+      ansible.builtin.set_fact:
+        _hidden: >-
+          {%- set ns = namespace(l=[], mine={}) -%}
+          {%- for f in _files -%}
+          {%- set text = lookup('ansible.builtin.file', f) -%}
+          {%- if '!vault' in text -%}
+          {%- set ns.l = ns.l + ['Not compared with the new example, since it holds a !vault value: ' ~ f] -%}
+          {%- else -%}
+          {%- set ns.mine = ns.mine | combine(text | from_yaml | default({}, true)) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- for k, new in _new_example.items() if k in ns.mine -%}
+          {%- set mine = ns.mine[k] -%}
+          {%- set old = _old[k] | default(none) -%}
+          {%- if new is mapping or (new is sequence and new is not string) -%}
+          {%- set added = new | list | difference(old | default([], true) | list)
+                          | difference(mine | default([], true) | list) -%}
+          {%- if added -%}
+          {%- set ns.l = ns.l + ['The new example adds to ' ~ k ~ ', which your own value replaces: '
+                ~ (added | join(', '))] -%}
+          {%- endif -%}
+          {%- elif k in _old and new != old and mine != new -%}
+          {%- set ns.l = ns.l + ['The new example changes ' ~ k ~ ' from ' ~ old ~ ' to ' ~ new
+                ~ '; your own value stays: ' ~ mine] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.l }}
+      vars:
+        _old: "{{ lookup('ansible.builtin.file', _old_example_file) | from_yaml }}"
+        _files: >-
+          {{ (query('ansible.builtin.fileglob', _policy_dir ~ '/*.yml', _policy_dir ~ '/*.yaml')
+              | reject('eq', _old_example_file) | sort)
+             + ([_host_file] if _host_file is file else [])
+             + (query('ansible.builtin.fileglob', _host_dir ~ '/*.yml') | sort if _host_dir is directory else []) }}
+        _host_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}"
+        _host_file: "{{ _host_dir }}.yml"
+      when: _old_example_file is file
 
     - name: Report what this VM needs
       ansible.builtin.debug:
@@ -149,7 +201,7 @@
           {%- set ns.l = ns.l + ['examples/ sets, your inventory does not (the role defaults apply): '
                 ~ (_unset_examples | join(', '))] -%}
           {%- endif -%}
-          {{ ns.l }}
+          {{ ns.l + (_hidden | default([])) }}
 
     # ---- the controller scripts -------------------------------------------------
 

@@ -3624,8 +3624,10 @@ decision that is revised keeps its number and says so.
     are installed only on request (`install_scripts=true`), into
     `~/.local/bin` by default, with a backup of a copy that differs: it is
     the one place the collection writes outside the VM and the working
-    directory. Going back to an older tag stays possible, so `sandbox`
-    warns about it and goes on.
+    directory. `00-example.yml` in the working directory is the
+    collection's file, not the user's policy, so `agentbox-update` may
+    replace it (29); no playbook does. Going back to an older tag stays
+    possible, so `sandbox` warns about it and goes on.
 24. **The editor is VS Code Server in a container of its own beside each
     session, opt-in by the licence** ([The editor](#the-editor)). Not
     Remote-SSH, which trusts the VM and would run the server outside every
@@ -3681,3 +3683,21 @@ decision that is revised keeps its number and says so.
     launcher choosing. `false` is written out in the others. `/var/tmp`
     stays a setting for every project: it is the container's own layer, and
     nothing of Claude Code's is in it. Issue #44 (decided 2026-12-19).
+28. *Kept for the dashboard, issue #52, whose branch holds it.*
+29. **An update with one command is a script that runs the playbooks**
+    (`examples/agentbox-update`, README,
+    [With one command](../README.md#with-one-command)). It installs the
+    collection, and a playbook cannot replace the collection it runs from.
+    So the script only puts the existing steps in order, and each stays
+    usable by hand. What needs the inventory's YAML read, the entries a new
+    example adds to a list of the user's, is in `update_check`, where an
+    update by hand shows it too. The script has no check of its own for an
+    image that needs a new tag: `sandbox --check` stops at the role's
+    assert, which compares the recipes, while the versions in
+    `meta/updates.yml` could only suggest it. Decided with it: an install
+    with one policy file is refused, not updated in part; an edited
+    `00-example.yml` is shown against the installed release's copy, and
+    replaced only after a yes; a playbook other than `sandbox` is named,
+    never run, since `provision` takes effect only on a VM that is off; the
+    snapshot is optional, because it ends every session. Issue #54 (decided
+    2026-12-23).

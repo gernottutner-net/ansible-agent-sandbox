@@ -193,6 +193,17 @@ changes the release's CHANGES.md lists, and `changed=0` once applied. Before the
 upgrade, `update_check` lists the release's entry in `meta/updates.yml`
 and nothing that does not apply to that VM; after it, `Up to date`.
 
+A release that changes `agentbox-update` or `update_check` also runs the
+upgrade with [`agentbox-update`](../README.md#with-one-command), on a VM
+built from the previous release, with a list and a single value of the
+example replaced in `50-mine.yml`: `update_check` names what they hide;
+`50-mine.yml` is unchanged, and the old example is kept as the backup; no to
+the last question leaves the VM as it was. With a changed image recipe under
+the old tag it stops at the check, and `sandbox` has not run; with a new tag,
+the same command goes through to "Up to date". With `--snapshot` it takes
+`pre-update`, and the way back it prints works. An edited example is shown
+and asked about; one policy file is refused with nothing installed.
+
 A release that changes Claude Code's version, the managed settings or the
 launcher also repeats the [known unknowns](design.md#how-they-were-tested)
 session: its answers hold for the version they were tested on.
@@ -2738,6 +2749,10 @@ the two JSON files. Step 5, done by hand in the README, was done by a script.
 
 ## Not covered yet
 
+- [`agentbox-update`](../README.md#with-one-command) on a VM: tested only
+  with stand-ins for Ansible, by `dev/test-agentbox-update.py`; and what
+  `update_check` says your own values hide, tested on inventories made for
+  it, with no VM.
 - [Unix sockets](../README.md#unix-sockets) in a linked session: what a
   command can do with the broker's socket
   ([docs/design.md, "What is open"](design.md#what-is-open-6)).

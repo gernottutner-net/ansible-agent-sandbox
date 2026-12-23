@@ -1,0 +1,193 @@
+#!/bin/sh
+# agentbox-update: update an install of the sandbox with one command.
+#
+#   agentbox-update <tag> [--snapshot]        e.g. agentbox-update v0.21.0
+#
+# Run it on the controller, from your working directory, the one with your
+# ansible.cfg and inventory, with the VM running. It installs that release of
+# the collection, shows what update_check reports, replaces
+# group_vars/agent_sandbox/00-example.yml with the release's, keeping a
+# backup, shows what sandbox would change, asks, and runs sandbox. It never
+# writes 50-mine.yml, and runs no other playbook a release may need.
+#
+#   --snapshot  first take the snapshot pre-update; the VM is shut down for
+#               it and started again, which ends its sessions
+#
+# Copy it into a directory on your PATH, e.g. ~/.local/bin. See README.md,
+# "With one command".
+#
+#   AGENTBOX_UPDATE_SOURCE  where the collection is installed from, as
+#                           ansible-galaxy takes it, without the tag
+#                           (default: the collection's repository on GitHub)
+set -eu
+
+source=${AGENTBOX_UPDATE_SOURCE:-git+https://github.com/gernottutner-net/ansible-agent-sandbox.git}
+usage="usage: agentbox-update <tag> [--snapshot], e.g. agentbox-update v0.21.0"
+policy=group_vars/agent_sandbox
+example=$policy/00-example.yml
+
+say() {
+    echo "agentbox-update: $*"
+}
+
+die() {
+    echo "agentbox-update: $*" >&2
+    exit 1
+}
+
+# Yes only for y or yes; Enter alone is no.
+ask() {
+    printf 'agentbox-update: %s [y/N] ' "$1"
+    read -r answer || answer=
+    case $answer in
+        [Yy] | [Yy][Ee][Ss]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# The collection Ansible uses from here, as "<version> <directory>": the first
+# one listed, since ansible-galaxy lists the paths in the order it searches.
+installed() {
+    ansible-galaxy collection list tutner.agent_sandbox 2>/dev/null | awk '
+        /^# / { path = substr($0, 3) }
+        $1 == "tutner.agent_sandbox" { print $2, path "/tutner/agent_sandbox"; exit }'
+}
+
+# ---- checks, before anything changes ----------------------------------------
+
+tag=
+snapshot=
+for arg; do
+    case $arg in
+        --snapshot) snapshot=pre-update ;;
+        -*) die "$usage" ;;
+        *) [ -z "$tag" ] || die "$usage"; tag=$arg ;;
+    esac
+done
+printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' || die "$usage"
+case $tag in
+    v0.[0-9].* | v0.1[0-9].*)
+        die "$tag has one policy file, not two: go back to it by hand, see the README, \"Updating the collection\"" ;;
+esac
+[ -t 0 ] || die "needs a terminal: it asks before it changes the VM"
+
+# Ansible ignores the file beside a directory of the same name, so both is no
+# state to go on from either.
+[ ! -e "$policy.yml" ] || die "$policy.yml is the one policy file of releases before v0.20.0. Move to two files first: see the README, \"Moving from one file to two\". Nothing was changed."
+[ -f "$example" ] || die "no $example here: run it from your working directory"
+
+before=$(installed)
+[ -n "$before" ] || die "tutner.agent_sandbox is not installed: see the README, \"Install\""
+old_version=${before%% *}
+old_example=${before#* }/examples/$example
+
+say "from v$old_version to $tag; checking that the VM answers"
+if ! ping=$(ansible agent_sandbox -m ansible.builtin.ping 2>&1); then
+    printf '%s\n' "$ping" >&2
+    die "not every VM answers. Start it with: ansible-playbook tutner.agent_sandbox.provision. Nothing was changed."
+fi
+case $ping in
+    *SUCCESS*) ;;
+    *) printf '%s\n' "$ping" >&2
+       die "no VM in the group agent_sandbox: run it from your working directory" ;;
+esac
+
+# Against the installed release's copy, so what shows is what was edited.
+if ! cmp -s "$old_example" "$example"; then
+    if [ -f "$old_example" ]; then
+        diff -u "$old_example" "$example" || true
+        say "$example is not v$old_version's: the lines above are edits,"
+        say "or an earlier update ended before it replaced the file. To keep an edit,"
+        say "answer no and write it into 50-mine.yml first."
+    else
+        say "v$old_version has no copy of $example to compare with: whether yours was edited is not known."
+    fi
+    ask "Replace it with $tag's in this update, with a backup?" || die "ended; nothing was changed"
+fi
+
+# ---- the update -------------------------------------------------------------
+
+backup=
+snapshot_taken=
+changed=
+
+way_back() {
+    status=$?
+    [ -n "$changed" ] || exit "$status"
+    echo
+    if [ "v$old_version" = "$tag" ]; then
+        say "$tag was installed already when this run started: for the way back,"
+        say "see what the run that installed it printed"
+        [ -z "$backup" ] || say "the example this run replaced: $backup"
+        exit "$status"
+    fi
+    say "to go back to v$old_version:"
+    echo "  ansible-galaxy collection install $source,v$old_version"
+    [ -z "$backup" ] || echo "  cp '$backup' $example"
+    if [ -n "$snapshot_taken" ]; then
+        echo "  ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=restore -e snapshot_name=$snapshot"
+    else
+        echo "  ansible-playbook tutner.agent_sandbox.sandbox"
+    fi
+    exit "$status"
+}
+trap way_back EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ -n "$snapshot" ]; then
+    say "taking the snapshot $snapshot: the VM is shut down and started again, its sessions end"
+    ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=take -e "snapshot_name=$snapshot" ||
+        die "the snapshot failed; the collection was not updated"
+    snapshot_taken=1
+fi
+
+say "installing $tag"
+changed=1
+ansible-galaxy collection install "$source,$tag" || die "the install failed"
+after=$(installed)
+[ "${after%% *}" = "${tag#v}" ] ||
+    die "Ansible finds version ${after%% *} in ${after#* }, not $tag: is another collections path searched first?"
+new_example=${after#* }/examples/$example
+[ -f "$new_example" ] || die "$tag has no $example"
+
+if [ -f requirements.yml ] && grep -Eq 'ansible-agent-sandbox|tutner\.agent_sandbox' requirements.yml; then
+    say "requirements.yml names the collection too: set its version to $tag yourself"
+fi
+
+# Before the example is replaced: it compares the old one with the new one.
+ansible-playbook tutner.agent_sandbox.update_check || die "update_check failed"
+
+if cmp -s "$new_example" "$example"; then
+    say "$example is $tag's already"
+else
+    say "what $tag changes in $example:"
+    diff -u "$example" "$new_example" || true
+    # Ansible reads no file in group_vars whose name ends in ~.
+    copy=$example.$(date +%Y%m%d-%H%M%S)~
+    cp "$example" "$copy"
+    backup=$copy
+    cp "$new_example" "$example"
+    say "replaced; the old one is $backup"
+fi
+
+say "what sandbox would change:"
+if ! ansible-playbook tutner.agent_sandbox.sandbox --check --diff; then
+    say "sandbox was not run, the VM is as it was. Fix what the error above names."
+    say "\"was built from a different recipe\" asks for a new tag in $policy/50-mine.yml:"
+    say "sandbox_image_tag, or a project's tag in agentbox_project_packages."
+    say "Then start again: agentbox-update $tag"
+    exit 1
+fi
+
+say "this runs sandbox only. If update_check, further up, names another playbook"
+say "to run, such as provision, answer no and run it first."
+if ! ask "Run sandbox now?"; then
+    say "sandbox was not run, the VM is as it was. To go on later:"
+    echo "  ansible-playbook tutner.agent_sandbox.sandbox"
+    exit 1
+fi
+ansible-playbook tutner.agent_sandbox.sandbox ||
+    die "sandbox failed. Fix what the error above names, then start again: agentbox-update $tag"
+ansible-playbook tutner.agent_sandbox.update_check || die "update_check failed"
+say "done: $tag"

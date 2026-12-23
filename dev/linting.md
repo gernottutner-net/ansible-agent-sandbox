@@ -16,6 +16,7 @@ on `main`; a release needs them to pass, see
   - [Skipped rules](#skipped-rules)
 - [Installing them](#installing-them)
 - [The peer broker](#the-peer-broker)
+- [The update script](#the-update-script)
 
 ---
 
@@ -114,3 +115,18 @@ It ends with `ok`. They start the broker on sockets in a temporary
 directory and talk MCP to it: the handshake, the sender, links, the limits,
 a second connection and the budget. What only a real session can show is in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-1).
+
+## The update script
+
+`examples/agentbox-update` is a shell script, which neither tool reads. Its
+tests need no VM and no Ansible, only Python 3:
+
+```bash
+python3 dev/test-agentbox-update.py
+```
+
+It ends with `ok`. They run the script on a pseudo-terminal, in a temporary
+working directory, with stand-ins for the Ansible commands that log their
+calls: the order of the steps, each refusal and each question, and that
+`50-mine.yml` is never written. What only a real VM can show is in
+[docs/release-tests.md, "The steps"](../docs/release-tests.md#the-steps).
