@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-23 — agentbox-update gives a summary
+
 ### 2026-12-23
 
 #### Added
