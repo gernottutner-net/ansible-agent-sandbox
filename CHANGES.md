@@ -12,7 +12,6 @@ level.
 - `examples/agentbox-update`, issue #54: an update with one command, `agentbox-update vX.Y.Z [--snapshot]`, from the working directory. It installs the release, shows `update_check`'s report, replaces `00-example.yml` with the new one and keeps a backup, shows `sandbox --check --diff`, asks, runs `sandbox`, and ends with `update_check` and the way back. It never writes `50-mine.yml`, refuses an install with one policy file, asks before it replaces an example that was edited, and stops before the VM changes when the image needs a new tag. README, "With one command", new. Tried on a VM with a made-up release: `docs/design.md`, "Decisions" 29. **Action needed on an existing install:** none; `update_check -e install_scripts=true` installs the script.
 - `update_check` names what your own values hide of the new example: the entries it adds to a list or mapping you replace, and a single value it changes that you override.
 - `dev/test-agentbox-update.py`: the script's tests, with stand-ins for Ansible; `dev/linting.md`, "The update script", new.
-- `dev/branches.md`: the branch `agentbox-update`, issue #54.
 
 #### Changed
 

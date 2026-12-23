@@ -18,7 +18,6 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 
 | Branch          | Feature                                         | Issue | Status |
 |-----------------|-------------------------------------------------|-------|--------|
-| `agentbox-update` | An update of an install with one command      | #54   | in work |
 | `web-dashboard` | A read-only dashboard for the controller         | #52   | trial  |
 
 Status, one word:
