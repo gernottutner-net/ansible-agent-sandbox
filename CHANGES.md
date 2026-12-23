@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.23.0, with nothing to run.
 - The playbook `init`, issue #56: `ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox` sets up a fresh working directory from `examples/`, without the two scripts, and ends with the next steps. It asks for the VM's name, address, memory, CPUs and disk size; the name and the address it suggests are free, the sizes are the example's; `-e` answers in advance. It never overwrites a file: a directory that already holds a part of the configuration is refused before the first question. It creates no SSH key and no Git repository, and does not install the two scripts: the next steps have the command for that, and the entry for `~/.ssh/config` that `agentbox-remote` needs. README, "Create the VM and the sandbox", has both too. Copying `examples/` by hand keeps working. README, "Configure", starts with it. Tried with a new VM, no file edited: `docs/design.md`, "Decisions" 31. **Action needed on an existing install:** none.
 - `provision` refuses to create a VM with an address another VM in VirtualBox has, also one that is off, and to start a VM while something answers at its address. The addresses are read from the VMs' seed ISOs, so existing VMs are known too. Two VMs in one run with the same address are refused as well. **Action needed on an existing install:** none.
 - `dev/test-init.py`: the playbook's tests; `dev/linting.md`, "The init playbook", new.
