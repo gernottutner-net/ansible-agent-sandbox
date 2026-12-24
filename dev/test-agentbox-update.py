@@ -148,9 +148,10 @@ class Case:
         assert self.read(f"work/{MINE}") == MINE_TEXT, "50-mine.yml was written"
         return done.returncode
 
-    def screen(self, *args, answers="", interrupt="", **more):
+    def screen(self, *args, answers="", interrupt="", keys=(), **more):
         """Run it with its output on a terminal too, 60 columns wide; self.out
-        is what the terminal got. Ctrl-C is typed once `interrupt` is there."""
+        is what the terminal got. Ctrl-C is typed once `interrupt` is there,
+        and each of `keys` once less stops with its prompt."""
         env = {**os.environ, "T": self.t, "PATH": f"{self.t}/bin:{os.environ['PATH']}", "TERM": "xterm",
                "LC_ALL": "C.UTF-8", **more}
         if "NO_COLOR" not in more:
@@ -162,7 +163,8 @@ class Case:
             signal.signal(signal.SIGINT, signal.SIG_DFL)
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 60, 0, 0))
             os.execve(SCRIPT, [SCRIPT, *args], env)
-        self.pid, self.out, answers = pid, "", answers.splitlines(True)
+        self.pid, self.out, answers, keys = pid, "", answers.splitlines(True), list(keys)
+        prompts = 0
         while True:
             if not select.select([master], [], [], 30)[0]:
                 os.kill(pid, signal.SIGKILL)
@@ -176,6 +178,9 @@ class Case:
             self.out += got.decode(errors="replace")
             if answers and re.search(r"\[y/N(/d)?\] (\(d: show the diff\) )?$", self.out):
                 os.write(master, answers.pop(0).encode())
+            if self.out.count("q: back to the question") > prompts and keys:
+                prompts = self.out.count("q: back to the question")
+                os.write(master, keys.pop(0).encode())
             if interrupt and interrupt in self.out:
                 interrupt = ""
                 os.write(master, b"\x03")
@@ -257,9 +262,16 @@ check("what sandbox would change", rc == 1 and c.has(
     "Claude Code's managed settings the projects and state directories A task of a later release a restart of Squid "
     "Example policy:"), c)
 
-c = Case(dry=recap(vm=0))
-c.run("v0.21.0", answers="n\n")
-check("nothing to change", c.has("sandbox would change: nothing"), c)
+# Nothing to change on any VM: no question, and sandbox does not run.
+c = Case(needs=CURRENT + "-\tscript\tagentbox-update\n", dry=recap(vm=0, vm2=0))
+rc = c.run("v0.21.0")
+check("nothing to change", rc == 0 and c.calls[-1] == DRY and "[y/N" not in c.out and c.has(
+    "sandbox would change: nothing", "nothing to apply: sandbox would change nothing on vm and vm2",
+    "agentbox-update differs from v0.21.0's"), c)
+
+c = Case(dry=task(STAMP, "ok: [vm]", "changed: [vm2]") + recap(vm=0, vm2=0))
+rc = c.run("v0.21.0", answers="n\n")
+check("nothing to change on one of two", rc == 1 and c.has("Apply this to vm and vm2 now?"), c)
 
 # d shows the diff and asks again.
 c = Case()
@@ -426,6 +438,20 @@ check("NO_COLOR", rc == 1 and "+new" in c.out and "\x1b[3" not in c.out and "  d
 c = Case(dry=diff + DRY_OUT)
 rc = c.screen("v0.21.0", answers="d\nn\n", TERM="dumb")
 check("a dumb terminal", rc == 1 and "+new" in c.out and "\x1b" not in c.out and "done, 0:0" not in c.out, c)
+
+# A diff longer than the screen stops at each page; q, and Ctrl-C in it, lead
+# back to the question.
+many = task(LONG, *(f"+line {n}" for n in range(200)), "changed: [vm]")
+for keys, last in (((" ", "q"), 60), (("\x03", "q"), 30)):
+    c = Case(dry=many + DRY_OUT)
+    rc = c.screen("v0.21.0", answers="d\nn\n", keys=keys)
+    check(f"a long diff in less, {keys}", rc == 1 and "\x1b[32m+line 5\x1b[" in c.out and f"+line {last}\x1b" in c.out
+          and "+line 120" not in c.out and "space: next page, q: back" in c.out and c.out.count("[y/N/d]") == 2 and RUN not in c.calls, c)
+
+c = Case(example=OLD + "".join(f"edit{n}: 1\n" for n in range(100)))
+rc = c.screen("v0.21.0", answers="n\n", keys=["q"])
+check("a long edited example in less", rc == 1 and "+edit5: 1" in c.out and "+edit90: 1" not in c.out
+      and c.calls == [PING], c)
 
 # The tasks to expect are those of the check; a step that fails says so.
 c = Case(fail="agent_sandbox.sandbox$")

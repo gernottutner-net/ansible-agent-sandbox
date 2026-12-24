@@ -8,14 +8,15 @@
 # the collection, runs update_check, replaces
 # group_vars/agent_sandbox/00-example.yml with the release's, keeping a
 # backup, checks what sandbox would change, shows a summary of all that, asks,
-# and runs sandbox. It never writes 50-mine.yml, and runs no other playbook a
+# and runs sandbox; when nothing would change, it ends there. It never writes 50-mine.yml, and runs no other playbook a
 # release may need.
 #
 # Ansible's full output goes to agentbox-update.log in the working directory,
 # readable only by you: --diff prints values of your inventory. Each run
 # replaces the log of the one before. On a terminal, a line below each step
 # shows that it is alive: the time, and the task Ansible is at. Diffs are in
-# color there, unless NO_COLOR is set; the log has none.
+# color there, unless NO_COLOR is set, and in less when they are longer than
+# the screen; the log has no colors.
 #
 #   --snapshot  first take the snapshot pre-update; the VM is shut down for
 #               it and started again, which ends its sessions
@@ -151,6 +152,19 @@ paint() {
         /^changed: \[/ { in_color("33"); next }
         /^(fatal|failed): \[/ { in_color("31"); next }
         { print }'
+}
+
+# The output of a command, a diff: on a terminal in less, which stops at each
+# full page. What fits on one is only printed (-F). Ctrl-C in less is for less,
+# not for this script.
+page() {
+    if [ -z "$screen" ] || ! command -v less > /dev/null; then
+        "$@" | paint
+        return
+    fi
+    trap '' INT
+    "$@" | paint | less -FR '-Psspace\: next page, q\: back to the question' || :
+    trap 'exit 130' INT
 }
 
 output() {
@@ -408,6 +422,14 @@ listed() {
                    printf "%s%s", (i == 1 ? "" : i == NR ? " and " : ", "), line[i] }'
 }
 
+# The controller scripts update_check found to differ from the release's.
+old_scripts() {
+    scripts=$(texts "$tmp/needs" script 2>/dev/null | listed)
+    [ -n "$scripts" ] || return 0
+    say "on this computer, $scripts differs from $tag's. To replace it, with a backup:"
+    echo "  ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true"
+}
+
 # ---- checks, before anything changes ----------------------------------------
 
 tag=
@@ -450,8 +472,8 @@ esac
 # Against the installed release's copy, so what shows is what was edited.
 if ! cmp -s "$old_example" "$example"; then
     if [ -f "$old_example" ]; then
-        diff -u "$old_example" "$example" | paint
-        say "$example is not v$old_version's: the lines above are edits,"
+        page diff -u "$old_example" "$example"
+        say "$example is not v$old_version's: what the diff showed are edits,"
         say "or an earlier update ended before it replaced the file. To keep an edit,"
         say "answer no and write it into 50-mine.yml first."
     else
@@ -584,13 +606,19 @@ first=$(texts "$tmp/needs" playbook | listed)
 question="Apply this to ${vms:-the VM} now${first:+, without running $first first}?"
 say "$from_to, checked. Nothing on the VM has changed yet."
 summary "$tmp/all"
+# Only with a release that was applied before: a new one changes the stamp.
+if [ -n "$vms" ] && [ -z "$(texts "$tmp/changes" change)" ]; then
+    say "nothing to apply: sandbox would change nothing on $vms"
+    old_scripts
+    exit 0
+fi
 while :; do
     printf 'agentbox-update: %s [y/N/d] (d: show the diff) ' "$question"
     read -r answer || answer=
     case $answer in
         [Yy] | [Yy][Ee][Ss]) break ;;
         [Dd])
-            output | paint
+            page output
             summary "$tmp/all" ;;
         *)
             say "sandbox was not run, the VM is as it was. To go on later:"
@@ -616,8 +644,4 @@ if [ ! -s "$tmp/needs" ] || texts "$tmp/needs" state | grep -qx pending; then
 else
     say "done: ${vms:-the VM} up to date with $tag"
 fi
-scripts=$(texts "$tmp/needs" script 2>/dev/null | listed)
-if [ -n "$scripts" ]; then
-    say "on this computer, $scripts differs from $tag's. To replace it, with a backup:"
-    echo "  ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true"
-fi
+old_scripts

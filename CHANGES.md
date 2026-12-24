@@ -9,8 +9,13 @@ level.
 
 #### Added
 
+- `agentbox-update` opens a diff that is longer than the screen in `less`, which stops at each page; `q` leads back to the question.
 - `agentbox-update` shows that a step is alive: a line below it with the time and the task Ansible is at, for the last `sandbox` run also about how many there are, and at the end how long the step took. Only on a terminal; the log is as before. README, "With one command". **Action needed on an existing install:** replace the script, `update_check -e install_scripts=true`.
 - `agentbox-update` shows diffs in color, the one of an edited example and the one `d` shows. `NO_COLOR=1` turns that off.
+
+#### Changed
+
+- `agentbox-update` no longer asks when `sandbox` would change nothing, as in a second run for the same release: it says so and ends.
 
 #### Decisions
 

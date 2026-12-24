@@ -3799,7 +3799,10 @@ decision that is revised keeps its number and says so.
     shown only for the last `sandbox` run, counted in the check before it; the
     log stays without colors, since the summary is read from it, and the
     script adds them on the screen; no line and no colors when the output is
-    not a terminal, and no colors with `NO_COLOR`. Issue #57 (decided 2026-12-24). Tested
+    not a terminal, and no colors with `NO_COLOR`. A diff longer than the screen
+    opens in `less`: `q` leads back to the question, and Ctrl-C there does not
+    end the script; without `less` it is printed. When `sandbox` would change
+    nothing, there is no question: a yes would change nothing either. Issue #57 (decided 2026-12-24). Tested
     on a pseudo-terminal, with stand-ins for Ansible, and the colors and the
     count on the log of the release test of v0.23.0, where the check and the
     `sandbox` run after it had 131 tasks each. Not run against a VM yet
