@@ -14,6 +14,17 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.24.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-update]
+    note: >-
+      Nothing to run on the VM. agentbox-update shows the task Ansible is at
+      while a step runs, and diffs in color, a long one in less;
+      update_check -e install_scripts=true replaces the script. This entry
+      stays listed until the next sandbox run, which changes only the stamp.
+
   - version: "0.23.0"
     run: []
     image: false

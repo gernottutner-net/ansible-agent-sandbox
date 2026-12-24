@@ -154,6 +154,10 @@ led to.
   - [The VM's disk, for v0.23.0](#the-vms-disk-for-v0230)
   - [Upgrade from v0.22.0](#upgrade-from-v0220)
   - [Observations of v0.23.0](#observations-of-v0230)
+- [The release test of v0.24.0](#the-release-test-of-v0240)
+  - [Upgrade from v0.23.0 with agentbox-update](#upgrade-from-v0230-with-agentbox-update)
+  - [Steps 1 to 9 for v0.24.0](#steps-1-to-9-for-v0240)
+  - [Observations of v0.24.0](#observations-of-v0240)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2988,11 +2992,69 @@ in its `host_vars`, and otherwise as for
    [v0.22.0](#observations-of-v0220) 1: `Device or resource busy`. See "Not
    covered yet". Issue #48.
 
+## The release test of v0.24.0
+
+On 2026-12-24, before `v0.24.0` was tagged, on `08d2ef2` with the release's
+entry in `meta/updates.yml` added. Claude Code 2.1.336, as in `v0.23.0`. No
+role and no playbook changes; `agentbox-update` does. So the upgrade test with
+`agentbox-update`, and steps 1 to 9. The known-unknowns session, the checks of
+the launcher, the managed settings, YOLO projects, Unix sockets, the editor and
+a refused inventory, and the linked sessions' table did not run.
+`dev/test-init.py`, `dev/test-agentbox-update.py` and `dev/test-peer-broker.py`
+ended with `ok`, `ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The release's tree was installed as for
+[v0.21.0](#the-release-test-of-v0210), with `galaxy.yml` at 0.24.0 in that copy
+only. `rt-vm` had 4 GB, with no other VM running.
+
+### Upgrade from v0.23.0 with agentbox-update
+
+On a new `rt-vm` set up from `v0.23.0`, and otherwise as for
+[v0.22.0](#upgrade-from-v0210-with-agentbox-update): own values in
+`50-mine.yml`, a project `pre` with a package, an edited example, and the tag
+`v0.24.0` mapped to a commit in a clone. `provision` `changed=15`, `sandbox`
+`changed=38`, then `changed=0`. The script ran on a terminal of 120 columns and
+40 lines. Before these steps, the maintainer ran the update to the end in a
+terminal of their own; the VM was then restored from a snapshot.
+
+| Step | Result |
+|---|---|
+| `agentbox-update v0.24.0`, no to the edited example; the same with one policy file | ended, the example untouched; refused, v0.23.0 still installed |
+| With `--snapshot`, and another package for `pre` under its old `tag` | took `pre-update`, and stopped at the project's image; the VM and `50-mine.yml` unchanged, the edited example kept as the backup |
+| With a new `tag` and a session running in `pre`: no to the last question | the VM unchanged |
+| The same, `d`, then yes | `less` opened, and `q` led back to the question; then "rt-vm up to date with v0.24.0", in 78 s. Changed: the project's recipe and image, the launcher and the stamp, as the summary said. The session ran on. `sandbox` again: `changed=0` |
+| The line below each step | drawn about once a second, for the last `sandbox` run up to `task 131 of about 131`; then `done` or `stopped after`, with the time. No colors in the log, which had mode 600 |
+| The same command once more | "nothing to apply", with no question; `sandbox` did not run |
+| The way back, as printed by the stopped run | the example and the VM as before the update; `sandbox --check` `changed=0` |
+| The script of `v0.23.0`, updating to `v0.24.0`, yes to both questions | only the stamp changed on the VM. It names `agentbox-update` as differing from the release's. `sandbox` again: `changed=0` |
+| `provision` of `v0.24.0`, on the running VM, and with the VM off | `changed=0`; started it, `changed=1`. NICs, MACs, disk, memory and CPUs unchanged |
+
+### Steps 1 to 9 for v0.24.0
+
+After the upgrade test, on a second new `rt-vm`, set up with `init` as for
+`v0.23.0`.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 9 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 52 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone at the first check after `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 1](#observations-of-v0240)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### Observations of v0.24.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.23.0](#observations-of-v0230) 2: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+
 ## Not covered yet
 
-- The line that shows the task Ansible is at, the colors, and `less`, in
-  [`agentbox-update`](../README.md#with-one-command): tested with stand-ins for
-  Ansible only (`dev/test-agentbox-update.py`). Issue #57.
+- Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):
+  tested with stand-ins for Ansible only (`dev/test-agentbox-update.py`).
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a
   release that needs another playbook first: tested with stand-ins for
   Ansible only (`dev/test-agentbox-update.py`).
@@ -3100,8 +3162,9 @@ in its `host_vars`, and otherwise as for
   [`v0.19.0`](#observations-of-v0190),
   [`v0.20.0`](#observations-of-v0200),
   [`v0.21.0`](#observations-of-v0210),
-  [`v0.22.0`](#observations-of-v0220) and
-  [`v0.23.0`](#observations-of-v0230):
+  [`v0.22.0`](#observations-of-v0220),
+  [`v0.23.0`](#observations-of-v0230) and
+  [`v0.24.0`](#observations-of-v0240):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,

@@ -9,6 +9,8 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.24.0`, on `08d2ef2` with the entry below. The upgrade from `v0.23.0` with `agentbox-update`, also started with the script of `v0.23.0`; steps 1 to 9. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.24.0, with nothing to run and the changed controller script `agentbox-update`.
 - `agentbox-update` opens a diff that is longer than the screen in `less`, which stops at each page; `q` leads back to the question.
 - `agentbox-update` shows that a step is alive: a line below it with the time and the task Ansible is at, for the last `sandbox` run also about how many there are, and at the end how long the step took. Only on a terminal; the log is as before. README, "With one command". **Action needed on an existing install:** replace the script, `update_check -e install_scripts=true`.
 - `agentbox-update` shows diffs in color, the one of an edited example and the one `d` shows. `NO_COLOR=1` turns that off.

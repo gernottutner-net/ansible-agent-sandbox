@@ -3805,5 +3805,5 @@ decision that is revised keeps its number and says so.
     nothing, there is no question: a yes would change nothing either. Issue #57 (decided 2026-12-24). Tested
     on a pseudo-terminal, with stand-ins for Ansible, and the colors and the
     count on the log of the release test of v0.23.0, where the check and the
-    `sandbox` run after it had 131 tasks each. Not run against a VM yet
-    ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).
+    `sandbox` run after it had 131 tasks each; then on a VM, in the
+    [release test of v0.24.0](release-tests.md#upgrade-from-v0230-with-agentbox-update).
