@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-24
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.23.0`, on `82da82d`. Steps 1 to 9 on a VM set up with `init`, the refused addresses, the VM's disk, and the upgrade from `v0.22.0`. Two observations: `provision` can miss an address another machine took over moments before, and Claude could not write `.git/config`, issue #48.
+
 ### 2026-12-23
 
 #### Added

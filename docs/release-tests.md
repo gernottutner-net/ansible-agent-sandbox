@@ -148,6 +148,12 @@ led to.
   - [Upgrade from v0.21.0 with agentbox-update](#upgrade-from-v0210-with-agentbox-update)
   - [Steps 1 to 9 for v0.22.0](#steps-1-to-9-for-v0220)
   - [Observations of v0.22.0](#observations-of-v0220)
+- [The release test of v0.23.0](#the-release-test-of-v0230)
+  - [The init playbook and the VM's address](#the-init-playbook-and-the-vms-address)
+  - [Steps 1 to 9 for v0.23.0](#steps-1-to-9-for-v0230)
+  - [The VM's disk, for v0.23.0](#the-vms-disk-for-v0230)
+  - [Upgrade from v0.22.0](#upgrade-from-v0220)
+  - [Observations of v0.23.0](#observations-of-v0230)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -2884,6 +2890,101 @@ After the upgrade test, on a second new `rt-vm`, set up as for `v0.21.0`.
 1. **Claude could not write `.git/config`**, as in
    [v0.21.0](#observations-of-v0210) 1. See "Not covered yet". Issue #48.
 
+## The release test of v0.23.0
+
+On 2026-12-24, before `v0.23.0` was tagged, on `82da82d`. Claude Code 2.1.336,
+as in `v0.22.0`. The playbook `init` is new, and the role `virtualbox_vm`
+changes; the roles that run in the VM do not. So steps 1 to 9, the checks of
+the VM's disk and address, and the upgrade test. The known-unknowns session,
+the checks of the launcher, the managed settings, YOLO projects, Unix sockets,
+the editor and a refused inventory, and the linked sessions' table did not
+run. `dev/test-init.py`, `dev/test-agentbox-update.py` and
+`dev/test-peer-broker.py` ended with `ok`, `ansible-lint` and `yamllint`
+passed, and every playbook passed `--syntax-check`. The release's tree was
+installed as for [v0.21.0](#the-release-test-of-v0210), with `galaxy.yml` at
+0.23.0 in that copy only. `rt-vm` had 4 GB; beside it ran, for a few minutes,
+only the 1 GB `rt-vm2` below.
+
+### The init playbook and the VM's address
+
+`rt-vm`'s working directory was made with `init` and `-e` for the name, the
+address and the memory, with no file edited afterwards, and the SSH key with
+the command it printed. `rt-vm2` had a directory of its own, also from `init`,
+with `rt-vm`'s key. The address that answers was a second address, set in the
+running `rt-vm`, which VirtualBox does not know.
+
+| Check | Result |
+|---|---|
+| `diff -r` of the new directory and `examples/` | only the two scripts missing; only the name, the address and the memory differ |
+| `init` without answers, beside `sandbox-vm` (off) and `rt-vm` | suggested `sandbox-vm-2` and 192.168.56.21, both free |
+| `init` with `rt-vm`'s address for `rt-vm2` | written, and said that `provision` will refuse it |
+| `provision` of `rt-vm2` with `rt-vm`'s address | refused, `rt-vm` named; `changed=0`, no VM |
+| The same with an address that answers | refused; `changed=0`, no VM |
+| The same once nothing answered | `changed=15`; `rt-vm2` ran beside `rt-vm` |
+| `provision` of a VM that is off, while its address answers | refused; `changed=0`, still off. With an empty VM registered as `rt-vm2`; the first try, with the real one, did not test it ([observation 1](#observations-of-v0230)) |
+| The MACs | `rt-vm`'s two are the ones derived from its name |
+| `update_check -e install_scripts=true`, into a directory of its own | both scripts installed |
+| `agentbox-remote`, with the `~/.ssh/config` entry `init` printed, in a file of its own, and `AGENTBOX_HOST=rt-vm` | a session as `dev`, 2.1.336; `--list` shows the project |
+
+### Steps 1 to 9 for v0.23.0
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 23 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 25 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone at the first check after `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 2](#observations-of-v0230)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### The VM's disk, for v0.23.0
+
+A `.vdi` on `SATA-0-0` with `"SATA-discard-0-0"="on"`, and
+`useHostIOCache="true"`. 1 GB of random data written in the guest and deleted
+again, measured on the host:
+
+| | Before | Written | Deleted |
+|---|---|---|---|
+| No snapshot, before step 6 | 3736 MB | 4760 MB | 3736 MB, at the first look after 5 s |
+| The differencing image, after step 7 | 31 MB | 1066 MB | 42 MB, after 10 s; the base at 3739 MB throughout |
+
+`VBox.log` had two `Port 0 reset`, those of the boot, both times.
+
+### Upgrade from v0.22.0
+
+On a second new `rt-vm`, after step 9, set up from `v0.22.0` with the two MACs
+in its `host_vars`, and otherwise as for
+[v0.22.0](#upgrade-from-v0210-with-agentbox-update): own values in
+`50-mine.yml`, a project `pre` with a package, an edited example, and the tag
+`v0.23.0` mapped to a commit in a clone. `provision` `changed=15`, `sandbox`
+`changed=38`, then `changed=0`.
+
+| Step | Result |
+|---|---|
+| `agentbox-update v0.23.0`, no to the edited example; the same with one policy file | ended, the example untouched; refused, v0.22.0 still installed |
+| With `--snapshot`, and another package for `pre` under its old `tag` | took `pre-update`, and stopped at the project's image; the VM and `50-mine.yml` unchanged |
+| With a new `tag` and a session running in `pre`: no to the last question, then `d` and yes | the VM unchanged; then "rt-vm up to date with v0.23.0". Changed: the project's recipe and image, the launcher and the stamp, as the summary said. The session ran on. `sandbox` again: `changed=0` |
+| The way back, as printed | the example and the VM as before the update; `sandbox --check` `changed=0` |
+| The update with nothing else changed, started with the script of `v0.22.0` | the summary named the stamp alone, and only the stamp changed on the VM; `sandbox` again: `changed=0` |
+| `provision` of `v0.23.0`, on the running VM | `changed=0`; NICs, MACs, disk, memory and CPUs unchanged |
+| The same with the VM off, and the MACs taken out of `host_vars` | started it, `changed=1`; the settings unchanged, with the MACs it was created with. `sandbox` again: `changed=0` |
+
+### Observations of v0.23.0
+
+1. **`provision` can miss an address another machine has just taken over.** In
+   the first try of the refusal for a VM that is off, `rt-vm2` had been shut
+   down moments before `rt-vm` got its address. The address did not answer the
+   host's ping, neither in the test's own check nor in `provision`, which
+   started `rt-vm2`. Probably the host still had `rt-vm2`'s MAC for the address
+   in its ARP cache; not confirmed. In the second try, the address answered and
+   `provision` refused. See "Not covered yet".
+2. **Claude could not write `.git/config`**, as in
+   [v0.22.0](#observations-of-v0220) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+
 ## Not covered yet
 
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a
@@ -2958,8 +3059,9 @@ After the upgrade test, on a second new `rt-vm`, set up as for `v0.21.0`.
   (issue #19);
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
-- `provision` refusing an address that answers: so far only tried with
-  stand-ins for `VBoxManage` and `ping`. Issue #56.
+- `provision` starting a VM right after another machine took over its
+  address: the ping can go unanswered then, and the VM is started. Seen once,
+  the cause not confirmed: [release test of v0.23.0](#observations-of-v0230) 1.
 - `update_check`'s line on the variables `examples/` sets, on a real
   inventory: every inventory tested so far set them all. A VM without a
   stamp and an upgrade with a role change were tested in the
@@ -2991,8 +3093,9 @@ After the upgrade test, on a second new `rt-vm`, set up as for `v0.21.0`.
   [`v0.17.0`](#observations-of-v0170),
   [`v0.19.0`](#observations-of-v0190),
   [`v0.20.0`](#observations-of-v0200),
-  [`v0.21.0`](#observations-of-v0210) and
-  [`v0.22.0`](#observations-of-v0220):
+  [`v0.21.0`](#observations-of-v0210),
+  [`v0.22.0`](#observations-of-v0220) and
+  [`v0.23.0`](#observations-of-v0230):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,

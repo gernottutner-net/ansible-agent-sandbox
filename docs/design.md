@@ -3784,4 +3784,6 @@ decision that is revised keeps its number and says so.
     VM and created nothing, and `init` suggested the next one, with which the
     new VM came up; shut down, `provision` started it again, and a run beside
     the running VM was `changed=0`. The refusal of an address that answers
-    was tried with stand-ins for `VBoxManage` and `ping` only.
+    was tried in the
+    [release test of v0.23.0](release-tests.md#the-init-playbook-and-the-vms-address),
+    which also found a case it can miss.
