@@ -219,7 +219,9 @@ the last question leaves the VM as it was. With a changed image recipe under
 the old tag it stops at the check, and `sandbox` has not run; with a new tag,
 the same command goes through to "Up to date". With `--snapshot` it takes
 `pre-update`, and the way back it prints works. An edited example is shown
-and asked about; one policy file is refused with nothing installed.
+and asked about; one policy file is refused with nothing installed. On a
+terminal, a line below each step shows the time and the task, and then how long
+the step took; the diffs are in color, and the log has neither.
 
 A release that changes Claude Code's version, the managed settings or the
 launcher also repeats the [known unknowns](design.md#how-they-were-tested)
@@ -2987,6 +2989,9 @@ in its `host_vars`, and otherwise as for
 
 ## Not covered yet
 
+- The line that shows the task Ansible is at, and the colors, in
+  [`agentbox-update`](../README.md#with-one-command): tested with stand-ins for
+  Ansible only (`dev/test-agentbox-update.py`). Issue #57.
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a
   release that needs another playbook first: tested with stand-ins for
   Ansible only (`dev/test-agentbox-update.py`).

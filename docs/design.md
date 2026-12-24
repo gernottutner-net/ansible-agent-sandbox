@@ -3787,3 +3787,20 @@ decision that is revised keeps its number and says so.
     was tried in the
     [release test of v0.23.0](release-tests.md#the-init-playbook-and-the-vms-address),
     which also found a case it can miss.
+34. **`agentbox-update` shows the task Ansible is at, not a progress bar or its
+    last lines of output** (README, [With one command](../README.md#with-one-command)).
+    With Ansible's output in the log (30), a step of a minute or more looked
+    as if it hung. The build of an image is one task, during which a bar
+    would stand still, and Ansible prints a task's output only when the task
+    ends, so its last lines would stand still too. The time, redrawn every
+    second, shows that the script is alive. Decided with it: Ansible stays in
+    the foreground, and only the line is drawn by a process beside it, so
+    Ctrl-C and the way back work as before; the number of tasks to expect is
+    shown only for the last `sandbox` run, counted in the check before it; the
+    log stays without colors, since the summary is read from it, and the
+    script adds them on the screen; no line and no colors when the output is
+    not a terminal, and no colors with `NO_COLOR`. Issue #57 (decided 2026-12-24). Tested
+    on a pseudo-terminal, with stand-ins for Ansible, and the colors and the
+    count on the log of the release test of v0.23.0, where the check and the
+    `sandbox` run after it had 131 tasks each. Not run against a VM yet
+    ([release-tests.md, "Not covered yet"](release-tests.md#not-covered-yet)).

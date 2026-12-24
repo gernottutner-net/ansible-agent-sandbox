@@ -5,6 +5,17 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-24
+
+#### Added
+
+- `agentbox-update` shows that a step is alive: a line below it with the time and the task Ansible is at, for the last `sandbox` run also about how many there are, and at the end how long the step took. Only on a terminal; the log is as before. README, "With one command". **Action needed on an existing install:** replace the script, `update_check -e install_scripts=true`.
+- `agentbox-update` shows diffs in color, the one of an edited example and the one `d` shows. `NO_COLOR=1` turns that off.
+
+#### Decisions
+
+- The task Ansible is at, not a progress bar or its last lines of output: `docs/design.md`, "Decisions" 34.
+
 ## [0.23.0] - 2026-12-24 — A guided start with init
 
 ### 2026-12-24

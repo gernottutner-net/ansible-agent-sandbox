@@ -7,12 +7,18 @@ Runs the script on a pseudo-terminal, in a temporary working directory, with
 stand-ins for ansible, ansible-galaxy and ansible-playbook on PATH that log
 their calls. See dev/linting.md, "The update script".
 """
+import fcntl
 import os
 import pty
 import re
+import select
 import shutil
+import signal
+import struct
 import subprocess
 import tempfile
+import termios
+import time
 
 SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "examples", "agentbox-update"))
 EXAMPLE = "group_vars/agent_sandbox/00-example.yml"
@@ -22,7 +28,8 @@ MINE_TEXT = "mine: true   # a comment\n"
 
 # $T is the test's directory; $T/fail holds a pattern of a call that fails.
 # update_check writes $T/needs as its findings, and once sandbox has run,
-# $T/needs-after; the check of sandbox prints $T/dry.
+# $T/needs-after; the check of sandbox prints $T/dry. A call that matches
+# $T/slow takes 3 seconds after its output.
 STUB = r"""#!/bin/sh
 call="$(basename "$0") $*"
 echo "$call" | sed "s/ -e findings_file='[^']*'/ FINDINGS/" >> "$T/calls"
@@ -42,6 +49,9 @@ case $call in
         [ ! -s "$T/needs" ] || cp "$T/needs" "$file"
         [ ! -e "$T/ran" ] || cp "$T/needs-after" "$file" ;;
 esac
+if [ -s "$T/slow" ] && echo "$call" | grep -q -- "$(cat "$T/slow")"; then
+    sleep 3
+fi
 if [ -s "$T/fail" ] && echo "$call" | grep -q -- "$(cat "$T/fail")"; then
     echo "stub: failed"
     exit 2
@@ -137,6 +147,41 @@ class Case:
         self.calls = [c for c in self.read("calls").splitlines() if "collection list" not in c]
         assert self.read(f"work/{MINE}") == MINE_TEXT, "50-mine.yml was written"
         return done.returncode
+
+    def screen(self, *args, answers="", interrupt="", **more):
+        """Run it with its output on a terminal too, 60 columns wide; self.out
+        is what the terminal got. Ctrl-C is typed once `interrupt` is there."""
+        env = {**os.environ, "T": self.t, "PATH": f"{self.t}/bin:{os.environ['PATH']}", "TERM": "xterm",
+               "LC_ALL": "C.UTF-8", **more}
+        if "NO_COLOR" not in more:
+            env.pop("NO_COLOR", None)
+        pid, master = pty.fork()
+        if pid == 0:
+            os.chdir(self.work)
+            # Ignored when these tests run in the background of a script.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 60, 0, 0))
+            os.execve(SCRIPT, [SCRIPT, *args], env)
+        self.pid, self.out, answers = pid, "", answers.splitlines(True)
+        while True:
+            if not select.select([master], [], [], 30)[0]:
+                os.kill(pid, signal.SIGKILL)
+                raise SystemExit(f"FAILED: nothing happens after\n{self.out}")
+            try:
+                got = os.read(master, 65536)
+            except OSError:
+                break
+            if not got:
+                break
+            self.out += got.decode(errors="replace")
+            if answers and re.search(r"\[y/N(/d)?\] (\(d: show the diff\) )?$", self.out):
+                os.write(master, answers.pop(0).encode())
+            if interrupt and interrupt in self.out:
+                interrupt = ""
+                os.write(master, b"\x03")
+        os.close(master)
+        self.calls = [c for c in self.read("calls").splitlines() if "collection list" not in c]
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
     def has(self, *texts):
         """The texts are in the output, wherever its lines are wrapped."""
@@ -349,5 +394,54 @@ for args in ([], ["0.21.0"], ["v0.21"], ["main"], ["v0.21.0", "--force"], ["v0.2
 c = Case()
 rc = c.run("v0.21.0", tty=False)
 check("no terminal", rc == 1 and c.calls == [] and "terminal" in c.out, c)
+
+# On a terminal: the line below a step, cut to the width, then how long it took;
+# colors for the diff; none of it in the log.
+LONG = "agentbox : Write the managed settings for YOLO projects with Unix sockets"
+diff = task(LONG, "--- before", "+++ after", "@@ -1 +1 @@", "-old", "+new", "changed: [vm]")
+c = Case(dry=diff + DRY_OUT)
+c.write("slow", "--check")
+rc = c.screen("v0.21.0", answers="d\ny\n")
+drawn = [line.split("\r")[0] for line in c.out.split("\r\x1b[K")[1:]]
+check("the line on a terminal", rc == 0 and any(re.fullmatch(r"  [⠋-⠿] 0:0\d  task 3  Stamp the roles .*", d) for d in drawn)
+      and all(len(d) < 60 for d in drawn if d.startswith("  ") and "task" in d)
+      and len({d for d in drawn if "task 3" in d}) > 1 and "  done, 0:0" in c.out, c)
+
+c = Case(dry=diff + DRY_OUT)
+c.write("slow", "agent_sandbox.sandbox$")
+rc = c.screen("v0.21.0", answers="d\ny\n")
+log = c.read("work/agentbox-update.log")
+check("colors on a terminal", rc == 0 and all(x in c.out for x in (
+    "\x1b[1m--- before\x1b[0m", "\x1b[36m@@ -1 +1 @@\x1b[0m", "\x1b[31m-old\x1b[0m", "\x1b[32m+new\x1b[0m",
+    "\x1b[33mchanged: [vm]\x1b[0m")) and "+new" in log and "\x1b" not in log and "done, 0:0" not in log, c)
+
+c = Case(example=OLD + "edit: 1\n")
+rc = c.screen("v0.21.0", answers="n\n")
+check("an edited example in color", rc == 1 and "\x1b[32m+edit: 1\x1b[0m" in c.out and c.calls == [PING], c)
+
+c = Case(dry=diff + DRY_OUT)
+rc = c.screen("v0.21.0", answers="d\nn\n", NO_COLOR="1")
+check("NO_COLOR", rc == 1 and "+new" in c.out and "\x1b[3" not in c.out and "  done, 0:0" in c.out, c)
+
+c = Case(dry=diff + DRY_OUT)
+rc = c.screen("v0.21.0", answers="d\nn\n", TERM="dumb")
+check("a dumb terminal", rc == 1 and "+new" in c.out and "\x1b" not in c.out and "done, 0:0" not in c.out, c)
+
+# The tasks to expect are those of the check; a step that fails says so.
+c = Case(fail="agent_sandbox.sandbox$")
+c.write("bin/ansible-playbook", STUB.replace("sleep 3", "cat \"$T/dry\"; sleep 3"))
+c.write("slow", "agent_sandbox.sandbox$")
+rc = c.screen("v0.21.0", answers="y\n")
+check("a failed step on a terminal", rc == 1 and "task 2 of about 2  Stamp" in c.out
+      and "  stopped after 0:0" in c.out and "stub: failed" in c.out, c)
+
+# Ctrl-C during a step: the way back is printed, and nothing is drawn after it.
+c = Case()
+c.write("slow", "--check")
+began = time.monotonic()
+rc = c.screen("v0.21.0", interrupt="task 2")
+left = subprocess.run(["pgrep", "-s", str(c.pid)], stdout=subprocess.PIPE, text=True).stdout
+check("Ctrl-C", rc == 130 and time.monotonic() - began < 3 and c.calls[-1] == DRY and left == ""
+      and "\x1b" not in c.out.split("to go back to v0.20.0")[1], c)
 
 print("ok")

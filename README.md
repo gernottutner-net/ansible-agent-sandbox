@@ -283,9 +283,16 @@ agentbox-update: Apply this to sandbox-vm now? [y/N/d] (d: show the diff)
 output of `sandbox --check --diff`, then asks again. Anything else ends the
 script, with the VM as it was.
 
+- **While a step runs,** a line below it shows that it is alive: the time, and
+  the task Ansible is at, such as `⠹ 1:24  task 41  Install the launcher`. The
+  last `sandbox` run also shows about how many tasks there are, counted in the
+  check before it. A new image is built in one task: there only the time moves
+  on. When the step ends, the line says how long it took.
+- **Colors.** The diffs on the screen are in color. Set `NO_COLOR=1` to turn
+  that off. The log has no colors.
 - **The log.** Ansible's full output is in `agentbox-update.log` in your
-  working directory, and on the screen when a step fails. To follow a long
-  step, run `tail -f agentbox-update.log` in a second terminal. The log holds
+  working directory, and on the screen when a step fails. To follow it in
+  full, run `tail -f agentbox-update.log` in a second terminal. The log holds
   values of your inventory, which `--diff` prints, so only you can read it.
   Each run replaces the log of the one before. If the directory is a Git
   repository, its `.gitignore` needs a line `agentbox-update.log`; the one

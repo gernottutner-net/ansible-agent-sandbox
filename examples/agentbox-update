@@ -13,7 +13,9 @@
 #
 # Ansible's full output goes to agentbox-update.log in the working directory,
 # readable only by you: --diff prints values of your inventory. Each run
-# replaces the log of the one before.
+# replaces the log of the one before. On a terminal, a line below each step
+# shows that it is alive: the time, and the task Ansible is at. Diffs are in
+# color there, unless NO_COLOR is set; the log has none.
 #
 #   --snapshot  first take the snapshot pre-update; the VM is shut down for
 #               it and started again, which ends its sessions
@@ -51,11 +53,104 @@ ask() {
     esac
 }
 
+# On a terminal only: the line that shows a step is alive, and colors.
+screen=
+color=
+if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+    screen=1
+    [ -n "${NO_COLOR:-}" ] || color=1
+fi
+
 # Run a command with its output in the log; $from is where that output starts.
+# In the foreground, so that Ctrl-C reaches it; only the line is drawn beside it.
 run() {
     { echo; echo "==== $(date '+%Y-%m-%d %H:%M:%S')  $*"; } >> "$log"
     from=$(($(wc -l < "$log") + 1))
-    "$@" >> "$log" 2>&1
+    began=$(date +%s)
+    case $screen$1 in
+        1ansible*) alive & alive=$! ;;
+    esac
+    "$@" >> "$log" 2>&1 && result=0 || result=$?
+    if [ -n "$alive" ]; then
+        end_alive
+        took=$(clock $(($(date +%s) - began)))
+        [ "$result" = 0 ] && echo "  done, $took" || echo "  stopped after $took"
+    fi
+    return "$result"
+}
+
+# Seconds as minutes:seconds.
+clock() {
+    printf '%d:%02d' $(($1 / 60)) $(($1 % 60))
+}
+
+# How many tasks the command has started, and the name of the last one.
+tasks() {
+    output | awk '
+        /^TASK \[/ || /^RUNNING HANDLER \[/ { n++; task = $0 }
+        END {
+            sub(/^[A-Z ]+\[/, "", task)
+            sub(/\][ *]*$/, "", task)
+            sub(/^tutner\.agent_sandbox\.[a-z_]+ : /, "", task)
+            gsub(/[[:cntrl:]]/, "", task)
+            print n + 0, task
+        }'
+}
+
+# The line: drawn over itself every second until run() ends it, or the script
+# is gone. $about is the number of tasks to expect, when it is known.
+alive=
+about=
+alive() {
+    case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
+        *[Uu][Tt][Ff]8* | *[Uu][Tt][Ff]-8*) set -- ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏ ;;
+        *) set -- '|' / - '\' ;;
+    esac
+    while kill -0 $$ 2>/dev/null; do
+        line=$(tasks)
+        count=${line%% *}
+        text=$(clock $(($(date +%s) - began)))
+        if [ "$count" -gt 0 ]; then
+            text="$text  task $count"
+            [ "$count" -gt "${about:-0}" ] || text="$text of about $about"
+            text="$text  ${line#* }"
+        fi
+        # Cut to the terminal's width: a line that wraps cannot be drawn over.
+        # From /dev/tty: standard input is not the terminal in the background.
+        width=$( (stty size < /dev/tty) 2>/dev/null) && width=${width#* } || width=0
+        [ "$width" -gt 0 ] || width=80
+        text=$(printf '%s\n' "$text" | awk -v room=$((width - 5)) '{ print substr($0, 1, room) }')
+        printf '\r\033[K  %s %s' "$1" "$text"
+        spin=$1
+        shift
+        set -- "$@" "$spin"
+        sleep 1 > /dev/null 2>&1
+    done
+}
+
+end_alive() {
+    [ -n "$alive" ] || return 0
+    kill "$alive" 2>/dev/null || :
+    wait "$alive" 2>/dev/null || :
+    alive=
+    printf '\r\033[K'
+}
+
+# A diff, or Ansible's output with diffs in it, in color.
+paint() {
+    if [ -z "$color" ]; then
+        cat
+        return
+    fi
+    awk '
+        function in_color(code) { printf "\033[%sm%s\033[0m\n", code, $0 }
+        /^(---|\+\+\+) / { in_color("1"); next }
+        /^\+/ { in_color("32"); next }
+        /^-/ { in_color("31"); next }
+        /^@@ / { in_color("36"); next }
+        /^changed: \[/ { in_color("33"); next }
+        /^(fatal|failed): \[/ { in_color("31"); next }
+        { print }'
 }
 
 output() {
@@ -355,7 +450,7 @@ esac
 # Against the installed release's copy, so what shows is what was edited.
 if ! cmp -s "$old_example" "$example"; then
     if [ -f "$old_example" ]; then
-        diff -u "$old_example" "$example" || true
+        diff -u "$old_example" "$example" | paint
         say "$example is not v$old_version's: the lines above are edits,"
         say "or an earlier update ended before it replaced the file. To keep an edit,"
         say "answer no and write it into 50-mine.yml first."
@@ -374,6 +469,7 @@ tmp=
 
 way_back() {
     status=$?
+    end_alive
     [ -z "$tmp" ] || rm -rf "$tmp"
     [ -n "$changed" ] || exit "$status"
     echo
@@ -494,7 +590,7 @@ while :; do
     case $answer in
         [Yy] | [Yy][Ee][Ss]) break ;;
         [Dd])
-            output
+            output | paint
             summary "$tmp/all" ;;
         *)
             say "sandbox was not run, the VM is as it was. To go on later:"
@@ -504,8 +600,12 @@ while :; do
 done
 
 say "running sandbox; a new image takes several minutes"
+# The check has just run the same tasks, but for a few.
+about=$(tasks)
+about=${about%% *}
 run ansible-playbook tutner.agent_sandbox.sandbox ||
     fail "sandbox failed. Fix what the error above names, then start again: agentbox-update $tag"
+about=
 say "checking the result"
 rm -f "$tmp/needs"
 run ansible-playbook tutner.agent_sandbox.update_check -e "findings_file='$tmp/needs'" ||
