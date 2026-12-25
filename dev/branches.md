@@ -16,9 +16,7 @@ VM is in [testing.md](testing.md#unfinished-features-on-branches).
 
 ## The branches
 
-| Branch          | Feature                                         | Issue | Status |
-|-----------------|-------------------------------------------------|-------|--------|
-| `web-dashboard` | A read-only dashboard for the controller         | #52   | trial  |
+No unfinished feature is on a branch at the moment.
 
 Status, one word:
 

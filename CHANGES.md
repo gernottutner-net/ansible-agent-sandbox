@@ -13,6 +13,7 @@ level.
 
 #### Changed
 
+- `dev/branches.md`: `web-dashboard` is merged, issue #52; no branch is left in the table.
 - `init` names `agentbox-web` in its next steps, beside the other two controller scripts, and leaves it out of the working directory, as it does them. README, "Configure" and "Create the VM and the sandbox", and `docs/release-tests.md`, "Before", say three scripts.
 
 ### 2026-12-22
