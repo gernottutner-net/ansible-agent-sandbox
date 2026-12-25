@@ -132,12 +132,12 @@ installed once, it can be used from any directory. Install a release, by
 its tag:
 
 ```bash
-ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.24.0
+ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.25.0
 ```
 
 A tag is the commit that passed the release tests, and is never moved;
 from `v0.7.1` on, it is signed
-([Verifying a release](#verifying-a-release)). Without `,v0.24.0`, you get `main`: what comes next, not tested as a
+([Verifying a release](#verifying-a-release)). Without `,v0.25.0`, you get `main`: what comes next, not tested as a
 release, and still reporting the last release's version.
 
 It goes into the first entry of Ansible's collections path, by default
@@ -155,7 +155,7 @@ you already have, and install it with
 collections:
   - name: https://github.com/gernottutner-net/ansible-agent-sandbox.git
     type: git
-    version: v0.24.0
+    version: v0.25.0
 ```
 
 ## Updating the collection
@@ -178,7 +178,7 @@ one command, for a working directory with the policy in two files.
    `ansible-galaxy collection install -r requirements.yml`:
 
    ```bash
-   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.24.0
+   ansible-galaxy collection install git+https://github.com/gernottutner-net/ansible-agent-sandbox.git,v0.25.0
    ansible-galaxy collection list tutner.agent_sandbox     # shows the new version
    ```
 
