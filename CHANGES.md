@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.25.0, with nothing to run and the new controller script `agentbox-web`.
 - `docs/design.md`, "The dashboard", "What was tested": the Agent Intercom panel with a real broker and two linked sessions, and the probe's cost with six containers. Both leave "What is open", except for more than six containers.
 
 #### Changed

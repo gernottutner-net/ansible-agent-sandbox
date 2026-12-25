@@ -14,6 +14,17 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.25.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-web]
+    note: >-
+      Nothing to run on the VM. New for the controller: agentbox-web, a
+      read-only dashboard of the sandbox in your browser; update_check -e
+      install_scripts=true installs it. This entry stays listed until the
+      next sandbox run, which changes only the stamp.
+
   - version: "0.24.0"
     run: []
     image: false
