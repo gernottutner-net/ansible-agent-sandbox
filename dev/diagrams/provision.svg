@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1230" width="1290" height="1230" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before anything is created if a check fails. It fetches Debian's checksum list and downloads the image only if the cached one is not current. If the VM does not exist, it builds the disk and the seed ISO, then registers the VM; a failure there is rolled back. If the VM exists and its memory or CPUs differ from the variables, they are applied while it is off; otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1230" width="1290" height="1230" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
 <style>
 svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
 @media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
@@ -69,41 +69,41 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <text class="c-no" x="820" y="278">fails</text>
 <path class="l-mu" d="M645,326 L645,348" marker-end="url(#ah-mu)"/>
 
-<g data-part="list">
-  <rect class="frame b-vm" x="480" y="350" width="330" height="65" rx="7"/>
-  <text class="h" x="496" y="372">3 Fetch Debian's checksum list</text>
-  <text class="tag c-vm" x="796" y="372">once</text>
-  <text class="sub" x="496" y="391">on every run, so it needs the internet</text>
+<g data-part="exists">
+  <path class="frame b-mu" d="M645,350 L785,390 L645,430 L505,390 z"/>
+  <text class="mid bold" x="645" y="386">3 Does the VM</text>
+  <text class="mid bold" x="645" y="402">exist?</text>
 </g>
-<path class="l-mu" d="M645,415 L645,435" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M505,390 L230,390 L230,646" marker-end="url(#ah-mu)"/>
+<text class="sub" x="475" y="383">yes</text>
+<path class="l-mu" d="M785,390 L1060,390 L1060,436" marker-end="url(#ah-mu)"/>
+<text class="sub" x="800" y="383">no</text>
+
+<g data-part="list">
+  <rect class="frame b-vm" x="850" y="438" width="420" height="65" rx="7"/>
+  <text class="h" x="866" y="460">Fetch Debian's checksum list</text>
+  <text class="tag c-vm" x="1256" y="460">once for all new VMs</text>
+  <text class="sub" x="866" y="479">only for a new VM, so only then the internet is needed</text>
+</g>
+<path class="l-mu" d="M1060,503 L1060,523" marker-end="url(#ah-mu)"/>
 
 <g data-part="cached">
-  <path class="frame b-mu" d="M645,437 L785,477 L645,517 L505,477 z"/>
-  <text class="mid bold" x="645" y="473">Cached image</text>
-  <text class="mid bold" x="645" y="489">current?</text>
+  <path class="frame b-mu" d="M1060,525 L1200,565 L1060,605 L920,565 z"/>
+  <text class="mid bold" x="1060" y="561">Cached image</text>
+  <text class="mid bold" x="1060" y="577">current?</text>
 </g>
-<path class="l-mu" d="M785,477 L927,477" marker-end="url(#ah-mu)"/>
-<text class="sub" x="800" y="470">no</text>
+<path class="l-mu" d="M920,565 L803,565" marker-end="url(#ah-mu)"/>
+<text class="sub" x="895" y="558">no</text>
 
 <g data-part="download">
-  <rect class="frame b-vm" x="930" y="444" width="340" height="65" rx="7"/>
-  <text class="h" x="946" y="466">Download the image</text>
-  <text class="tag c-vm" x="1256" y="466">once</text>
-  <text class="sub" x="946" y="485">and verify its SHA-512 checksum</text>
+  <rect class="frame b-vm" x="520" y="533" width="280" height="65" rx="7"/>
+  <text class="h" x="536" y="555">Download the image</text>
+  <text class="tag c-vm" x="786" y="555">once</text>
+  <text class="sub" x="536" y="574">and verify its SHA-512 checksum</text>
 </g>
-<path class="l-mu" d="M1100,509 L1100,536 L648,536" marker-end="url(#ah-mu)"/>
-<path class="l-mu" d="M645,517 L645,556" marker-end="url(#ah-mu)"/>
-<text class="sub" x="617" y="533">yes</text>
-
-<g data-part="exists">
-  <path class="frame b-mu" d="M645,558 L785,598 L645,638 L505,598 z"/>
-  <text class="mid bold" x="645" y="594">4 Does the VM</text>
-  <text class="mid bold" x="645" y="610">exist?</text>
-</g>
-<path class="l-mu" d="M505,598 L230,598 L230,646" marker-end="url(#ah-mu)"/>
-<text class="sub" x="475" y="591">yes</text>
-<path class="l-mu" d="M785,598 L1060,598 L1060,646" marker-end="url(#ah-mu)"/>
-<text class="sub" x="800" y="591">no</text>
+<path class="l-mu" d="M660,598 L660,627 L1057,627" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M1060,605 L1060,646" marker-end="url(#ah-mu)"/>
+<text class="sub" x="1070" y="622">yes</text>
 
 <g data-part="build">
   <rect class="frame b-vm" x="850" y="648" width="420" height="99" rx="7"/>
@@ -167,7 +167,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 
 <g data-part="running">
   <path class="frame b-mu" d="M645,984 L785,1024 L645,1064 L505,1024 z"/>
-  <text class="mid bold" x="645" y="1020">5 Is the VM</text>
+  <text class="mid bold" x="645" y="1020">4 Is the VM</text>
   <text class="mid bold" x="645" y="1036">running?</text>
 </g>
 <path class="l-mu" d="M785,1024 L927,1024" marker-end="url(#ah-mu)"/>
@@ -185,7 +185,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 
 <g data-part="wait">
   <rect class="frame b-vm" x="480" y="1102" width="330" height="65" rx="7"/>
-  <text class="h" x="496" y="1124">6 Wait until it is ready</text>
+  <text class="h" x="496" y="1124">5 Wait until it is ready</text>
   <text class="tag c-vm" x="796" y="1124">per VM</text>
   <text class="sub" x="496" y="1143">SSH, then cloud-init, then the seed marker</text>
 </g>

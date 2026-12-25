@@ -3124,6 +3124,19 @@ session under `--tmux`, an editor and a shell.
 
 ## Not covered yet
 
+- [`provision`](virtualbox.md#provisioning) fetching Debian's image only for
+  a new VM, changed after `v0.25.0`: tested on 2026-12-25 with stand-ins for
+  the steps that download or change something, and VirtualBox's real list of
+  VMs. An existing VM alone fetched nothing; an existing one with a new one
+  fetched the image, and two new ones fetched it once. To run on VMs, before
+  the next release:
+  - `provision` of an existing, running VM and a new one in one run: the
+    image is checked once, the new VM is created, and the existing one is
+    neither changed nor restarted.
+  - `provision` of an existing VM that is off, with
+    `-e vm_image_checksum_url=https://192.0.2.1/SHA512SUMS`, an address
+    nothing answers at: the VM starts, and the tasks that download are
+    skipped.
 - Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):
   tested with stand-ins for Ansible only (`dev/test-agentbox-update.py`).
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a

@@ -17,7 +17,7 @@ level.
 
 #### Changed
 
-- `docs/virtualbox.md`, "Provisioning": the Debian image is not downloaded only once; every run compares it with Debian's list and downloads a newer one.
+- `provision` fetches Debian's checksum list and image only when a targeted VM does not exist yet. Before, every run fetched the list, and a newer image even when only existing VMs were targeted; starting one now downloads nothing. README, "Starting and stopping the VM"; `docs/virtualbox.md`, "Provisioning", which had said "downloaded once". Not run on a VM yet: `docs/release-tests.md`, "Not covered yet".
 
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
 

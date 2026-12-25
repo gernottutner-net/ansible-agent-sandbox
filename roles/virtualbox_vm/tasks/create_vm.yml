@@ -1,6 +1,8 @@
 ---
 # Create one VirtualBox VM from the shared Debian cloud image.
 #
+# main.yml has read the VM's state before: _vminfo, and _vm_exists from it.
+#
 # Runs once per targeted host; every value comes from that host's host_vars,
 # with defaults/main.yml behind them. All VBoxManage invocations use argv lists rather than shell
 # strings because the default machine folder ("VirtualBox VMs") contains a
@@ -13,17 +15,6 @@
 # before the playbook can be re-run.
 #
 # Flag spellings below are the VirtualBox 7.0 forms, verified against 7.0.26.
-
-- name: "[{{ vm_name }}] Query existing VM state"
-  ansible.builtin.command:
-    argv: [VBoxManage, showvminfo, "{{ vm_name }}", --machinereadable]
-  register: _vminfo
-  changed_when: false
-  failed_when: false
-
-- name: "[{{ vm_name }}] Record whether the VM already exists"
-  ansible.builtin.set_fact:
-    _vm_exists: "{{ _vminfo.rc == 0 }}"
 
 - name: "[{{ vm_name }}] Report skip for an existing VM"
   ansible.builtin.debug:

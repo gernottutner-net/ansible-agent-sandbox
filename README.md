@@ -702,8 +702,8 @@ ansible-playbook tutner.agent_sandbox.provision
 For a VM that exists, it skips the creation, applies the memory and CPUs
 from your variables if the VM is off (see [Tuning the VM](#tuning-the-vm)),
 starts it headless, and returns once the guest answers over SSH and cloud-init reports
-done. Its preflight and image check run too, so it needs the network for
-Debian's `SHA512SUMS`; the cached image is not downloaded again.
+done. Its preflight runs too, but nothing is downloaded: only a new VM needs
+Debian's image.
 
 Or with VirtualBox directly, then wait for the guest; the VM's name is its
 inventory name, unless `vm_name` sets another:

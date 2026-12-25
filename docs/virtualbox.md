@@ -66,7 +66,7 @@ there, and checked by the provision playbook before it touches anything:
 ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
 ```
 
-![Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before anything is created if a check fails. It fetches Debian's checksum list and downloads the image only if the cached one is not current. If the VM does not exist, it builds the disk and the seed ISO, then registers the VM; a failure there is rolled back. If the VM exists and its memory or CPUs differ from the variables, they are applied while it is off; otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.](images/provision.svg)
+![Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.](images/provision.svg)
 
 Per run, on the VirtualBox host:
 
@@ -81,10 +81,11 @@ Per run, on the VirtualBox host:
   address was changed inside it.
 - **Image:** `debian-13-generic-amd64.qcow2` is downloaded into
   `~/.cache/ansible-vbox-images/` and verified against Debian's published
-  `SHA512SUMS`. Every run fetches that list, so it needs the internet, and
-  downloads the image again only when Debian has published a newer one. The
-  image is shared by every VM and never changed by the role; an existing VM
-  has its own disk and is not affected by a newer image.
+  `SHA512SUMS`, once for all targeted VMs, and only if one of them does not
+  exist yet. The cached image is downloaded again only when Debian has
+  published a newer one. It is shared by every VM and never changed by the
+  role; an existing VM has its own disk, so starting it with `provision`
+  downloads nothing.
 - **Per VM:** the image is copied, grown with `qemu-img resize` while it is
   still qcow2, and converted to a dynamically allocated VDI, attached with
   discard on, to a SATA controller with the host I/O cache on

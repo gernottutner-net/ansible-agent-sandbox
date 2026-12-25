@@ -1,5 +1,6 @@
 ---
 # Download the Debian generic cloud image once and share it across all VMs.
+# Runs only when a targeted VM does not exist yet (main.yml).
 # The cached qcow2 is treated as immutable; per-VM copies are made in
 # create_vm.yml so resizing never mutates the cache.
 

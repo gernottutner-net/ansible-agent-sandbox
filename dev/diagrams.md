@@ -189,19 +189,20 @@ bottom of the Claude Code box at x 205.
 ### provision.svg
 
 `viewBox="0 0 1290 1230"`. A flowchart, read from top to bottom, with the
-steps numbered 1 to 6:
+steps numbered 1 to 5:
 
 | Part | x | y |
 |---|---|---|
 | The main column: steps and questions, centred on x 645 | 480–810 | 80–1218 |
-| An existing VM: its memory and CPUs | 20–450 | 598–960 |
-| A new VM: disk, seed ISO, registration, rollback | 850–1270 | 598–960 |
-| Download, start and the stops | 930–1270 | 180–1184 |
+| An existing VM: its memory and CPUs | 20–450 | 390–960 |
+| A new VM: checksum list, disk, seed ISO, registration, rollback | 850–1270 | 390–960 |
+| The image's download, for a new VM | 520–800 | 533–598 |
+| Start and the stops | 930–1270 | 180–1184 |
 
 A question is a diamond in `b-mu`, drawn as a `<path>`: the script does
 not flatten `<polygon>`. A step is a box in `b-vm`, a stop one in `b-no`,
 reached by a dashed `l-no` line. The tag says whether a step runs once for
-all targeted VMs or for each. The branches meet again at y 536, 960 and
+all targeted VMs or for each. The branches meet again at y 627, 960 and
 1080. When the order of the tasks in the role `virtualbox_vm` or in the
 playbook `wait` changes, this drawing changes too.
 
