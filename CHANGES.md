@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Added
+
+- README, "The dashboard": a screenshot, `docs/images/dashboard.png`, with made-up projects, hosts and messages.
+
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
 
 ### 2026-12-25

@@ -1136,6 +1136,10 @@ It prints a URL to open and runs until `Ctrl-C`:
 agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
 ```
 
+![The dashboard in a browser, amber on black. VM: sandbox-vm running, with its memory, disk and load. Projects: api and webshop with a session and an editor each, webshop also with a shell, with memory, CPUs and processes against their limits; docs is not running. Below: the hosts the egress rules refused, three messages between webshop and api, and the versions.](docs/images/dashboard.png)
+
+The projects, hosts and messages in the picture are made up.
+
 | Panel | What it shows |
 |---|---|
 | VM | on or off, its memory and CPUs, its snapshots; the guest's memory, disk and load |
