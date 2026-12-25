@@ -27,12 +27,6 @@ egress_proxy_address: "{{ vm_hostonly_ip }}"
 # Static host-only address, below the vboxnet0 DHCP pool (.101-.254).
 vm_hostonly_ip: "192.168.56.20"
 
-# Pinned MACs. cloud-init's network-config matches on them rather than on a
-# kernel interface name, so the static address survives any renaming.
-# VirtualBox format: 12 hex digits, no separators; unique across VMs.
-vm_nat_mac: "080027A9E521"
-vm_hostonly_mac: "080027A9E520"
-
 # ---- Repository tokens ------------------------------------------------------------
 # Per project, for the git_token playbook; see the README, "Repository tokens".
 # Names where the controller's git finds each token, never the token itself.

@@ -14,6 +14,78 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.24.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-update]
+    note: >-
+      Nothing to run on the VM. agentbox-update shows the task Ansible is at
+      while a step runs, and diffs in color, a long one in less;
+      update_check -e install_scripts=true replaces the script. This entry
+      stays listed until the next sandbox run, which changes only the stamp.
+
+  - version: "0.23.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run on the VM. New: the playbook init sets up a fresh
+      working directory, for a first or another VM; it is not needed for one
+      you have. vm_nat_mac and vm_hostonly_mac are no longer required in
+      host_vars: yours keep working, and without them, a VM created anew gets
+      MACs derived from its name. provision now refuses an address another VM
+      has. This entry stays listed until the next sandbox run, which changes
+      only the stamp.
+
+  - version: "0.22.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-update]
+    note: >-
+      Nothing to run on the VM. agentbox-update shows a summary before its
+      question; update_check -e install_scripts=true replaces the script. If
+      your working directory is a Git repository, add agentbox-update.log to
+      its .gitignore: the log holds values of your inventory. This entry
+      stays listed until the next sandbox run, which changes only the stamp.
+
+  - version: "0.21.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-update]
+    note: >-
+      Nothing to run on the VM. New for the controller: agentbox-update, an
+      update with one command; update_check -e install_scripts=true installs
+      it. It needs the policy in two files: see the README, "With one
+      command". This entry stays listed until the next sandbox run, which
+      changes only the stamp.
+
+  - version: "0.20.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run. The example policy is now in two files, the example
+      and your own values; a single group_vars/agent_sandbox.yml keeps
+      working. The README, "Moving from one file to two", says how to move.
+      This entry stays listed until the next sandbox run, which changes only
+      the stamp.
+
+  - version: "0.19.0"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      Nothing to run. The next sandbox run checks more of the inventory
+      before the role agentbox changes anything, and stops at a value it
+      refuses, such as a URL in egress_allowlist: fix what it names. This
+      entry stays listed until that run.
+
   - version: "0.18.0"
     run:
       - playbook: sandbox

@@ -72,7 +72,7 @@ text{fill:#e3e8ef}
   <text class="sub small" x="56" y="372" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">git credential fill, per project</text>
   <text class="lab" x="36" y="410" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">POLICY</text>
   <text class="m" x="36" y="430" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">group_vars/</text>
-  <text class="m" x="36" y="446" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agent_sandbox.yml</text>
+  <text class="m" x="36" y="446" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agent_sandbox/</text>
   <text class="sub small" x="36" y="464" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">allowlist, limits, image tag</text>
   <text class="lab" x="36" y="506" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">READING THE DRAWING</text>
   <text class="sub small" x="36" y="525" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">outline colour: the role</text>

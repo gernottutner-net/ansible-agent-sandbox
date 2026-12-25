@@ -10,29 +10,6 @@
           + (agentbox_peer_links | map(attribute='to') | list))
          | unique | sort }}
 
-- name: Check the links
-  ansible.builtin.assert:
-    that:
-      - item.from is defined and item.to is defined
-      - item.from is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
-      - item.to is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
-      - item.from != item.to
-    fail_msg: "Not a link between two project names: {{ item }}"
-    quiet: true
-  loop: "{{ agentbox_peer_links }}"
-
-# A link lets one session steer the other, and a YOLO session may change its
-# own harness: linked to a guarded project, it would reach past that one's.
-- name: Check that no link joins a YOLO project and a guarded one
-  ansible.builtin.assert:
-    that:
-      - (item.from in agentbox_yolo_projects) == (item.to in agentbox_yolo_projects)
-    fail_msg: >-
-      The link from {{ item.from }} to {{ item.to }} joins a YOLO project and
-      a guarded one; link two YOLO projects or two guarded ones.
-    quiet: true
-  loop: "{{ agentbox_peer_links }}"
-
 - name: Remove the peer broker when no links are set
   when: agentbox_peer_links | length == 0
   block:

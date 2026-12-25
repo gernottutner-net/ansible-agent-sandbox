@@ -16,6 +16,8 @@ on `main`; a release needs them to pass, see
   - [Skipped rules](#skipped-rules)
 - [Installing them](#installing-them)
 - [The peer broker](#the-peer-broker)
+- [The update script](#the-update-script)
+- [The init playbook](#the-init-playbook)
 - [The dashboard](#the-dashboard)
 
 ---
@@ -115,6 +117,42 @@ It ends with `ok`. They start the broker on sockets in a temporary
 directory and talk MCP to it: the handshake, the sender, links, the limits,
 a second connection and the budget. What only a real session can show is in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-1).
+
+## The update script
+
+`examples/agentbox-update` is a shell script, which neither tool reads. Its
+tests need no VM and no Ansible, only Python 3:
+
+```bash
+python3 dev/test-agentbox-update.py
+```
+
+It ends with `ok`. They run the script on a pseudo-terminal, in a temporary
+working directory, with stand-ins for the Ansible commands that log their
+calls: the order of the steps, each refusal and each question, the summary,
+the line while a step runs, the colors, long diffs in `less`, Ctrl-C, and that `50-mine.yml` is never
+written. They also check that every task name
+in the script's table of plain words is still a task of the playbook
+`sandbox`: rename a task, and its line in `words()` changes with it. What only a real VM can show is in
+[docs/release-tests.md, "The steps"](../docs/release-tests.md#the-steps).
+
+## The init playbook
+
+Both tools read `playbooks/init.yml`, but not what it writes. Its tests need
+no VM, only Python 3 and Ansible, and take less than a minute:
+
+```bash
+python3 dev/test-init.py
+```
+
+It ends with `ok`. They run the playbook in temporary directories, with and
+without a terminal: a new directory holds every file of `examples/` but the
+controller scripts; one that already holds a part of the configuration is refused
+and left as it was; the suggested sizes are those of
+`examples/host_vars/sandbox-vm.yml`, and so are the name and the address
+while they are free, with stand-ins for `VBoxManage` and `ping`; other answers arrive as Ansible reads
+them back; a wrong one is refused with nothing written. A new file in
+`examples/` fails the first test until the playbook copies it.
 
 ## The dashboard
 

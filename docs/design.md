@@ -532,9 +532,12 @@ replaces it, with the example policy's tag and version:
 ## The policy surface
 
 The roles carry defaults; the user's inventory carries the policy, in
-`group_vars/agent_sandbox.yml`. The example in
-`examples/group_vars/agent_sandbox.yml` is the policy the design was tested
-with:
+`group_vars/agent_sandbox/`: the example, never edited, in
+`00-example.yml`, and the user's own values, which win, in `50-mine.yml`, so
+that a new release's example can replace the old one. The README, "Your own
+values in a file of their own", has how. The example in
+`examples/group_vars/agent_sandbox/00-example.yml` is the policy the design
+was tested with:
 
 ```yaml
 sandbox_user: agent
@@ -580,7 +583,7 @@ Without `agentbox_peer_links`, nothing else is in play. With it,
 `agentbox_editor_*` variables do; see [The editor](#the-editor).
 `agentbox_work_tmpdir`, on by default, puts Claude Code's temp directory
 in `/work`; see [The launcher contract](#the-launcher-contract).
-`agentbox_apt_packages_extra`, commented out in the example, adds Debian
+`agentbox_apt_packages_extra`, empty in the example, adds Debian
 packages to the image's own. Empty, it leaves the rendered Containerfile
 as it was, so the tag stays; set, it is part of the recipe and takes a new
 `sandbox_image_tag`. See the README, "Software in the image".
@@ -591,18 +594,18 @@ recipe as it was. See [Packages from contrib](#packages-from-contrib).
 inventory's own list, a single value; the additive `__<ext>` variables
 planned for extensions ([Extension points](#extension-points) 1) are a
 different thing, and an extension that needs software builds an image of
-its own (point 3). `agentbox_project_packages`, commented out in the
+its own (point 3). `agentbox_project_packages`, empty in the
 example, gives a project an image of its own with packages on top of the
 session image's; empty, nothing is built and the launcher is as before.
 See [Software per project](#software-per-project).
 `agentbox_claude_status_line`, commented out in the
 example, is the status line's command, rendered into the managed
 settings; empty, they render as before. See the README, "A status line".
-`agentbox_yolo_projects`, commented out in the example, names the projects
+`agentbox_yolo_projects`, empty in the example, names the projects
 whose agent may change its own harness; empty, the launcher works as
 before and there is no second managed settings file. See
 [YOLO projects](#yolo-projects).
-`agentbox_unix_socket_projects`, commented out in the example, names the
+`agentbox_unix_socket_projects`, empty in the example, names the
 projects whose commands may create Unix sockets; empty, no project's may.
 See [Unix sockets](#unix-sockets).
 
@@ -3725,8 +3728,10 @@ decision that is revised keeps its number and says so.
     are installed only on request (`install_scripts=true`), into
     `~/.local/bin` by default, with a backup of a copy that differs: it is
     the one place the collection writes outside the VM and the working
-    directory. Going back to an older tag stays possible, so `sandbox`
-    warns about it and goes on.
+    directory. `00-example.yml` in the working directory is the
+    collection's file, not the user's policy, so `agentbox-update` may
+    replace it (29); no playbook does. Going back to an older tag stays
+    possible, so `sandbox` warns about it and goes on.
 24. **The editor is VS Code Server in a container of its own beside each
     session, opt-in by the licence** ([The editor](#the-editor)). Not
     Remote-SSH, which trusts the VM and would run the server outside every
@@ -3793,3 +3798,126 @@ decision that is revised keeps its number and says so.
     own. No terminal, so Decision 22 stands. A script in `examples/`, like
     `agentbox-remote`, not a role: nothing about it belongs on the VM
     (decided 2026-12-22).
+29. **An update with one command is a script that runs the playbooks**
+    (`examples/agentbox-update`, README,
+    [With one command](../README.md#with-one-command)). It installs the
+    collection, and a playbook cannot replace the collection it runs from.
+    So the script only puts the existing steps in order, and each stays
+    usable by hand. What needs the inventory's YAML read, the entries a new
+    example adds to a list of the user's, is in `update_check`, where an
+    update by hand shows it too. The script has no check of its own for an
+    image that needs a new tag: `sandbox --check` stops at the role's
+    assert, which compares the recipes, while the versions in
+    `meta/updates.yml` could only suggest it. Decided with it: an install
+    with one policy file is refused, not updated in part; an edited
+    `00-example.yml` is shown against the installed release's copy, and
+    replaced only after a yes; a playbook other than `sandbox` is named,
+    never run, since `provision` takes effect only on a VM that is off; the
+    snapshot is optional, because it ends every session. Issue #54 (decided
+    2026-12-23). Tried the same day on a new VM set up with v0.20.0, with a
+    made-up release that changed the image recipe and the example: the run
+    with `--snapshot` named the three values `50-mine.yml` hid and stopped
+    at the check; files, images and stamp on the VM were as before, also
+    after a no to the last question. With a new tag the same command built
+    the image and ended with "Up to date". The way back it had printed
+    restored the VM and the example.
+30. **`agentbox-update` shows a summary, and Ansible's output goes to a
+    log** (README, [With one command](../README.md#with-one-command)). The
+    first update of a real install printed several hundred lines before its
+    question, and what the answer depends on was somewhere in them.
+    `update_check` writes its findings to a file when asked to
+    (`findings_file`), one per line, so the script does not depend on the
+    wording of its report. What `sandbox` would change has no such source:
+    the script reads the task names and results from the output of
+    `sandbox --check --diff`, for which it sets Ansible's default output
+    format itself, and puts them in plain words from a table. A task not in
+    the table is shown by its own name, since the installed script may be
+    older than the release it installs. `--check` builds no image; that one
+    will be built shows in the check of its recipe being skipped. With
+    several VMs whose image tags differ, Ansible prints one VM's image name
+    for all, so the summary says "a new session image", without the tag.
+    Decided with it: one log, in the working directory, for the last run
+    only, readable only by its owner, since `--diff` prints values of the
+    inventory; the diff on request, as a third answer; one summary for each
+    VM; and another playbook that is needed first is named in the question,
+    which can still be answered with yes, since the stamp does not show that
+    `provision` has run. Issue #55 (decided 2026-12-23). Tried the same day
+    against a VM with a made-up release, up to the question and answered with
+    no: the summary matched Ansible's output with nothing but the stamp to
+    change, with a new image tag, and at a project image that needed a new
+    tag. An update applied to the end ran in the
+    [release test of v0.22.0](release-tests.md#upgrade-from-v0210-with-agentbox-update).
+31. **A fresh working directory is set up by a playbook, `init`** (README,
+    [Configure](../README.md#configure)), not by a script as `agentbox-update`
+    is. The reason for a script there, that a playbook cannot replace the
+    collection it runs from, does not apply here, and a new user has no script
+    on the `PATH` yet, while a playbook runs by its name right after the
+    install, with no inventory. Decided with it: it asks for the VM's name,
+    address and size, suggesting a free name and address (33), and `-e`
+    answers in advance; there are no MACs to set,
+    since the role derives them from the VM's name (32); it refuses a directory that holds
+    any part of the configuration, before the first question, instead of
+    filling in what is missing; it does not create the SSH key, which stays in
+    `~/.ssh` and is made by hand (a key in the working directory is issue #4);
+    it does not run `git init`, but the `.gitignore` it writes also leaves out
+    the example's backups and `state/`. Issue #56 (decided 2026-12-23). Its
+    tests are in [dev/linting.md](../dev/linting.md#the-init-playbook). Tried
+    the same day, from the uncommitted tree: a directory made with a name, an
+    address and sizes of its own given with `-e`, then only the steps it
+    printed, with no file edited. `provision` and `sandbox` went through, the
+    second run of each was `changed=0`, and the README's
+    [checks](../README.md#check-the-sandbox) gave what they should.
+32. **The VM's MACs are derived from its name,** as role defaults: VirtualBox's
+    prefix `080027` and six hex digits of a hash. Before, every VM needed two
+    MACs in its `host_vars`, and a copy of the example with another name kept
+    the example's, which breaks the host-only network with two such VMs.
+    They stay pinned, as cloud-init's match needs it, and a rebuilt VM gets
+    the same ones; MACs VirtualBox generates would have to be read back
+    before the seed is built, and change with a rebuild. VirtualBox names are
+    unique on a host, and two names getting the same digits is improbable;
+    the preflight still compares the VMs of one run. MACs in `host_vars` win,
+    and an existing VM keeps what it was created with, since they are read
+    only at its creation. Issue #56 (decided 2026-12-23). On the VM of 31, both
+    NICs had the derived MACs, and the host-only one its static address.
+33. **The address stays static, and the collection finds a free one.** Squid
+    listens on it, and the egress rule and the containers' proxy setting name
+    it, so an address from VirtualBox's DHCP server could cut sessions off
+    when it changes; and that server registers no names, so the VM would not
+    be found by its host name either. `init` suggests the first free address
+    from the example's on, and a free name; `provision` refuses to create a VM
+    with an address another one has, and to start one while something answers
+    at its address. VirtualBox does not know a guest's static address, but
+    the seed ISO, which stays attached, holds the `network-config`: it is
+    read from there (`roles/virtualbox_vm/files/vm-addresses.py`), also for a
+    VM that is off or older than this, so nothing has to be recorded. `init`
+    only says that a name or an address is taken, since a directory for an
+    existing VM may be what is wanted. Not noticed: a VM that is off and was
+    not made by this collection, or whose address was changed inside it.
+    Issue #56 (decided 2026-12-23). Tried the same day, from the uncommitted
+    tree: with a VM that was off, `provision` refused its address to a new
+    VM and created nothing, and `init` suggested the next one, with which the
+    new VM came up; shut down, `provision` started it again, and a run beside
+    the running VM was `changed=0`. The refusal of an address that answers
+    was tried in the
+    [release test of v0.23.0](release-tests.md#the-init-playbook-and-the-vms-address),
+    which also found a case it can miss.
+34. **`agentbox-update` shows the task Ansible is at, not a progress bar or its
+    last lines of output** (README, [With one command](../README.md#with-one-command)).
+    With Ansible's output in the log (30), a step of a minute or more looked
+    as if it hung. The build of an image is one task, during which a bar
+    would stand still, and Ansible prints a task's output only when the task
+    ends, so its last lines would stand still too. The time, redrawn every
+    second, shows that the script is alive. Decided with it: Ansible stays in
+    the foreground, and only the line is drawn by a process beside it, so
+    Ctrl-C and the way back work as before; the number of tasks to expect is
+    shown only for the last `sandbox` run, counted in the check before it; the
+    log stays without colors, since the summary is read from it, and the
+    script adds them on the screen; no line and no colors when the output is
+    not a terminal, and no colors with `NO_COLOR`. A diff longer than the screen
+    opens in `less`: `q` leads back to the question, and Ctrl-C there does not
+    end the script; without `less` it is printed. When `sandbox` would change
+    nothing, there is no question: a yes would change nothing either. Issue #57 (decided 2026-12-24). Tested
+    on a pseudo-terminal, with stand-ins for Ansible, and the colors and the
+    count on the log of the release test of v0.23.0, where the check and the
+    `sandbox` run after it had 131 tasks each; then on a VM, in the
+    [release test of v0.24.0](release-tests.md#upgrade-from-v0230-with-agentbox-update).

@@ -7,6 +7,22 @@
 # policy stays accept, so root, sshd, `ansible` and Squid (user proxy) are not
 # affected. Everything is validated before it is loaded.
 
+# Written to Squid's list as it is. Also in roles/agentbox, which can run
+# without this role.
+- name: Check egress_allowlist
+  ansible.builtin.assert:
+    that:
+      - egress_allowlist is sequence
+      - egress_allowlist is not string
+      - egress_allowlist is not mapping
+      - egress_allowlist | reject('string') | list | length == 0
+      - egress_allowlist | reject('match', '^[.]?[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*$') | list | length == 0
+    fail_msg: >-
+      egress_allowlist must be a list of host names, with a leading dot for a
+      domain and its subdomains, and no scheme, port or path; got
+      {{ egress_allowlist }}.
+    quiet: true
+
 - name: Assert the proxy address is one of this host's own
   ansible.builtin.assert:
     that:

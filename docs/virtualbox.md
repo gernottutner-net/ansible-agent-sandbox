@@ -68,10 +68,15 @@ ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
 
 Per run, on the VirtualBox host:
 
-- **Preflight:** every targeted VM names its MACs, its host-only address and
-  its key; `VBoxManage`, `qemu-img` and `cloud-localds` exist; `vboxdrv` is
-  loaded; the host-only interface exists; MACs are unique; KVM is not
-  holding virtualization.
+- **Preflight:** every targeted VM names its host-only address and its key;
+  `VBoxManage`, `qemu-img` and `cloud-localds` exist; `vboxdrv` is loaded;
+  the host-only interface exists; MACs and addresses are unique among the
+  targeted VMs; KVM is not holding virtualization.
+- **Address:** a VM is not created with the address of another VM in
+  VirtualBox, on or off, read from that VM's seed ISO; and a VM that is not
+  running is not started while something answers a ping at its address. Not
+  noticed: a VM that is off and was not made by this collection, or whose
+  address was changed inside it.
 - **Image:** `debian-13-generic-amd64.qcow2` is downloaded once into
   `~/.cache/ansible-vbox-images/`, verified against Debian's published
   `SHA512SUMS`. It is shared by every VM and treated as immutable.
@@ -123,8 +128,10 @@ over SSH. A restored guest has been seeded already.
 ## Adding a VM
 
 Add it to `agent_sandbox` in `inventory.yml`, and give it a host_vars file
-like `examples/host_vars/sandbox-vm.yml` with its own `vm_hostonly_ip`, MACs
-(12 hex digits, no separators, unique across VMs) and key. Anything left out
+like `examples/host_vars/sandbox-vm.yml` with its own `vm_hostonly_ip` and
+key. Its MACs are derived from its name; set `vm_nat_mac` and
+`vm_hostonly_mac` (12 hex digits, no separators) only to choose your own,
+unique across VMs. Anything left out
 falls back to `roles/virtualbox_vm/defaults/main.yml`: 6 GB RAM, 4 CPUs, a
 40 GB disk. Then:
 
@@ -504,8 +511,8 @@ sudo cloud-init status --long
 ip -br addr
 ```
 
-Most likely a MAC in host_vars that does not match, or one shared with
-another VM.
+Most likely a MAC shared with another VM, or one set in host_vars that does
+not match the VM's.
 
 **Re-create fails with a UUID-already-registered error.** Stale media,
 for example from a `destroy` that stopped partway:

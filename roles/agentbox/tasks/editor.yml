@@ -44,16 +44,6 @@
 - name: Install the editor when the licence is accepted
   when: _agentbox_editor_on
   block:
-    - name: Check the pinned server build
-      ansible.builtin.assert:
-        that:
-          - agentbox_editor_vscode_commit is match('^[0-9a-f]{40}$')
-          - agentbox_editor_vscode_sha256 is match('^[0-9a-f]{64}$')
-        fail_msg: >-
-          agentbox_editor_vscode_commit must be a 40-digit and
-          agentbox_editor_vscode_sha256 a 64-digit lowercase hex string.
-        quiet: true
-
     # ---- access: the group and the socket directory ------------------------------
 
     # Not the play's become user: the account that connects, which is the one

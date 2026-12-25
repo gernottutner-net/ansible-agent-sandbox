@@ -5,17 +5,149 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- `init` names `agentbox-web` in its next steps, beside the other two controller scripts, and leaves it out of the working directory, as it does them. README, "Configure" and "Create the VM and the sandbox", and `docs/release-tests.md`, "Before", say three scripts.
+
 ### 2026-12-22
 
 #### Added
 
 - `examples/agentbox-web`, a read-only dashboard for the controller, issue #52: the VM and its snapshots, the projects with their containers against their limits, what Squid and nftables refused, the Agent Intercom and the versions, on one page at `127.0.0.1`. Python's standard library only; nothing is installed on the VM. It carries its font, IBM Plex Mono, under the SIL Open Font License 1.1. README, "The dashboard", new; `docs/design.md`, "The dashboard", with what was tried on the maintainer's working VM and what is open; a check in `docs/release-tests.md`, "The steps". **Action needed on an existing install:** none; to get it, `update_check -e install_scripts=true`.
 - `dev/test-agentbox-web.py`, its tests, with no VM; `dev/linting.md` says how to run them.
-- `docs/design.md`, "Possible features": "SSH from a session", issue #51. Why a session reaches no host over SSH, the stock `CONNECT !SSL_ports` deny included; three ways, none tried: a tunnel through Squid, an ssh-agent socket, SSH outside the sandbox; what is open and what done would mean.
 
 #### Decisions
 
 - The dashboard is read-only and runs on the controller, not on the VM: `docs/design.md`, "Decisions" 28.
+
+## [0.24.0] - 2026-12-24 — agentbox-update shows its progress
+
+### 2026-12-24
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.24.0`, on `08d2ef2` with the entry below. The upgrade from `v0.23.0` with `agentbox-update`, also started with the script of `v0.23.0`; steps 1 to 9. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.24.0, with nothing to run and the changed controller script `agentbox-update`.
+- `agentbox-update` opens a diff that is longer than the screen in `less`, which stops at each page; `q` leads back to the question.
+- `agentbox-update` shows that a step is alive: a line below it with the time and the task Ansible is at, for the last `sandbox` run also about how many there are, and at the end how long the step took. Only on a terminal; the log is as before. README, "With one command". **Action needed on an existing install:** replace the script, `update_check -e install_scripts=true`.
+- `agentbox-update` shows diffs in color, the one of an edited example and the one `d` shows. `NO_COLOR=1` turns that off.
+
+#### Changed
+
+- `agentbox-update` no longer asks when `sandbox` would change nothing, as in a second run for the same release: it says so and ends.
+
+#### Decisions
+
+- The task Ansible is at, not a progress bar or its last lines of output: `docs/design.md`, "Decisions" 34.
+
+## [0.23.0] - 2026-12-24 — A guided start with init
+
+### 2026-12-24
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.23.0`, on `82da82d`. Steps 1 to 9 on a VM set up with `init`, the refused addresses, the VM's disk, and the upgrade from `v0.22.0`. Two observations: `provision` can miss an address another machine took over moments before, and Claude could not write `.git/config`, issue #48.
+
+### 2026-12-23
+
+#### Added
+
+- `meta/updates.yml`: the entry for 0.23.0, with nothing to run.
+- The playbook `init`, issue #56: `ansible-playbook tutner.agent_sandbox.init -e dir=~/sandbox` sets up a fresh working directory from `examples/`, without the two scripts, and ends with the next steps. It asks for the VM's name, address, memory, CPUs and disk size; the name and the address it suggests are free, the sizes are the example's; `-e` answers in advance. It never overwrites a file: a directory that already holds a part of the configuration is refused before the first question. It creates no SSH key and no Git repository, and does not install the two scripts: the next steps have the command for that, and the entry for `~/.ssh/config` that `agentbox-remote` needs. README, "Create the VM and the sandbox", has both too. Copying `examples/` by hand keeps working. README, "Configure", starts with it. Tried with a new VM, no file edited: `docs/design.md`, "Decisions" 31. **Action needed on an existing install:** none.
+- `provision` refuses to create a VM with an address another VM in VirtualBox has, also one that is off, and to start a VM while something answers at its address. The addresses are read from the VMs' seed ISOs, so existing VMs are known too. Two VMs in one run with the same address are refused as well. **Action needed on an existing install:** none.
+- `dev/test-init.py`: the playbook's tests; `dev/linting.md`, "The init playbook", new.
+
+#### Changed
+
+- The VM's two MACs are derived from its name: `vm_nat_mac` and `vm_hostonly_mac` are now role defaults, no longer required in `host_vars`, and gone from the example. A second VM needs only a name and an address of its own. MACs you set still win, and an existing VM keeps what it was created with. **Action needed on an existing install:** none.
+- `examples/.gitignore` also leaves out the backups of `00-example.yml` and `state/`, the record of the VM's snapshot baseline. An existing working directory that is a Git repository needs the lines added by hand, if you want them.
+- `docs/release-tests.md`, "Before": the working directory of a release test is made with `init`.
+
+#### Decisions
+
+- A fresh working directory is set up by a playbook, not a script: `docs/design.md`, "Decisions" 31.
+- The MACs come from the VM's name, not from `host_vars` and not from VirtualBox: `docs/design.md`, "Decisions" 32.
+- The VM's address stays static, and is not left to VirtualBox's DHCP server: `docs/design.md`, "Decisions" 33.
+
+## [0.22.0] - 2026-12-23 — agentbox-update gives a summary
+
+### 2026-12-23
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.22.0`, on `c087487` with the entry below. The upgrade from `v0.21.0` with `agentbox-update`, with its summary compared with Ansible's log, and also started with the script of `v0.21.0`; steps 1 to 9. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.22.0, with nothing to run and the changed controller script `agentbox-update`.
+- `examples/.gitignore`, for a working directory that is a Git repository: it leaves out `agentbox-update.log` and `ansible.log`, which hold values of the inventory. README, "Configure". An existing working directory needs the lines added by hand.
+- `update_check -e findings_file=<path>` also writes its findings to a file, for a script; `old_example` names the file to compare the new example with. Run without them, it reports as before.
+
+#### Changed
+
+- `agentbox-update` shows a summary before its question, issue #55: the playbooks needed first, what your own values hide, and what `sandbox` would change, in plain words, for each VM. Ansible's full output goes to `agentbox-update.log` in the working directory, readable only by you, and to the screen when a step fails. The question is now `[y/N/d]`: `d` shows the diff and asks again. It names a playbook that should run first. A stop at an image that needs a new tag ends with the same summary, and names the value to change. A second run after such a stop still names what your own values hide. README, "With one command". **Action needed on an existing install:** `update_check -e install_scripts=true` replaces the script; add `agentbox-update.log` to `.gitignore` if your working directory is a Git repository.
+- README, "With one command": says how to get the script the first time: install the collection by hand once, then the script from it, then let the script do the rest.
+- README, "With one command": says in a sentence of its own that the VM must be running, with a link to how to start it. Before, it was half a sentence that was easy to miss.
+
+#### Decisions
+
+- `agentbox-update` reads what `sandbox` would change from Ansible's output, and what an update needs from a file `update_check` writes: `docs/design.md`, "Decisions" 30.
+
+## [0.21.0] - 2026-12-23 — Update with one command
+
+### 2026-12-23
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.21.0`, on `b916369`. Steps 1 to 9; the upgrade from `v0.20.0` with `agentbox-update`: an edited example, a stop at a project image that needed a new tag, the update with a session open, and the way back. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.21.0, with nothing to run and the new controller script `agentbox-update`.
+- `examples/agentbox-update`, issue #54: an update with one command, `agentbox-update vX.Y.Z [--snapshot]`, from the working directory. It installs the release, shows `update_check`'s report, replaces `00-example.yml` with the new one and keeps a backup, shows `sandbox --check --diff`, asks, runs `sandbox`, and ends with `update_check` and the way back. It never writes `50-mine.yml`, refuses an install with one policy file, asks before it replaces an example that was edited, and stops before the VM changes when the image needs a new tag. README, "With one command", new. Tried on a VM with a made-up release: `docs/design.md`, "Decisions" 29. **Action needed on an existing install:** none; `update_check -e install_scripts=true` installs the script.
+- `update_check` names what your own values hide of the new example: the entries it adds to a list or mapping you replace, and a single value it changes that you override.
+- `dev/test-agentbox-update.py`: the script's tests, with stand-ins for Ansible; `dev/linting.md`, "The update script", new.
+
+#### Changed
+
+- README, "The launcher": says outright that each session is a fresh container, and that only the project directory and Claude Code's state for that project survive it. The old sentence could be read as if the state were lost too.
+
+#### Decisions
+
+- An update with one command is a script that runs the existing playbooks, not a playbook of its own: `docs/design.md`, "Decisions" 29.
+
+### 2026-12-22
+
+#### Changed
+
+- README, "Updating the collection": what it means when `update_check` lists releases without a line "To apply", as after an update from `v0.19.0` to `v0.20.0`: they need no run, and stay listed until the next `sandbox` run.
+
+## [0.20.0] - 2026-12-22 — group_vars in two files: example & mine
+
+### 2026-12-22
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.20.0`, on `123500b`. Steps 1 to 9, with the example policy in two files; the upgrade test from `v0.19.0`, with the README's move from one file to two: the same values before and after, and `sandbox` changed the stamp and nothing else. No findings, one observation: Claude could not write `.git/config`, issue #48.
+- `meta/updates.yml`: the entry for 0.20.0, with nothing to run.
+
+#### Changed
+
+- The example policy is in two files, issue #53: `examples/group_vars/agent_sandbox/00-example.yml`, before `examples/group_vars/agent_sandbox.yml`, is never edited, and `50-mine.yml` beside it holds your own values, which win. An update of the collection then replaces the example, and `diff` shows what is new in it. `update_check` reads the example from its new place. README, "Your own values in a file of their own" and "Moving from one file to two", new, with the move tried on the maintainer's deployment; the other sections, `docs/design.md` and the architecture diagram name the new files. **Action needed on an existing install:** none; one file keeps working, and the README says how to move.
+- `dev/releasing.md`, "Announcing": the template puts "sacVB" with the version and the release name on a line of its own, then what changed, and the README's title after it. Before, all of it was one line, with the title first.
+
+## [0.19.0] - 2026-12-22 — Inventory checked first
+
+### 2026-12-22
+
+#### Added
+
+- `docs/release-tests.md`: the release test of `v0.19.0`, on `608e107`. Steps 1 to 9; the upgrade test from `v0.18.0`, where `sandbox` changed the stamp and nothing else; the first check of a refused inventory, six inventories, each refused with `changed=0`. Two observations, none a finding: a refused inventory no longer changes anything in the role `agentbox`, and Claude could not write `.git/config` this time, issue #48.
+- `meta/updates.yml`: the entry for 0.19.0, with nothing to run.
+- `docs/release-tests.md`: the check of a refused inventory, in "The steps".
+- The role `agentbox` checks more of the inventory: `agentbox_sandbox_allow_write` holds only paths that start with `/` or `~/`; `egress_allowlist` only host names, with no scheme, port or path, in the role `egress_proxy` too; `agentbox_apt_packages` and `agentbox_apt_packages_extra` only names of Debian packages; `agentbox_peer_budget` and `agentbox_peer_max_bytes` are whole numbers above 0; and a list or mapping with a header but no items is refused with a message that says what to write. Found with links whose own line, `agentbox_peer_links:`, was still commented out: they became entries of `agentbox_sandbox_allow_write`, which Claude Code ignored with a warning at the start of a session. **Action needed on an existing install:** none, unless a run names a value it now refuses.
+- `docs/design.md`, "Possible features": "SSH from a session", issue #51. Why a session reaches no host over SSH, the stock `CONNECT !SSL_ports` deny included; three ways, none tried: a tunnel through Squid, an ssh-agent socket, SSH outside the sandbox; what is open and what done would mean.
+
+#### Changed
+
+- The checks of the inventory in the role `agentbox` run first, from `tasks/check_inventory.yml`, before the role changes anything. Before, those of links, YOLO projects and Unix socket projects ran late, and a refused configuration could be applied in part, as the release test of `v0.18.0` observed. In a full `sandbox` run, `podman` and `egress_proxy` are still applied before them.
+- `examples/group_vars/agent_sandbox.yml`: `agentbox_apt_packages_extra`, `agentbox_project_packages`, `agentbox_peer_links`, `agentbox_yolo_projects` and `agentbox_unix_socket_projects` are set to `[]` or `{}` instead of commented out, so that uncommenting only their items is a syntax error. Before, the items went to the list above: a project meant for Unix sockets would have become a YOLO project. `agentbox_peer_budget` stands before the links, no longer where the next link is added.
 
 ### 2026-12-21
 
