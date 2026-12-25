@@ -2424,6 +2424,10 @@ under `--tmux`, an editor and a shell:
 - **Many projects or containers at once:** the probe's cost was measured
   with up to six containers, in two projects.
 - **Browsers other than Chromium.**
+- **Showing that a newer release is available**, with the command to copy.
+  It would be the dashboard's first request to the internet. Issue #58.
+- **Unsaved work and the temp directory of each project:** what a snapshot
+  restore would lose, and what fills the disk. Issue #6.
 - **Actions**, such as stopping a session or taking a snapshot. Starting a
   session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address

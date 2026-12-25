@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "The dashboard", "What is open": showing a newer release, issue #58; unsaved work and the temp directory of each project, issue #6.
 - README, "The dashboard": a screenshot, `docs/images/dashboard.png`, with made-up projects, hosts and messages.
 
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
