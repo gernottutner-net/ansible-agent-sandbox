@@ -2407,12 +2407,22 @@ from the working tree:
 | The page in its final style, opened by the maintainer, with an editor, a shell and a session under `--tmux` | works, each shown |
 | Chromium, 1240 and 500 px wide, with an `<img onerror>` as a host's name in stand-in data | shown as text, nothing in the console |
 
+On the same VM on 2026-12-25, `v0.24.0`, the script run from the branch
+with `main` merged into it, with two linked projects, each with a session
+under `--tmux`, an editor and a shell:
+
+| Test | Result |
+|---|---|
+| A message with `<b>` in it from one session to the other, and its answer | both on the page, as the maintainer saw it |
+| The Intercom panel's data beside the broker's journal | the same 18 events, in the same order, with the same texts |
+| The six containers, beside `agentbox --list` and `podman stats` | each with its kind and its project; the limits the same, the use close to it, read moments apart |
+| The probe's cost with six containers | 2.7 % of one CPU over 45 s, the commands it runs included; 16 MB |
+| `SIGINT` to the script | the probe still there after 3 s, gone at the next look |
+
 ### What is open
 
-- **The Intercom panel with a real broker** and two linked sessions:
-  stand-in data only.
-- **Many projects or containers at once:** the probe's cost with more than
-  one was not measured.
+- **Many projects or containers at once:** the probe's cost was measured
+  with up to six containers, in two projects.
 - **Browsers other than Chromium.**
 - **Actions**, such as stopping a session or taking a snapshot. Starting a
   session would need a launcher change, since `--tmux` wants a terminal.

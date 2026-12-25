@@ -7,6 +7,10 @@ level.
 
 ### 2026-12-25
 
+#### Added
+
+- `docs/design.md`, "The dashboard", "What was tested": the Agent Intercom panel with a real broker and two linked sessions, and the probe's cost with six containers. Both leave "What is open", except for more than six containers.
+
 #### Changed
 
 - `init` names `agentbox-web` in its next steps, beside the other two controller scripts, and leaves it out of the working directory, as it does them. README, "Configure" and "Create the VM and the sandbox", and `docs/release-tests.md`, "Before", say three scripts.
