@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "Possible features": updates of the VM and its images, issue #59.
 - `docs/design.md`, "The dashboard", "What is open": showing a newer release, issue #58; unsaved work and the temp directory of each project, issue #6.
 - README, "The dashboard": a screenshot, `docs/images/dashboard.png`, with made-up projects, hosts and messages.
 

@@ -101,6 +101,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
   - [SSH from a session](#ssh-from-a-session)
+  - [Updates of the VM and its images](#updates-of-the-vm-and-its-images)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -3365,6 +3366,24 @@ Issue #51.
 Squid, logged there; a host not listed refused with a 403; a direct
 connection to port 22 still rejected by nftables; the key or the socket
 unreadable from `/work` and the transcript; the release tests covering it.
+
+### Updates of the VM and its images
+
+Issue #59; it would change the core.
+
+- **What exists.** On a VM with Debian 13, `unattended-upgrades` installs
+  Debian's updates daily, the kernel included, without a reboot (seen on
+  2026-12-25). No role installs or checks it. Claude Code and VS Code
+  Server are pinned, and change with a new image tag.
+- **What is missing.** A role that sees to `unattended-upgrades`, and a
+  way to renew Debian's packages and Node in the images: the build keeps a
+  base image it already has (`--pull=missing`), and Podman reuses cached
+  layers.
+- **What would settle it.** Whether every new tag builds without the cache
+  and on the current base image, and whether the VM installs all of Debian
+  stable's updates or security updates only. That a new Claude Code version
+  alone leaves the Debian and Node layers as they were is expected, not
+  tested.
 
 ---
 
