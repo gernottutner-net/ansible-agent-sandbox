@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.25.0`, on `04999a5`. Steps 1 to 9, and the first check of the dashboard on a new VM. No findings, one observation: Claude could not write `.git/config`, issue #48.
 - `meta/updates.yml`: the entry for 0.25.0, with nothing to run and the new controller script `agentbox-web`.
 - `docs/design.md`, "The dashboard", "What was tested": the Agent Intercom panel with a real broker and two linked sessions, and the probe's cost with six containers. Both leave "What is open", except for more than six containers.
 

@@ -2327,8 +2327,8 @@ tried with LibreOffice 7.3 under `bubblewrap`.
 `examples/agentbox-web` shows the state of the sandbox on one page:
 the VM, the projects and their containers, what the egress rules refused,
 the [Agent Intercom](#agent-intercom) and the versions. Read-only, on the
-controller, optional ([Decisions](#decisions) 28). Issue #52. Not
-release-tested yet.
+controller, optional ([Decisions](#decisions) 28). Issue #52.
+[Release test of v0.25.0](release-tests.md#the-dashboard-in-v0250).
 
 ### The pieces
 

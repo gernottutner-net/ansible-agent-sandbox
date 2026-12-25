@@ -158,6 +158,10 @@ led to.
   - [Upgrade from v0.23.0 with agentbox-update](#upgrade-from-v0230-with-agentbox-update)
   - [Steps 1 to 9 for v0.24.0](#steps-1-to-9-for-v0240)
   - [Observations of v0.24.0](#observations-of-v0240)
+- [The release test of v0.25.0](#the-release-test-of-v0250)
+  - [Steps 1 to 9 for v0.25.0](#steps-1-to-9-for-v0250)
+  - [The dashboard in v0.25.0](#the-dashboard-in-v0250)
+  - [Observations of v0.25.0](#observations-of-v0250)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -3062,6 +3066,62 @@ After the upgrade test, on a second new `rt-vm`, set up with `init` as for
    [v0.23.0](#observations-of-v0230) 2: `Device or resource busy`. See "Not
    covered yet". Issue #48.
 
+## The release test of v0.25.0
+
+On 2026-12-25, before `v0.25.0` was tagged, on `04999a5`. Claude Code 2.1.336,
+as in `v0.24.0`. No role changes; new is `agentbox-web`, and the playbook
+`init` names it. So steps 1 to 9, and the check of the dashboard. The upgrade
+test, the known-unknowns session, the checks of the launcher, the managed
+settings, YOLO projects, Unix sockets, the editor and a refused inventory, and
+the linked sessions' table did not run. `dev/test-agentbox-web.py`,
+`dev/test-init.py`, `dev/test-agentbox-update.py` and
+`dev/test-peer-broker.py` ended with `ok`, `ansible-lint` and `yamllint`
+passed, and every playbook passed `--syntax-check`. The release's tree was
+installed as for [v0.21.0](#the-release-test-of-v0210), with `galaxy.yml` at
+0.25.0 in that copy only. `rt-vm` had 4 GB, with no other VM running.
+
+### Steps 1 to 9 for v0.25.0
+
+On a new `rt-vm`, set up with `init`: `diff -r` against `examples/` showed only
+the three scripts missing, and the name, the address and the memory given. The
+check of the dashboard ran between steps 4 and 5, so from step 5 on, the
+inventory had its settings.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 13 s |
+| 2 | `sandbox`, first run | `changed=35`, in 3 min 29 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects: `2147483648`; the package lists; `HTTP/1.1 403 Forbidden`; `Connection refused`; no output, exit 2; uid 1000 (dev), `2147483648`, `256`, `150000 100000`, 2.1.336. `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | `git_token` `changed=2` for each project, no token prefix in either log. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the credential settings only from `/etc/gitconfig`, a plain URL in the repository's config, no `~/.git-credentials`; the token mounted read-only; gone after the session. With a new one, the session behind `ssh -tt`: container and token gone within 1 s of `kill -9` on the `ssh` client. **`permanent`, with Claude** (`agentbox --auto --no-editor gh-p -p …`, after the maintainer's login): clone, a branch, commit, `git push -u` and the branch's deletion, all exit 0; the upstream not written ([observation 1](#observations-of-v0250)). The token's value in no file under `~/projects` or `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. `remove` `changed=0` for `gh-s`, whose tokens the sessions had used up, and `changed=1` for `gh-p`; the three directories left empty, after the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### The dashboard in v0.25.0
+
+With the editor on and two linked YOLO projects, each with `bash` as the
+session under `--tmux`, an editor and a shell.
+
+| Check | Result |
+|---|---|
+| `update_check -e install_scripts=true`, into a directory of its own | the three scripts installed, identical to the release's |
+| The projects, beside `agentbox --list` and `podman stats` | the same marks and containers; the same numbers of processes, the memory the same but for rounding |
+| A refused `curl` to `example.com` from a session | the count from 3 to 4, as in Squid's log |
+| A connection past Squid, to `1.1.1.1:443` | refused; the count from 11 to 12 |
+| A message each way between the linked projects | both on the page, `<b>` as text. Sent by a test client on the broker's sockets, not by Claude; with Claude in both sessions: [docs/design.md, "What was tested"](design.md#what-was-tested-8) |
+| The page in headless Chromium | shows the projects, the refused host and both messages |
+| The data without the token | 401 |
+| `SIGINT` to the script | no probe left on the VM |
+| The VM off | the page's data says `poweroff`; no `ssh` |
+
+### Observations of v0.25.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.24.0](#observations-of-v0240) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+
 ## Not covered yet
 
 - Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):
@@ -3174,8 +3234,9 @@ After the upgrade test, on a second new `rt-vm`, set up with `init` as for
   [`v0.20.0`](#observations-of-v0200),
   [`v0.21.0`](#observations-of-v0210),
   [`v0.22.0`](#observations-of-v0220),
-  [`v0.23.0`](#observations-of-v0230) and
-  [`v0.24.0`](#observations-of-v0240):
+  [`v0.23.0`](#observations-of-v0230),
+  [`v0.24.0`](#observations-of-v0240) and
+  [`v0.25.0`](#observations-of-v0250):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,
