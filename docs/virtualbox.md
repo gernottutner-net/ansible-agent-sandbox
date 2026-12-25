@@ -77,9 +77,12 @@ Per run, on the VirtualBox host:
   running is not started while something answers a ping at its address. Not
   noticed: a VM that is off and was not made by this collection, or whose
   address was changed inside it.
-- **Image:** `debian-13-generic-amd64.qcow2` is downloaded once into
-  `~/.cache/ansible-vbox-images/`, verified against Debian's published
-  `SHA512SUMS`. It is shared by every VM and treated as immutable.
+- **Image:** `debian-13-generic-amd64.qcow2` is downloaded into
+  `~/.cache/ansible-vbox-images/` and verified against Debian's published
+  `SHA512SUMS`. Every run fetches that list, so it needs the internet, and
+  downloads the image again only when Debian has published a newer one. The
+  image is shared by every VM and never changed by the role; an existing VM
+  has its own disk and is not affected by a newer image.
 - **Per VM:** the image is copied, grown with `qemu-img resize` while it is
   still qcow2, and converted to a dynamically allocated VDI, attached with
   discard on, to a SATA controller with the host I/O cache on

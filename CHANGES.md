@@ -9,9 +9,14 @@ level.
 
 #### Added
 
+- README, "The playbooks": a table of all eight, what each does and when to run it.
 - `docs/design.md`, "Possible features": updates of the VM and its images, issue #59.
 - `docs/design.md`, "The dashboard", "What is open": showing a newer release, issue #58; unsaved work and the temp directory of each project, issue #6.
 - README, "The dashboard": a screenshot, `docs/images/dashboard.png`, with made-up projects, hosts and messages.
+
+#### Changed
+
+- `docs/virtualbox.md`, "Provisioning": the Debian image is not downloaded only once; every run compares it with Debian's list and downloads a newer one.
 
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
 
