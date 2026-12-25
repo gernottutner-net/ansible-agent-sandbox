@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/virtualbox.md`, "Provisioning": a flowchart of the playbook `provision`, `docs/images/provision.svg`; its layout in `dev/diagrams.md`.
 - README, "The playbooks": a table of all eight, what each does and when to run it.
 - `docs/design.md`, "Possible features": updates of the VM and its images, issue #59.
 - `docs/design.md`, "The dashboard", "What is open": showing a newer release, issue #58; unsaved work and the temp directory of each project, issue #6.

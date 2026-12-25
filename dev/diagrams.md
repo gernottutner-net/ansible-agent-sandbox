@@ -1,8 +1,8 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are three, all shown in
-`docs/design.md`:
+without breaking them in some viewers. There are four, the first three
+shown in `docs/design.md`, the last in `docs/virtualbox.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
   contained.
@@ -12,6 +12,8 @@ without breaking them in some viewers. There are three, all shown in
 - `docs/images/agent-tools.svg`, under "Tools the agent writes for
   itself": the planned wrapper that runs a status line or hook the agent
   wrote in a sandbox of its own.
+- `docs/images/provision.svg`, under "Provisioning": a flowchart of the
+  playbook `provision`.
 
 ---
 
@@ -25,6 +27,7 @@ without breaking them in some viewers. There are three, all shown in
   - [architecture.svg](#architecturesvg)
   - [claude-code-image.svg](#claude-code-imagesvg)
   - [agent-tools.svg](#agent-toolssvg)
+  - [provision.svg](#provisionsvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
 
@@ -182,6 +185,25 @@ wrapper sits below it:
 The arrow Claude writes the tools along runs at y 340 in the
 `agentbox` colour, with the managed `CLAUDE.md` named below it; what comes back runs at y 420 from the scripts to the
 bottom of the Claude Code box at x 205.
+
+### provision.svg
+
+`viewBox="0 0 1290 1230"`. A flowchart, read from top to bottom, with the
+steps numbered 1 to 6:
+
+| Part | x | y |
+|---|---|---|
+| The main column: steps and questions, centred on x 645 | 480–810 | 80–1218 |
+| An existing VM: its memory and CPUs | 20–450 | 598–960 |
+| A new VM: disk, seed ISO, registration, rollback | 850–1270 | 598–960 |
+| Download, start and the stops | 930–1270 | 180–1184 |
+
+A question is a diamond in `b-mu`, drawn as a `<path>`: the script does
+not flatten `<polygon>`. A step is a box in `b-vm`, a stop one in `b-no`,
+reached by a dashed `l-no` line. The tag says whether a step runs once for
+all targeted VMs or for each. The branches meet again at y 536, 960 and
+1080. When the order of the tasks in the role `virtualbox_vm` or in the
+playbook `wait` changes, this drawing changes too.
 
 ## Changing a diagram
 

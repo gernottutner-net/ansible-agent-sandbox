@@ -66,6 +66,8 @@ there, and checked by the provision playbook before it touches anything:
 ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
 ```
 
+![Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before anything is created if a check fails. It fetches Debian's checksum list and downloads the image only if the cached one is not current. If the VM does not exist, it builds the disk and the seed ISO, then registers the VM; a failure there is rolled back. If the VM exists and its memory or CPUs differ from the variables, they are applied while it is off; otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.](images/provision.svg)
+
 Per run, on the VirtualBox host:
 
 - **Preflight:** every targeted VM names its host-only address and its key;
