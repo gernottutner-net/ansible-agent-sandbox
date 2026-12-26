@@ -9,12 +9,19 @@ level.
 
 #### Added
 
+- `docs/design.md`, "The playbook `sandbox`": what a run does, in order, what `--tags` and `--check` do, and what it leaves alone. The table in README, "The playbooks", links to it.
 - `docs/release-tests.md`, "To test before the next release": the checks that unreleased changes owe, the one of `provision` first; it was in "Not covered yet".
 - `docs/release-tests.md`, "A smaller run": a release that changes only controller scripts does not need steps 1 to 9.
 
 #### Changed
 
+- `docs/images/architecture.svg` and its text alternative in `docs/design.md`, "Why this stack": the role `virtualbox_vm` stood under the playbook `sandbox`; it is now under `provision`, which runs it.
+- README, "What you get": `virtualbox_vm` does not run from the playbook `wait`, which uses no role.
 - `dev/releasing.md`, "When a release is due", new; "How to release", step 3: one test run for all collected changes, on one commit. `dev/testing.md` and `.claude/CLAUDE.md` follow.
+
+#### Removed
+
+- README, "What you get": the link to the interactive version of the architecture diagram on claude.ai, which is being deleted. `docs/images/architecture.svg` stays. `dev/diagrams.md` no longer mentions it.
 
 #### Decisions
 

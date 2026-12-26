@@ -53,35 +53,36 @@ text{fill:#e3e8ef}
   <rect class="frame b-mu" x="20" y="70" width="205" height="690" rx="8" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
   <text class="h" x="36" y="94" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Controller</text>
   <text class="sub" x="36" y="111" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">where you run Ansible</text>
-  <text class="lab" x="36" y="142" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">PLAYBOOK SANDBOX</text>
+  <text class="lab" x="36" y="142" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">PLAYBOOK PROVISION</text>
   <rect class="s-vm" x="36" y="153" width="12" height="12" rx="2" fill="#2f6fae"/>
-  <text class="m" x="56" y="163" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">1 virtualbox_vm</text>
-  <text class="sub small" x="56" y="178" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">VM, NICs, snapshots (host)</text>
-  <rect class="s-pod" x="36" y="193" width="12" height="12" rx="2" fill="#13806f"/>
-  <text class="m" x="56" y="203" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">2 podman</text>
-  <text class="sub small" x="56" y="218" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">account agent, Podman</text>
-  <rect class="s-egr" x="36" y="233" width="12" height="12" rx="2" fill="#b8650f"/>
-  <text class="m" x="56" y="243" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">3 egress_proxy</text>
-  <text class="sub small" x="56" y="258" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">Squid, nftables</text>
-  <rect class="s-box" x="36" y="273" width="12" height="12" rx="2" fill="#6648b8"/>
-  <text class="m" x="56" y="283" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">4 agentbox</text>
-  <text class="sub small" x="56" y="298" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">image, settings, launcher</text>
-  <text class="lab" x="36" y="336" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">PLAYBOOK GIT_TOKEN</text>
-  <rect class="s-tok" x="36" y="347" width="12" height="12" rx="2" fill="#94750a"/>
-  <text class="m" x="56" y="357" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">git_token</text>
-  <text class="sub small" x="56" y="372" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">git credential fill, per project</text>
-  <text class="lab" x="36" y="410" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">POLICY</text>
-  <text class="m" x="36" y="430" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">group_vars/</text>
-  <text class="m" x="36" y="446" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agent_sandbox/</text>
-  <text class="sub small" x="36" y="464" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">allowlist, limits, image tag</text>
-  <text class="lab" x="36" y="506" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">READING THE DRAWING</text>
-  <text class="sub small" x="36" y="525" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">outline colour: the role</text>
-  <text class="sub small" x="36" y="539" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">that builds the part</text>
-  <line class="l-ok" x1="36" y1="560" x2="70" y2="560" marker-end="url(#ah-ok)" fill="none" stroke="#1f7f45" stroke-width="2.2"/>
-  <text class="sub small" x="80" y="564" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">allowed path</text>
-  <line class="l-no" x1="36" y1="582" x2="66" y2="582" fill="none" stroke="#c23a2f" stroke-width="1.8" stroke-dasharray="5 4"/>
-  <line class="x" x1="68" y1="577" x2="78" y2="587" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/><line class="x" x1="78" y1="577" x2="68" y2="587" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/>
-  <text class="sub small" x="88" y="586" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">blocked</text>
+  <text class="m" x="56" y="163" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">virtualbox_vm</text>
+  <text class="sub small" x="56" y="178" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">the VM and its NICs (host)</text>
+  <text class="lab" x="36" y="212" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">PLAYBOOK SANDBOX</text>
+  <rect class="s-pod" x="36" y="223" width="12" height="12" rx="2" fill="#13806f"/>
+  <text class="m" x="56" y="233" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">1 podman</text>
+  <text class="sub small" x="56" y="248" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">account agent, Podman</text>
+  <rect class="s-egr" x="36" y="263" width="12" height="12" rx="2" fill="#b8650f"/>
+  <text class="m" x="56" y="273" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">2 egress_proxy</text>
+  <text class="sub small" x="56" y="288" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">Squid, nftables</text>
+  <rect class="s-box" x="36" y="303" width="12" height="12" rx="2" fill="#6648b8"/>
+  <text class="m" x="56" y="313" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">3 agentbox</text>
+  <text class="sub small" x="56" y="328" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">image, settings, launcher</text>
+  <text class="lab" x="36" y="366" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">PLAYBOOK GIT_TOKEN</text>
+  <rect class="s-tok" x="36" y="377" width="12" height="12" rx="2" fill="#94750a"/>
+  <text class="m" x="56" y="387" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">git_token</text>
+  <text class="sub small" x="56" y="402" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">git credential fill, per project</text>
+  <text class="lab" x="36" y="440" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">POLICY</text>
+  <text class="m" x="36" y="460" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">group_vars/</text>
+  <text class="m" x="36" y="476" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agent_sandbox/</text>
+  <text class="sub small" x="36" y="494" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">allowlist, limits, image tag</text>
+  <text class="lab" x="36" y="536" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" letter-spacing=".08em">READING THE DRAWING</text>
+  <text class="sub small" x="36" y="555" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">outline colour: the role</text>
+  <text class="sub small" x="36" y="569" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">that builds the part</text>
+  <line class="l-ok" x1="36" y1="590" x2="70" y2="590" marker-end="url(#ah-ok)" fill="none" stroke="#1f7f45" stroke-width="2.2"/>
+  <text class="sub small" x="80" y="594" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">allowed path</text>
+  <line class="l-no" x1="36" y1="612" x2="66" y2="612" fill="none" stroke="#c23a2f" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <line class="x" x1="68" y1="607" x2="78" y2="617" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/><line class="x" x1="78" y1="607" x2="68" y2="617" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/>
+  <text class="sub small" x="88" y="616" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">blocked</text>
   <text class="sub small" x="36" y="740" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">each role ends by checking</text>
   <text class="sub small" x="36" y="753" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10px" fill="#5a6575">what it set up</text>
 </g>

@@ -30,6 +30,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [Why this stack](#why-this-stack)
 - [The sandbox account](#the-sandbox-account)
 - [The roles](#the-roles)
+  - [The playbook `sandbox`](#the-playbook-sandbox)
   - [`virtualbox_vm`: the disposable VM](#virtualbox_vm-the-disposable-vm)
   - [`podman`: runtime and identity](#podman-runtime-and-identity)
   - [`egress_proxy`: default-deny with exceptions](#egress_proxy-default-deny-with-exceptions)
@@ -141,7 +142,7 @@ VirtualBox host
 The same stack in detail, with the only way out and the role that builds
 each part (its outline colour), with the example policy's address and limits:
 
-![The layers, outside in: the controller runs the playbook sandbox (virtualbox_vm, podman, egress_proxy, agentbox) and git_token. On the VirtualBox host, a Debian 13 VM holds the account agent, rootless Podman, the session container with its limits, and Claude Code under bubblewrap with read-only managed settings; only the project, its Claude Code state, the managed settings and the token directories are mounted in. Traffic leaves as uid agent, passes the nftables owner rule and Squid's allowlist, and goes out over the NAT NIC; anything else is rejected by nftables or answered 403 by Squid. The account ansible has sudo and unrestricted egress, and is reached over SSH on the host-only NIC.](images/architecture.svg)
+![The layers, outside in: the controller runs the playbooks provision (role virtualbox_vm), sandbox (roles podman, egress_proxy, agentbox) and git_token. On the VirtualBox host, a Debian 13 VM holds the account agent, rootless Podman, the session container with its limits, and Claude Code under bubblewrap with read-only managed settings; only the project, its Claude Code state, the managed settings and the token directories are mounted in. Traffic leaves as uid agent, passes the nftables owner rule and Squid's allowlist, and goes out over the NAT NIC; anything else is rejected by nftables or answered 403 by Squid. The account ansible has sudo and unrestricted egress, and is reached over SSH on the host-only NIC.](images/architecture.svg)
 
 gVisor would sit between Podman and the container. It is not in the core
 and not in either picture: see
@@ -210,6 +211,58 @@ Four roles, one concern each. `virtualbox_vm` runs on the VirtualBox host;
 the other three configure the guest, in order, and each ends by checking
 what it set up, so a run that passes has been observed denying, not only
 configured to.
+
+### The playbook `sandbox`
+
+Applies the three guest roles to every VM in the inventory's group
+`agent_sandbox`, as the account `ansible` with sudo. The VM has to exist
+and be running: creating and starting it is `provision`'s job
+([Provisioning](virtualbox.md#provisioning)).
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --check --diff    # what a run would change
+ansible-playbook tutner.agent_sandbox.sandbox
+```
+
+A run, in order:
+
+1. **Reads the stamp**, `/etc/agent-sandbox/deployed.json`: which version
+   of the collection last applied each role. If the installed collection is
+   older than one of them, it warns and goes on, since going back to an
+   older release is allowed.
+2. **`podman`**, tag `podman`: the account `agent` and rootless Podman.
+   Checks that `agent` has no sudo rights and that the limits will bind.
+3. **`egress_proxy`**, tag `egress`: Squid's allowlist and the nftables
+   rule. Checks as `agent` that an allowed host answers, that a denied one
+   gets Squid's 403, and that a request past the proxy fails.
+4. **`agentbox`**, tag `agentbox`: the images, the managed settings and the
+   launcher, and the editor and the peer broker if the inventory sets them
+   up. Checks the inventory's values before it changes anything, and the
+   finished image at the end.
+5. **Writes the stamp**, for the roles this run applied.
+   [`update_check`](../README.md#what-an-update-needs) reads it. A run that
+   fails on the way does not get here, so the stamp stays as it was.
+
+The order matters: `egress_proxy` writes its rule for the uid of the
+account `podman` creates, and `agentbox` builds its images with Podman,
+through the proxy.
+
+**With `--tags`**, only the selected roles run and are stamped; the others
+have to be on the VM already. A policy change usually needs `agentbox`
+alone. A change to `egress_allowlist` needs `--tags egress,agentbox`,
+because the list goes into Squid's configuration and into Claude Code's
+managed settings.
+
+**With `--check`**, no image is built, and the checks that need the
+finished state are skipped. A tag that exists but was built from another
+recipe already fails here.
+
+**What it leaves alone:** the VM's hardware and its snapshots, the
+repository tokens ([The playbook `git_token`](#the-playbook-git_token)),
+the contents of the projects and Claude Code's logins, and images with an
+older tag. A new launcher or image applies from the next session on. A
+changed peer broker is restarted, though, which drops the connection of
+every linked session until it is started again.
 
 ### `virtualbox_vm`: the disposable VM
 

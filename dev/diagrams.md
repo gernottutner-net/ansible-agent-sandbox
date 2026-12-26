@@ -97,8 +97,8 @@ The classes stay on the elements: they are what the dark block hooks into.
 - **Nothing private**, as everywhere in the repository: addresses and
   limits are the example policy's.
 - The `data-layer` and `data-part` attributes on the groups, and the
-  empty `<g id="sim">`, do nothing in the file. They are hooks for an
-  interactive version of the drawings, and harmless otherwise.
+  empty `<g id="sim">`, do nothing in the file: they are unused, and
+  harmless.
 
 ## The palette
 

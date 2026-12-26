@@ -87,8 +87,8 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 ## What you get
 
 Four roles. `virtualbox_vm` runs on the VirtualBox host, from the playbooks
-`provision`, `wait`, `snapshot` and `destroy`. The other three configure the
-guest over SSH, in this order, from the playbook `sandbox`.
+`provision`, `snapshot` and `destroy`. The other three configure the guest
+over SSH, in this order, from the playbook `sandbox`.
 
 | Role | What it does |
 |---|---|
@@ -102,9 +102,6 @@ has been observed denying, not only configured to. The layers they build,
 and why Debian 13 and rootless Podman rather than the host's own system or
 Docker, are in [docs/design.md, "The layers"](docs/design.md#the-layers).
 A [diagram](docs/images/architecture.svg) shows how they fit together.
-An [interactive version](https://claude.ai/artifact/4NNqLqhHufJfLtWW1r5ue6)
-explains each part when you click it, and sends a request through the
-layers to show which one stops it.
 
 ### The playbooks
 
@@ -117,7 +114,7 @@ options.
 | [`init`](#configure) | Sets up a working directory with your configuration. Changes nothing in VirtualBox or on a VM | Once, at the start, or for another VM |
 | [`provision`](docs/virtualbox.md#provisioning) | Creates the VM if it does not exist, starts it if it is off, and waits until Ansible can reach it | For the first setup, to start the VM, and for new memory or CPU values, with the VM off |
 | [`wait`](docs/virtualbox.md#waiting-for-the-guest) | Waits for SSH and for cloud-init. `provision` runs it at its end | Rarely on its own |
-| [`sandbox`](#create-the-vm-and-the-sandbox) | Applies the roles `podman`, `egress_proxy` and `agentbox` to the running VM, and checks the result | After `provision`, after a change to your policy, and for an update |
+| [`sandbox`](docs/design.md#the-playbook-sandbox) | Applies the roles `podman`, `egress_proxy` and `agentbox` to the running VM, and checks the result | After `provision`, after a change to your policy, and for an update |
 | [`git_token`](#repository-tokens) | Writes the repository tokens of one project to the VM, or removes them | When a project needs its tokens |
 | [`snapshot`](#snapshots-and-teardown) | Lists, takes, restores or deletes snapshots of the VM | Before something risky, and to go back |
 | [`update_check`](#what-an-update-needs) | Reports what a new release needs. Changes nothing, unless you ask it to install the controller scripts | After installing a new release |
