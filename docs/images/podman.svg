@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 740" width="1290" height="740" role="img" aria-label="The parts of rootless Podman when a session runs. On the VM, everything runs as the account agent, without root. The launcher agentbox calls podman. Podman reads its settings and uses five helpers: the storage holds the image, agent's own systemd makes the cgroup that carries the limits, crun starts the container and exits, conmon stays beside it, and pasta is its network. Inside the container catatonit is process 1 and starts Claude Code. What pasta sends out has to pass nftables and Squid.">
+<style>
+@media (prefers-color-scheme: dark){
+text{fill:#e3e8ef}
+.bg{fill:#0f141b}
+.sub{fill:#95a2b4}
+.mu{fill:#95a2b4}
+.b-vm{fill:#17212d;stroke:#6aa8e0}
+.o-pod{fill:none;stroke:#3cc4b3}
+.b-pod{fill:#14272b;stroke:#3cc4b3}
+.b-egr{fill:#2b2623;stroke:#f0a35a}
+.b-box{fill:#222435;stroke:#a990ec}
+.b-mu{fill:#1b2129;stroke:#95a2b4}
+.b-ok{fill:#192b27;stroke:#5cc77a}
+.b-no{fill:#231c22;stroke:#f07066}
+.c-pod{fill:#3cc4b3}
+.c-egr{fill:#f0a35a}
+.c-box{fill:#a990ec}
+.c-ok{fill:#5cc77a}
+.c-no{fill:#f07066}
+.c-mu{fill:#95a2b4}
+.s-pod{fill:#3cc4b3}
+.s-box{fill:#a990ec}
+.s-egr{fill:#f0a35a}
+.s-mu{fill:#95a2b4}
+.l-mu{fill:none;stroke:#95a2b4}
+.l-no{fill:none;stroke:#f07066}
+}
+</style>
+<defs>
+  <marker id="ah-mu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-mu" fill="#5a6575"/></marker>
+  <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no" fill="#c23a2f"/></marker>
+</defs>
+
+<rect class="bg" x="0" y="0" width="1290" height="740" fill="#f4f6f9"/>
+  <text class="ti" x="20" y="38" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="20px" fill="#18212c" font-weight="700">The parts of Podman, when a session runs</text>
+  <text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no daemon and no root: podman is a program that agent starts, with helpers that do one job each</text>
+
+<g data-part="vm">
+  <rect class="frame b-vm" x="20" y="76" width="1250" height="604" rx="8" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
+  <text class="h" x="36" y="98" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">VM</text>
+</g>
+<g data-part="agent">
+  <rect class="frame o-pod" x="40" y="112" width="950" height="548" rx="8" stroke-width="1.6" fill="none" stroke="#13806f"/>
+  <text class="h" x="56" y="134" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">account agent</text>
+  <text class="tag c-pod" x="976" y="134" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#13806f" font-weight="600" text-anchor="end">no sudo; every process in this frame runs without root on the VM</text>
+</g>
+<g data-part="launcher">
+  <rect class="frame b-box" x="60" y="152" width="300" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="76" y="174" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">1 agentbox &lt;project&gt;</text>
+  <text class="sub" x="76" y="193" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the launcher: always the same options,</text>
+  <text class="sub" x="76" y="210" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the limits among them</text>
+</g>
+<g data-part="podman">
+  <rect class="frame b-pod" x="440" y="152" width="330" height="82" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="456" y="174" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">2 podman</text>
+  <text class="sub" x="456" y="193" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">sets the container up with the helpers below,</text>
+  <text class="sub" x="456" y="210" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">then connects your terminal to it</text>
+</g>
+<g data-part="config">
+  <rect class="frame b-pod" x="1010" y="152" width="240" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="1026" y="174" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Settings in /etc</text>
+  <text class="m" x="1026" y="193" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">containers/containers.conf.d/</text>
+  <text class="m" x="1026" y="210" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">containers/registries.conf.d/</text>
+  <text class="m" x="1026" y="227" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">subuid, subgid</text>
+</g>
+<path class="l-mu" d="M360,193 L437,193" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M1010,193 L773,193" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+  <text class="sub" x="850" y="186" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">reads</text>
+<path class="l-mu" d="M605,234 L605,268" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M147,268 L883,268" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M147,268 L147,290" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="storage">
+  <rect class="frame b-pod" x="60" y="292" width="174" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="72" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Storage</text>
+  <text class="sub" x="72" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the image, and a layer</text>
+  <text class="sub" x="72" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">of its own for what the</text>
+  <text class="sub" x="72" y="367" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">container writes</text>
+</g>
+<path class="l-mu" d="M147,391 L147,425" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M331,268 L331,290" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="systemd">
+  <rect class="frame b-pod" x="244" y="292" width="174" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="256" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">systemd, for agent</text>
+  <text class="sub" x="256" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">makes the cgroup, the</text>
+  <text class="sub" x="256" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">group of processes the</text>
+  <text class="sub" x="256" y="367" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">limits apply to</text>
+</g>
+<path class="l-mu" d="M331,391 L331,425" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M515,268 L515,290" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="crun">
+  <rect class="frame b-pod" x="428" y="292" width="174" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="440" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">crun</text>
+  <text class="sub" x="440" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">starts the container,</text>
+  <text class="sub" x="440" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">without capabilities;</text>
+  <text class="sub" x="440" y="367" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">then it exits</text>
+</g>
+<path class="l-mu" d="M515,391 L515,425" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M699,268 L699,290" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="conmon">
+  <rect class="frame b-pod" x="612" y="292" width="174" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="624" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">conmon</text>
+  <text class="sub" x="624" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">stays while it runs:</text>
+  <text class="sub" x="624" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">output, journal, exit</text>
+  <text class="sub" x="624" y="367" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">code</text>
+</g>
+<path class="l-mu" d="M699,391 L699,425" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M883,268 L883,290" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="pasta">
+  <rect class="frame b-pod" x="796" y="292" width="174" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="808" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">pasta</text>
+  <text class="sub" x="808" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">its network: sends its</text>
+  <text class="sub" x="808" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">traffic out as agent</text>
+</g>
+<path class="l-mu" d="M883,391 L883,425" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="container">
+  <rect class="frame b-box" x="60" y="427" width="910" height="213" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="76" y="449" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">3 session container</text>
+</g>
+  <text class="tag c-box" x="956" y="449" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">removed when the session ends</text>
+<g data-part="init">
+  <rect class="frame b-pod" x="76" y="464" width="250" height="82" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="92" y="486" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">catatonit</text>
+  <text class="sub" x="92" y="505" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">process 1: starts Claude Code and</text>
+  <text class="sub" x="92" y="522" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">clears away finished processes</text>
+</g>
+<g data-part="claude">
+  <rect class="frame b-box" x="376" y="464" width="250" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="392" y="486" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Claude Code</text>
+  <text class="sub" x="392" y="505" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">runs as the user dev, which is</text>
+  <text class="sub" x="392" y="522" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">agent on the VM</text>
+</g>
+<g data-part="commands">
+  <rect class="frame b-box" x="676" y="464" width="278" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="692" y="486" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Its commands</text>
+  <text class="sub" x="692" y="505" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">each one again in a sandbox of its own,</text>
+  <text class="sub" x="692" y="522" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">bubblewrap</text>
+</g>
+<path class="l-mu" d="M326,505 L373,505" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M626,505 L673,505" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+  <text class="bold" x="76" y="578" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Sees</text>
+  <text class="sub" x="150" y="578" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">/work, the project&#39;s directory; Claude Code&#39;s state for this project; its settings, read-only</text>
+  <text class="bold" x="76" y="600" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Limits</text>
+  <text class="sub" x="150" y="600" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">memory without swap, CPU time, number of processes: values from the inventory</text>
+  <text class="bold" x="76" y="622" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Cannot</text>
+  <text class="sub" x="150" y="622" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">gain rights (no capabilities, no-new-privileges), see other projects or the rest of the home directory of agent</text>
+<g data-part="egress">
+  <rect class="frame b-egr" x="1010" y="292" width="240" height="99" rx="7" stroke-width="1.6" fill="#ede6df" stroke="#b8650f"/>
+  <text class="h" x="1026" y="314" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">nftables and Squid</text>
+  <text class="sub" x="1026" y="333" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the only way out for anything</text>
+  <text class="sub" x="1026" y="350" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">that agent sends: allowed hosts</text>
+  <text class="sub" x="1026" y="367" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">only</text>
+</g>
+<path class="l-mu" d="M970,341 L1007,341" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="legend">
+  <text class="bold" x="20" y="714" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Set up by the role</text>
+  <rect class="s-pod" x="140" y="704" width="12" height="12" rx="2" fill="#13806f"/>
+  <text class="m" x="158" y="714" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">podman</text>
+  <rect class="s-box" x="230" y="704" width="12" height="12" rx="2" fill="#6648b8"/>
+  <text class="m" x="248" y="714" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox</text>
+  <rect class="s-egr" x="330" y="704" width="12" height="12" rx="2" fill="#b8650f"/>
+  <text class="m" x="348" y="714" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">egress_proxy</text>
+  <text class="sub" x="450" y="714" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">In containers.conf.d, 50-ansible.conf is podman&#39;s; egress_proxy adds 70-egress-proxy.conf, with the proxy&#39;s address.</text>
+</g>
+</svg>

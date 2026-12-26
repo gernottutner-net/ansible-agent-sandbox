@@ -1,7 +1,7 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are five, all shown in
+without breaking them in some viewers. There are seven, all shown in
 `docs/design.md` except `provision.svg`, which is in `docs/virtualbox.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
@@ -16,6 +16,10 @@ without breaking them in some viewers. There are five, all shown in
   playbook `provision`.
 - `docs/images/sandbox.svg`, under "The playbook `sandbox`": a flowchart of
   the playbook `sandbox`.
+- `docs/images/podman.svg`, under "`podman`: runtime and identity": the
+  parts of rootless Podman when a session runs.
+- `docs/images/podman-ids.svg`, in the same section: how user numbers in a
+  container translate to the VM.
 
 ---
 
@@ -31,6 +35,8 @@ without breaking them in some viewers. There are five, all shown in
   - [agent-tools.svg](#agent-toolssvg)
   - [provision.svg](#provisionsvg)
   - [sandbox.svg](#sandboxsvg)
+  - [podman.svg](#podmansvg)
+  - [podman-ids.svg](#podman-idssvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
 
@@ -229,6 +235,33 @@ does it. The tag names the option that selects the role, `always` for a
 step that runs with any tag, or `per image`. The branches meet again at
 y 342 and 1053. When the playbook, the order of the tasks in one of the
 three roles or what they check changes, this drawing changes too.
+
+### podman.svg
+
+`viewBox="0 0 1290 740"`. The VM holds the account `agent`, and beside it
+what `agent` does not run:
+
+| Part | x | y |
+|---|---|---|
+| The VM | 20–1270 | 76–680 |
+| The account `agent`, a frame without a fill, `o-pod` | 40–990 | 112–660 |
+| The launcher and `podman` | 60–360, 440–770 | 152–234 |
+| Five helpers, 174 px wide, 10 px apart | 60–970 | 292–391 |
+| The session container | 60–970 | 427–640 |
+| Settings in `/etc`; nftables and Squid | 1010–1250 | 152–251; 292–391 |
+| The legend | 20–1270 | 704–716 |
+
+One line runs from `podman` to y 268 and branches to the helpers. Text in
+a helper starts 12 px from its left edge.
+
+### podman-ids.svg
+
+`viewBox="0 0 1290 560"`. Users in the container at x 20–500, the VM at
+x 760–1270, both y 80–410. The two boxes an arrow joins have the same y:
+196–278 for `dev` and `agent`, 304–386 for everyone else and the range.
+The image build is a strip below, y 434–540. The range is the example
+policy's. When the launcher's `--userns` option changes, this drawing
+changes too.
 
 ## Changing a diagram
 

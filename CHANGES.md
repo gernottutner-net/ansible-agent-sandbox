@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "`podman`: runtime and identity": two diagrams, `docs/images/podman.svg`, the parts at work when a session runs, and `docs/images/podman-ids.svg`, who a container's users are on the VM; their layout in `dev/diagrams.md`.
 - `docs/design.md`, "The playbook `sandbox`": a flowchart of the playbook, `docs/images/sandbox.svg`; its layout in `dev/diagrams.md`.
 - `docs/design.md`, "The playbook `sandbox`": what a run does, in order, what `--tags` and `--check` do, and what it leaves alone. The table in README, "The playbooks", links to it.
 - `docs/release-tests.md`, "To test before the next release": the checks that unreleased changes owe, the one of `provision` first; it was in "Not covered yet".
@@ -16,6 +17,7 @@ level.
 
 #### Changed
 
+- `docs/design.md`, "`podman`: runtime and identity", rewritten to be easier to follow: the role's three jobs, each part and why it is there, the user numbers, the steps in order, the traps. README, "What you get", links to it.
 - `docs/images/architecture.svg` and its text alternative in `docs/design.md`, "Why this stack": the role `virtualbox_vm` stood under the playbook `sandbox`; it is now under `provision`, which runs it.
 - README, "What you get": `virtualbox_vm` does not run from the playbook `wait`, which uses no role.
 - `dev/releasing.md`, "When a release is due", new; "How to release", step 3: one test run for all collected changes, on one commit. `dev/testing.md` and `.claude/CLAUDE.md` follow.

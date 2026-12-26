@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 560" width="1290" height="560" role="img" aria-label="How user numbers inside a session container translate to the VM. The user dev, uid 1000, who runs Claude Code, is agent on the VM. Every other user inside, root included, is a number from agent's own range, 200000 to 265535, which no account uses. Nobody inside translates to the VM's root or to the account ansible. In an image build it is different: root inside is agent.">
+<style>
+svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
+@media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12px;fill:var(--fg)}
+.bg{fill:var(--bg)}
+.ti{font-size:20px;font-weight:700}
+.h{font-size:14px;font-weight:650}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
+.sub{fill:var(--mu)}
+.mu{fill:var(--mu);font-size:11px;font-style:italic}
+.tag{font-size:10.5px;font-weight:650;text-anchor:end}
+.mid{text-anchor:middle}
+.bold{font-weight:650}
+.frame{stroke-width:1.6}
+.b-vm{fill:var(--vm);fill-opacity:.05;stroke:var(--vm)}
+.o-pod{fill:none;stroke:var(--pod)}
+.b-pod{fill:var(--pod);fill-opacity:.06;stroke:var(--pod)}
+.b-egr{fill:var(--egr);fill-opacity:.07;stroke:var(--egr)}
+.b-box{fill:var(--box);fill-opacity:.07;stroke:var(--box)}
+.b-mu{fill:var(--mu);fill-opacity:.05;stroke:var(--mu)}
+.b-ok{fill:var(--ok);fill-opacity:.07;stroke:var(--ok)}
+.b-no{fill:var(--no);fill-opacity:.05;stroke:var(--no)}
+.c-pod{fill:var(--pod)}
+.c-egr{fill:var(--egr)}
+.c-box{fill:var(--box)}
+.c-ok{fill:var(--ok)}
+.c-no{fill:var(--no)}
+.c-mu{fill:var(--mu)}
+.s-pod{fill:var(--pod)}
+.s-box{fill:var(--box)}
+.s-egr{fill:var(--egr)}
+.s-mu{fill:var(--mu)}
+.l-mu{fill:none;stroke:var(--mu);stroke-width:1.4}
+.l-no{fill:none;stroke:var(--no);stroke-width:1.6;stroke-dasharray:5 4}
+</style>
+<defs>
+  <marker id="ah-mu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-mu"/></marker>
+  <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no"/></marker>
+</defs>
+
+<rect class="bg" x="0" y="0" width="1290" height="560"/>
+  <text class="ti" x="20" y="38">Who a container&#39;s users are on the VM</text>
+  <text class="sub" x="20" y="58">the kernel translates every user number; a number that is not in the table does not exist for the container</text>
+<g data-part="inside">
+  <rect class="frame b-mu" x="20" y="80" width="480" height="330" rx="8"/>
+  <text class="h" x="36" y="104">Inside the session container</text>
+</g>
+<g data-part="outside">
+  <rect class="frame b-vm" x="760" y="80" width="510" height="330" rx="8"/>
+  <text class="h" x="776" y="104">On the VM</text>
+</g>
+<g data-part="vm-root">
+  <rect class="frame b-no" x="780" y="122" width="470" height="48" rx="7"/>
+  <text class="h" x="796" y="144">root and ansible, which has sudo</text>
+</g>
+  <text class="c-no" x="796" y="161">nobody inside is ever one of them</text>
+<g data-part="vm-agent">
+  <rect class="frame b-pod" x="780" y="196" width="470" height="82" rx="7"/>
+  <text class="h" x="796" y="218">agent</text>
+  <text class="sub" x="796" y="237">its own uid, for example 1001; owns the projects,</text>
+  <text class="sub" x="796" y="254">so what Claude Code writes to /work belongs to agent</text>
+</g>
+<g data-part="vm-range">
+  <rect class="frame b-pod" x="780" y="304" width="470" height="82" rx="7"/>
+  <text class="h" x="796" y="326">200000 to 265535</text>
+  <text class="sub" x="796" y="345">agent&#39;s subordinate ids, in /etc/subuid and /etc/subgid;</text>
+  <text class="sub" x="796" y="362">no account has these numbers, so they have no rights</text>
+</g>
+<g data-part="dev">
+  <rect class="frame b-box" x="40" y="196" width="440" height="82" rx="7"/>
+  <text class="h" x="56" y="218">dev, uid 1000</text>
+  <text class="sub" x="56" y="237">runs Claude Code and everything it starts;</text>
+  <text class="sub" x="56" y="254">the image and the launcher both fix this number</text>
+</g>
+<g data-part="others">
+  <rect class="frame b-mu" x="40" y="304" width="440" height="82" rx="7"/>
+  <text class="h" x="56" y="326">everyone else, root (uid 0) included</text>
+  <text class="sub" x="56" y="345">the owners of the image&#39;s files; no session process</text>
+  <text class="sub" x="56" y="362">runs as one of them</text>
+</g>
+<path class="l-mu" d="M480,237 L777,237" marker-end="url(#ah-mu)"/>
+  <text class="sub mid" x="630" y="229">is</text>
+<path class="l-mu" d="M480,345 L777,345" marker-end="url(#ah-mu)"/>
+  <text class="sub mid" x="630" y="337">are</text>
+<g data-part="build">
+  <rect class="frame b-mu" x="20" y="434" width="1250" height="106" rx="8"/>
+  <text class="h" x="36" y="458">In an image build it is different</text>
+  <text class="sub" x="36" y="480">podman build uses Podman&#39;s default translation: root inside is agent, and everyone else is a number from the range. So the build can install</text>
+  <text class="sub" x="36" y="497">packages as root and still has no more rights on the VM than agent. The session needs the other translation, --userns=keep-id:uid=1000,gid=1000:</text>
+  <text class="sub" x="36" y="514">with the default one, dev would be a number from the range, and its files in /work would not belong to agent.</text>
+</g>
+</svg>

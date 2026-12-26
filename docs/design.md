@@ -308,51 +308,92 @@ none of it reproduced yet.
 
 ### `podman`: runtime and identity
 
-- Installs `podman`, `passt`, `uidmap`, `fuse-overlayfs`,
-  `dbus-user-session` and `catatonit`. `dbus-user-session` gives `agent`
-  its own D-Bus, which the systemd cgroup manager needs; without it
-  rootless Podman falls back to cgroupfs and the limits are no longer
-  delegated. `catatonit` is the init behind the launcher's `--init`;
-  Debian only recommends it.
-- Creates `agent`: own home (mode `0700`), locked password, no
-  supplementary groups. `groups: ""` means a hand-made addition to `sudo`
-  or `adm` is undone on the next run. The role then asserts that
-  `sudo -l -U agent` grants nothing, so a stray `/etc/sudoers.d` entry
-  fails the run instead of passing silently.
-- Writes `/etc/subuid` and `/etc/subgid` explicitly, by default
-  `agent:200000:65536`, disjoint from `ansible:100000:65536`.
-  **Trap:** changing a user's subuid range after containers exist
-  invalidates every image layer and requires `podman system migrate`. The
-  range is effectively immutable once the VM is in use, so it is pinned
-  in the policy rather than left to `useradd`.
-  **Trap:** `useradd` allocates a range on its own (the next free one), so
-  the pinned line *replaces* the user's line rather than being added
-  beside it. Before writing, the role asserts that the pinned range
-  overlaps no other user's in either file. A changed range triggers
-  `podman system migrate` as a handler.
-- `loginctl enable-linger agent`, guarded on `/var/lib/systemd/linger/agent`
-  so it is idempotent. Without lingering there is no user systemd instance
-  and no delegated cgroup when nobody is logged in, which is precisely the
-  unattended case.
-- Writes the drop-in `/etc/containers/registries.conf.d/50-ansible.conf`
-  with `unqualified-search-registries = ["docker.io"]`, leaving the
-  packaged `registries.conf` alone.
-  **Trap:** Debian's Podman ships no default search registry, so an
-  unqualified `podman pull debian:trixie-slim` fails outright. Every image
-  reference in the collection is fully qualified anyway; the setting is
-  there so an interactive pull behaves as expected.
-- Writes the drop-in `/etc/containers/containers.conf.d/50-ansible.conf`.
-  Every value in it is already Podman 5's default, and is pinned because
-  the design depends on it: `cgroup_manager = "systemd"` (the limits),
-  `default_rootless_network_cmd = "pasta"` (the egress rule), and journald
-  for logs and events. Storage stays at Podman 5's default, native
-  rootless overlayfs on kernel 6.12; `fuse-overlayfs` is installed as a
-  fallback but not forced.
-- Ends by running `podman info` as `agent` and asserting: rootless,
-  cgroup v2 via systemd, `memory` and `pids` among the delegated
-  controllers, and pasta as the network command. That is the check that
-  `--memory` and `--pids-limit` will bind. Skipped under `--check`, when
-  Podman may not be installed yet.
+Podman is the program that runs the containers. This role installs it and
+sets up the account it runs as, `agent`. It builds no image and starts no
+session: that is [`agentbox`](#agentbox-image-managed-settings-and-launcher).
+It has three jobs:
+
+1. **An account with little to lose.** Whoever breaks out of a container
+   is `agent` on the VM, so `agent` gets no sudo
+   ([The sandbox account](#the-sandbox-account)).
+2. **An engine this account can run by itself**, without root and without
+   a daemon.
+3. **Proof that the limits bind.** Without the right setup, a memory limit
+   can be accepted and then ignored. The role checks for that and fails.
+
+**The parts at work.** Podman itself does little: it is a program that
+runs for as long as you are connected, and leaves each job to a helper.
+
+![The parts of rootless Podman when a session runs. On the VM, everything runs as the account agent, without root. The launcher agentbox calls podman, which reads its settings in /etc and uses five helpers: the storage holds the image and a layer for what the container writes, agent's own systemd makes the cgroup that carries the limits, crun starts the container and exits, conmon stays beside it, and pasta is its network. Inside the session container, catatonit is process 1 and starts Claude Code, whose commands each run in bubblewrap. What pasta sends out has to pass nftables and Squid.](images/podman.svg)
+
+| Part | What it does | Why it matters here |
+|---|---|---|
+| `podman` | sets a container up and connects your terminal to it | no daemon with root rights that could be attacked |
+| `crun` | starts the container, then exits | applies the limits; [gVisor's `runsc` could not](#finding-rootless-runsc-cannot-use-the-container-limits) |
+| `conmon` | stays beside the container: its output, its exit code | a container goes on when `podman` is killed, so [the launcher stops it](#the-launcher-contract) |
+| `pasta` (package `passt`) | the container's network | its traffic leaves the VM as `agent`, which is what the [egress rule](#egress_proxy-default-deny-with-exceptions) matches |
+| systemd, an instance for `agent` | makes the cgroup, the group of processes a limit applies to | without it, no limits |
+| `dbus-user-session` | lets Podman talk to that systemd | without it, Podman falls back to cgroupfs, and the limits no longer bind |
+| `uidmap` | sets up the translation of user numbers, below | rootless containers need it |
+| `catatonit` | process 1 in the container, through `--init` | clears away finished processes, which would count against the process limit; Debian only recommends the package |
+| Storage | the images, and a layer for each container's own files | the kernel's overlayfs, Podman 5's default; `fuse-overlayfs` is installed as a fallback, not forced |
+
+**Who is who.** A container has users of its own, root among them. To the
+VM they are other numbers: the kernel translates each one.
+
+![How user numbers in a session container translate to the VM. The user dev, uid 1000, who runs Claude Code, is agent on the VM. Every other user inside, root included, is a number from agent's own range, 200000 to 265535, which no account has. Nobody inside is the VM's root or the account ansible. In an image build, root inside is agent, and everyone else is a number from the range.](images/podman-ids.svg)
+
+The range is `agent`'s *subordinate ids*, by default `agent:200000:65536`
+in `/etc/subuid` and `/etc/subgid`: 65536 numbers from 200000 on. It must
+not overlap another account's, such as `ansible:100000:65536`, or the two
+would share numbers. The translation of a session is the launcher's
+`--userns` option ([The launcher contract](#the-launcher-contract)).
+
+**What the role does, in order:**
+
+1. **Installs the packages**: `podman`, `passt`, `uidmap`,
+   `fuse-overlayfs`, `dbus-user-session` and `catatonit`.
+2. **Creates `agent`**: a home only it can read (`0700`), a locked
+   password, no supplementary groups. If someone adds it to `sudo` or
+   `adm` by hand, the next run undoes that.
+3. **Checks that `agent` has no sudo rights**, with `sudo -l -U agent`. A
+   stray file in `/etc/sudoers.d` fails the run instead of passing
+   silently.
+4. **Pins the range of subordinate ids**, after a check that it overlaps
+   no other account's.
+5. **Turns lingering on**, so `agent`'s systemd instance runs when nobody
+   is logged in. A session that outlives its connection needs that, and so
+   does an unattended one.
+6. **Writes two settings files**, both named `50-ansible.conf`, beside the
+   packaged ones, which stay as they are:
+   - in `/etc/containers/containers.conf.d/`: systemd for the cgroups (the
+     limits), pasta for the network (the egress rule), the journal for logs
+     and events. All are Podman 5's defaults, pinned because the design
+     depends on them.
+   - in `/etc/containers/registries.conf.d/`: `docker.io` as the registry
+     for an image named without one.
+7. **Asks Podman what it sees**, with `podman info` as `agent`, and fails
+   unless it is rootless, uses cgroup v2 through systemd, has the
+   controllers `memory` and `pids`, and uses pasta. The CPU controller is
+   not checked. Skipped under `--check`, when Podman may not be installed
+   yet.
+
+The numbers for memory, CPU and processes are not set here: they are
+`sandbox_*` values in the inventory, which the launcher passes with every
+session. This role makes sure that they take effect.
+
+**Traps:**
+
+- **The range is fixed once the VM is in use.** The files in the images
+  belong to its numbers, so another range invalidates every image layer.
+  The role then runs `podman system migrate`, but better leave
+  `sandbox_subuid_start` and `sandbox_subuid_count` alone.
+- **`useradd` picks a range of its own**, the next free one. The role
+  replaces that line; a second line beside it would give `agent` two
+  ranges.
+- **Debian's Podman has no default registry**, so
+  `podman pull debian:trixie-slim` would fail. The collection names every
+  image in full; the setting is for pulls you type yourself.
 
 ### `egress_proxy`: default-deny with exceptions
 
