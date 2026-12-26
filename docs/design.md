@@ -224,6 +224,8 @@ ansible-playbook tutner.agent_sandbox.sandbox --check --diff    # what a run wou
 ansible-playbook tutner.agent_sandbox.sandbox
 ```
 
+![Flowchart of the playbook sandbox. It reads the stamp, which says what version of the collection last applied each role, and warns if the installed collection is older. Then it applies the roles in order. The role podman sets up rootless Podman and the account agent, and checks that agent has no sudo rights and that limits can bind. The role egress_proxy sets up Squid and the nftables rule, and checks that an allowed host answers, a denied one does not, and nothing gets past Squid. The role agentbox checks the inventory's values, builds each image whose tag does not exist yet, stops if an existing tag was built from another recipe, sets up or removes the editor and the peer broker, writes the managed settings and the launcher, and checks the session image. At the end it writes the stamp for the roles this run applied. A failed check stops the run before that, and what was applied until then stays. The VM is then ready for sessions.](images/sandbox.svg)
+
 A run, in order:
 
 1. **Reads the stamp**, `/etc/agent-sandbox/deployed.json`: which version

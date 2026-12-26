@@ -1,8 +1,8 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are four, the first three
-shown in `docs/design.md`, the last in `docs/virtualbox.md`:
+without breaking them in some viewers. There are five, all shown in
+`docs/design.md` except `provision.svg`, which is in `docs/virtualbox.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
   contained.
@@ -14,6 +14,8 @@ shown in `docs/design.md`, the last in `docs/virtualbox.md`:
   wrote in a sandbox of its own.
 - `docs/images/provision.svg`, under "Provisioning": a flowchart of the
   playbook `provision`.
+- `docs/images/sandbox.svg`, under "The playbook `sandbox`": a flowchart of
+  the playbook `sandbox`.
 
 ---
 
@@ -28,6 +30,7 @@ shown in `docs/design.md`, the last in `docs/virtualbox.md`:
   - [claude-code-image.svg](#claude-code-imagesvg)
   - [agent-tools.svg](#agent-toolssvg)
   - [provision.svg](#provisionsvg)
+  - [sandbox.svg](#sandboxsvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
 
@@ -205,6 +208,27 @@ reached by a dashed `l-no` line. The tag says whether a step runs once for
 all targeted VMs or for each. The branches meet again at y 627, 960 and
 1080. When the order of the tasks in the role `virtualbox_vm` or in the
 playbook `wait` changes, this drawing changes too.
+
+### sandbox.svg
+
+`viewBox="0 0 1290 1551"`. A flowchart like `provision.svg`, with the same
+shapes and lines. The steps are numbered 1 to 5, as in the list below it in
+`docs/design.md`:
+
+| Part | x | y |
+|---|---|---|
+| The main column: steps and questions, centred on x 645 | 450–840 | 80–1539 |
+| The warning about an older collection | 20–380 | 249–314 |
+| What `--tags` and `--check` change, as plain text | 20–400 | 374–494 |
+| The role `agentbox`, a frame without a fill, `o-box` | 20–860 | 606–1398 |
+| An image's build, inside that frame | 40–380 | 848–913 |
+| The stops | 930–1270 | 485–1373 |
+
+A step has the colour of its role, and `b-mu` where the playbook itself
+does it. The tag names the option that selects the role, `always` for a
+step that runs with any tag, or `per image`. The branches meet again at
+y 342 and 1053. When the playbook, the order of the tasks in one of the
+three roles or what they check changes, this drawing changes too.
 
 ## Changing a diagram
 

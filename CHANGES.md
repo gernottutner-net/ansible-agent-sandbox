@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "The playbook `sandbox`": a flowchart of the playbook, `docs/images/sandbox.svg`; its layout in `dev/diagrams.md`.
 - `docs/design.md`, "The playbook `sandbox`": what a run does, in order, what `--tags` and `--check` do, and what it leaves alone. The table in README, "The playbooks", links to it.
 - `docs/release-tests.md`, "To test before the next release": the checks that unreleased changes owe, the one of `provision` first; it was in "Not covered yet".
 - `docs/release-tests.md`, "A smaller run": a release that changes only controller scripts does not need steps 1 to 9.
