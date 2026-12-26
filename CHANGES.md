@@ -5,6 +5,21 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-26
+
+#### Added
+
+- `docs/release-tests.md`, "To test before the next release": the checks that unreleased changes owe, the one of `provision` first; it was in "Not covered yet".
+- `docs/release-tests.md`, "A smaller run": a release that changes only controller scripts does not need steps 1 to 9.
+
+#### Changed
+
+- `dev/releasing.md`, "When a release is due", new; "How to release", step 3: one test run for all collected changes, on one commit. `dev/testing.md` and `.claude/CLAUDE.md` follow.
+
+#### Decisions
+
+- Changes collect until the maintainer calls a release, and share its tests. Only a fix for something broken or insecure is released at once. Before, any change a user would want made a release due.
+
 ### 2026-12-25
 
 #### Added
@@ -17,7 +32,7 @@ level.
 
 #### Changed
 
-- `provision` fetches Debian's checksum list and image only when a targeted VM does not exist yet. Before, every run fetched the list, and a newer image even when only existing VMs were targeted; starting one now downloads nothing. README, "Starting and stopping the VM"; `docs/virtualbox.md`, "Provisioning", which had said "downloaded once". Not run on a VM yet: `docs/release-tests.md`, "Not covered yet".
+- `provision` fetches Debian's checksum list and image only when a targeted VM does not exist yet. Before, every run fetched the list, and a newer image even when only existing VMs were targeted; starting one now downloads nothing. README, "Starting and stopping the VM"; `docs/virtualbox.md`, "Provisioning", which had said "downloaded once". Not run on a VM yet: `docs/release-tests.md`, "To test before the next release".
 
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
 

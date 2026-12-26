@@ -53,9 +53,10 @@ ansible-galaxy collection install "git+file://$repo,<branch>" -p "$try" --force
 ```
 
 - **Each unfinished feature on a branch of its own.** `main` holds
-  finished work only, so that a release can be cut from it at any time; a
-  feature is merged into `main` once its tests have run. Small fixes and
-  docs go to `main` directly.
+  finished work only, so that a release can be cut from it once
+  [the checks it owes](../docs/release-tests.md#to-test-before-the-next-release)
+  have run; a feature is merged into `main` once its tests have run. Small
+  fixes and docs go to `main` directly.
 - **Each feature branch has an issue, labelled `branch`, and a line in
   [branches.md](branches.md)**, which says where it stands.
 - **Two unfinished features on one VM:** a scratch merge of both,

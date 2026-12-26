@@ -10,6 +10,7 @@ release.
 ## Contents
 
 - [What a tag means](#what-a-tag-means)
+- [When a release is due](#when-a-release-is-due)
 - [Which version](#which-version)
 - [How to release](#how-to-release)
 - [The release-signing key](#the-release-signing-key)
@@ -33,6 +34,19 @@ maintainer signed it, and it can be pinned.
 - **Not every commit on `main` is tagged.** `main` is what comes next.
   Changes collect under `[Unreleased]` in CHANGES.md until a release is due.
 
+## When a release is due
+
+- **Something broken or insecure is released at once.** The release takes
+  along what has collected on `main`, so the checks owed for that run first.
+- **Everything else collects** under `[Unreleased]`, until the maintainer
+  calls a release: when a theme is finished, or about once a week. Several
+  changes then share one test run, one upgrade and one announcement.
+- **Each commit that changes behaviour adds the checks it owes** to
+  [docs/release-tests.md, "To test before the next release"](../docs/release-tests.md#to-test-before-the-next-release).
+  A release is made only when that list is empty.
+- **Docs only:** none is due, except for docs that mislead about installing
+  or about security ([Which version](#which-version)).
+
 ## Which version
 
 Semver, below 1.0.0 until the extension points are stable.
@@ -45,11 +59,8 @@ Semver, below 1.0.0 until the extension points are stable.
 | Docs that fix something misleading about installing or about security | **patch** | a wrong install line; a wrong claim about what the sandbox protects |
 | Extension points stable, and compatibility promised from then on | **1.0.0** | |
 
-When `[Unreleased]` holds changes of several kinds, the highest one decides.
-
-A release is due when `[Unreleased]` holds a fix or a change a user would
-want, not when a certain amount has collected. Fixes for something broken
-or insecure are released at once.
+When `[Unreleased]` holds changes of several kinds, the highest one decides:
+fixes collected with one new feature make a minor release.
 
 ## How to release
 
@@ -62,10 +73,16 @@ or insecure are released at once.
    playbook `update_check` reads it. A release with nothing to do still
    gets an entry, with an empty `run`.
 3. The release tests from [docs/release-tests.md](../docs/release-tests.md)
-   that the change needs have run, and are recorded there: the full run
-   for code changes, the upgrade test from the previous tag where a role
-   changed, and the known-unknowns session where Claude Code, the managed
-   settings or the launcher changed. Trying a change on a deployed VM
+   that the changes need have run, once for all of them, on one commit, and
+   are recorded there: the full run for code changes, or the
+   [smaller run](../docs/release-tests.md#a-smaller-run) where only
+   controller scripts changed; the upgrade test from the previous tag where
+   a role changed; the known-unknowns session where Claude Code, the managed
+   settings or the launcher changed; and the checks under "To test before
+   the next release". No other change goes to `main` between that commit and
+   the release. If a check fails, the change is fixed, and every step and
+   check the fix can affect runs again, or it is reverted and waits for a
+   later release. Trying a change on a deployed VM
    before that, as [dev/testing.md](testing.md) describes, does not
    count as a release test.
 4. `galaxy.yml` has the new version, and so have the README's pinned

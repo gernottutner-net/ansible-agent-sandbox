@@ -31,6 +31,7 @@ led to.
 - [How to run them](#how-to-run-them)
   - [Before](#before)
   - [The steps](#the-steps)
+  - [A smaller run](#a-smaller-run)
   - [Afterwards](#afterwards)
 - [The runs before v0.1.0](#the-runs-before-v010)
   - [First run](#first-run)
@@ -162,6 +163,7 @@ led to.
   - [Steps 1 to 9 for v0.25.0](#steps-1-to-9-for-v0250)
   - [The dashboard in v0.25.0](#the-dashboard-in-v0250)
   - [Observations of v0.25.0](#observations-of-v0250)
+- [To test before the next release](#to-test-before-the-next-release)
 - [Not covered yet](#not-covered-yet)
 
 ---
@@ -404,6 +406,22 @@ linked sessions; a refused `curl` to `example.com` and a connection past
 Squid show in the egress panel; the URL without its token shows no data;
 after `Ctrl-C`, `pgrep -f '^python3 -I -$'` on the VM finds nothing; with
 the VM off, the page says so.
+
+### A smaller run
+
+A release that changes only controller scripts from `examples/`
+(`agentbox-remote`, `agentbox-update`, `agentbox-web`), beside docs, the
+version and its entry in `meta/updates.yml`, does not need steps 1 to 9:
+nothing it changes runs in them. It needs
+
+- the scripts' own tests in `dev/`, where they have some, both linters and
+  `--syntax-check` ([dev/linting.md](../dev/linting.md#running-them));
+- the checks above for each changed script, on a VM built from the previous
+  release;
+- what is listed under
+  [To test before the next release](#to-test-before-the-next-release).
+
+A changed role, playbook or other file in `examples/` needs the full run.
 
 ### Afterwards
 
@@ -3122,14 +3140,19 @@ session under `--tmux`, an editor and a shell.
    [v0.24.0](#observations-of-v0240) 1: `Device or resource busy`. See "Not
    covered yet". Issue #48.
 
-## Not covered yet
+## To test before the next release
+
+The checks that the changes under `[Unreleased]` in CHANGES.md owe, beyond
+[steps 1 to 9](#the-steps). A commit that changes behaviour adds its checks
+here; [the release's run](../dev/releasing.md#how-to-release) does them all.
+A check that has run moves to that release's section, with its result. One
+that ran earlier counts only if nothing it tests has changed since.
 
 - [`provision`](virtualbox.md#provisioning) fetching Debian's image only for
-  a new VM, changed after `v0.25.0`: tested on 2026-12-25 with stand-ins for
+  a new VM, changed after `v0.25.0`. Tested on 2026-12-25 with stand-ins for
   the steps that download or change something, and VirtualBox's real list of
-  VMs. An existing VM alone fetched nothing; an existing one with a new one
-  fetched the image, and two new ones fetched it once. To run on VMs, before
-  the next release:
+  VMs: an existing VM alone fetched nothing; an existing one with a new one
+  fetched the image, and two new ones fetched it once. To run on VMs:
   - `provision` of an existing, running VM and a new one in one run: the
     image is checked once, the new VM is created, and the existing one is
     neither changed nor restarted.
@@ -3137,6 +3160,11 @@ session under `--tmux`, an editor and a shell.
     `-e vm_image_checksum_url=https://192.0.2.1/SHA512SUMS`, an address
     nothing answers at: the VM starts, and the tasks that download are
     skipped.
+  - The VM's disk and the upgrade test, as [The steps](#the-steps) say for a
+    release that changes the `virtualbox_vm` role.
+
+## Not covered yet
+
 - Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):
   tested with stand-ins for Ansible only (`dev/test-agentbox-update.py`).
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a
