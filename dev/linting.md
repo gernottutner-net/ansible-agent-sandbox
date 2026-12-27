@@ -69,7 +69,7 @@ conditions, which read better on one line than split mid-expression. At
 
 | Rule | Why |
 |---|---|
-| `var-naming[no-role-prefix]` | The variable names are part of the interface. `sandbox_user` and `egress_allowlist` are shared by several roles, and `vm_` is the documented prefix of `virtualbox_vm`. Role prefixes would break every inventory. |
+| `var-naming[no-role-prefix]` | The variable names are part of the interface. `sandbox_user` and `egress_allowlist` are shared by several roles, and `vm_` is the documented prefix of `virtualbox_vm` (`vm_updates_` is that of the role `vm_updates`). Role prefixes would break every inventory. |
 | `name[template]` | Task names in `virtualbox_vm` start with `[{{ vm_name }}]`, so the output shows, with several VMs, which VM a task ran for. |
 | `galaxy[no-changelog]` | The changelog is `CHANGES.md`, which the rule does not recognise, and the collection is never published to Galaxy. |
 

@@ -396,6 +396,28 @@ VirtualBox's log, `VBox.log` in the machine folder, shows no
 built by the previous release, `provision` leaves its VMDK and its
 controller as they are.
 
+A release that changes the role `vm_updates` also checks
+[the VM's updates](../README.md#keeping-the-vm-up-to-date), each with
+`sandbox --tags updates`: after step 2, `apt-config dump` has
+`APT::Periodic::Unattended-Upgrade "1"` and
+`Unattended-Upgrade::Automatic-Reboot "false"`, and
+`sudo unattended-upgrade --dry-run --debug` names Debian's origins. With the
+package purged, its `20auto-upgrades` and the role's file deleted and both of
+apt's timers disabled, a run brings all of it back, and the next is
+`changed=0`. With `vm_updates_enabled: false`, the value is `"0"`,
+the daily job adds nothing to
+`/var/log/unattended-upgrades/unattended-upgrades.log`, and the next run is
+`changed=0`; set back, the same job writes to the log. The job is
+`sudo rm -f /var/lib/apt/periodic/upgrade-stamp`, then
+`sudo /usr/lib/apt/apt.systemd.daily install`: started through systemd, it is
+skipped while the host is on battery. A later file in
+`/etc/apt/apt.conf.d/` that sets another value fails the run at the role's
+check. With an update pending, for which a package can be downgraded
+(`apt-cache madison <package>`), `-e vm_updates_now=true` installs it and
+names it, with the daily updates on and off, and once with the host on
+battery; under `--check` it installs
+nothing; the next run with it says that nothing was pending, `changed=0`.
+
 A release that changes [the dashboard](../README.md#the-dashboard), or
 what it reads (the launcher's `--list`, the containers' names, Squid's
 log, the nftables table, the broker's log), also checks `agentbox-web`,
@@ -3162,6 +3184,16 @@ that ran earlier counts only if nothing it tests has changed since.
     skipped.
   - The VM's disk and the upgrade test, as [The steps](#the-steps) say for a
     release that changes the `virtualbox_vm` role.
+- [The role `vm_updates`](design.md#vm_updates-debians-updates-on-the-vm), new
+  after `v0.25.0`. Tried on 2026-12-27 on a new VM, from the uncommitted tree
+  ([Decisions](design.md#decisions) 35). To run:
+  - The upgrade test: before it, `update_check` names `vm_updates` as never
+    stamped; `sandbox --check --diff` shows the role's file and the stamp;
+    after it, `changed=0` and `Up to date`.
+  - The upgrade with `agentbox-update`, whose words for the role's tasks are
+    new, as [The steps](#the-steps) say: its summary names the VM's daily
+    updates.
+  - The role's own checks, as [The steps](#the-steps) say.
 
 ## Not covered yet
 

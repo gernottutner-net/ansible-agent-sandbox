@@ -1,0 +1,15 @@
+// {{ ansible_managed }}
+// Read after the package's 20auto-upgrades and 50unattended-upgrades, which
+// stay as they are. Which updates are installed is Debian's own choice, the
+// Origins-Pattern in 50unattended-upgrades.
+
+{% if vm_updates_enabled | bool %}
+APT::Periodic::Enable "1";
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+{% else %}
+APT::Periodic::Unattended-Upgrade "0";
+{% endif %}
+
+// A reboot ends every session, so when to reboot is the user's decision.
+Unattended-Upgrade::Automatic-Reboot "false";

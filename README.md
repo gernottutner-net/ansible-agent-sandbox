@@ -53,6 +53,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Snapshots and teardown](#snapshots-and-teardown)
 - [Starting and stopping the VM](#starting-and-stopping-the-vm)
 - [Tuning the VM](#tuning-the-vm)
+- [Keeping the VM up to date](#keeping-the-vm-up-to-date)
 - [Sessions](#sessions)
   - [The launcher](#the-launcher)
   - [Sessions that outlive the connection](#sessions-that-outlive-the-connection)
@@ -86,13 +87,14 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 
 ## What you get
 
-Four roles. `virtualbox_vm` runs on the VirtualBox host, from the playbooks
-`provision`, `snapshot` and `destroy`. The other three configure the guest
+Five roles. `virtualbox_vm` runs on the VirtualBox host, from the playbooks
+`provision`, `snapshot` and `destroy`. The other four configure the guest
 over SSH, in this order, from the playbook `sandbox`.
 
 | Role | What it does |
 |---|---|
 | `virtualbox_vm` | The VM from Debian's checksum-verified cloud image: a NAT and a host-only NIC with pinned MACs, a cloud-init seed with an `ansible` account and your key, headless start; snapshots with one rolling slot plus a baseline; teardown. Details in [docs/virtualbox.md](docs/virtualbox.md). |
+| `vm_updates` | Debian's updates on the VM, installed daily by `unattended-upgrades`, never with a reboot, or turned off ([Keeping the VM up to date](#keeping-the-vm-up-to-date)). |
 | `podman` | Podman with crun and pasta; a sudo-less user `agent` with a pinned subuid range, lingering, and delegated cgroup v2 limits. Asserts no sudo rights and no overlapping ranges. Its parts, with diagrams, are in [docs/design.md](docs/design.md#podman-runtime-and-identity). |
 | `egress_proxy` | Squid with a default-deny allowlist, and an nftables rule on `agent`'s uid that makes Squid the only way out. Probes an allowed host, a denied one and a bypass on every run. |
 | `agentbox` | The image (Debian, Node, a pinned Claude Code), Claude Code's managed settings, and the launcher `/usr/local/bin/agentbox`, the only supported way to start a session. With the playbook `git_token`, it also hands a project its [repository tokens](#repository-tokens). With links in the inventory, it also sets up the [Agent Intercom](#agent-intercom), so sessions can talk to each other. Once you accept Microsoft's licence, it adds [the editor](#the-editor): VS Code in your browser, beside each session, in English only. What the role makes, with diagrams, is in [docs/design.md](docs/design.md#agentbox-image-managed-settings-and-launcher). |
@@ -114,7 +116,7 @@ options.
 | [`init`](#configure) | Sets up a working directory with your configuration. Changes nothing in VirtualBox or on a VM | Once, at the start, or for another VM |
 | [`provision`](docs/virtualbox.md#provisioning) | Creates the VM if it does not exist, starts it if it is off, and waits until Ansible can reach it | For the first setup, to start the VM, and for new memory or CPU values, with the VM off |
 | [`wait`](docs/virtualbox.md#waiting-for-the-guest) | Waits for SSH and for cloud-init. `provision` runs it at its end | Rarely on its own |
-| [`sandbox`](docs/design.md#the-playbook-sandbox) | Applies the roles `podman`, `egress_proxy` and `agentbox` to the running VM, and checks the result | After `provision`, after a change to your policy, and for an update |
+| [`sandbox`](docs/design.md#the-playbook-sandbox) | Applies the roles `vm_updates`, `podman`, `egress_proxy` and `agentbox` to the running VM, and checks the result | After `provision`, after a change to your policy, and for an update |
 | [`git_token`](#repository-tokens) | Writes the repository tokens of one project to the VM, or removes them | When a project needs its tokens |
 | [`snapshot`](#snapshots-and-teardown) | Lists, takes, restores or deletes snapshots of the VM | Before something risky, and to go back |
 | [`update_check`](#what-an-update-needs) | Reports what a new release needs. Changes nothing, unless you ask it to install the controller scripts | After installing a new release |
@@ -463,7 +465,8 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox/`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox/` but `vm_updates_enabled`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| `vm_updates_enabled` | `sandbox` | nothing: it is about the VM, not the sessions |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -787,6 +790,68 @@ falls behind.
 **The disk** is grown once, when the VM is created. Changing
 `vm_disk_size` later has no effect on that VM; for a bigger disk, create a
 new VM.
+
+## Keeping the VM up to date
+
+The VM installs Debian's updates by itself, once a day, with
+`unattended-upgrades`: security updates and those of Debian's point
+releases, the kernel, Podman and Squid among them. A VM that was off catches
+up after its start, unless the host runs on battery (below). The role
+`vm_updates` sets this up and checks it in every `sandbox` run.
+
+**To install the pending updates now**, instead of waiting for the daily run:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags updates -e vm_updates_now=true
+```
+
+It installs what the daily run would, also when the daily updates are off, and
+says at the end what it installed and whether a reboot is due. It does not
+reboot. Without the option, `sandbox` installs no updates.
+
+**What does not update itself:**
+
+- **A running kernel.** The VM never reboots on its own, since that ends
+  every session; a new kernel runs after the next reboot (below).
+- **The images.** Debian's packages and Node in the
+  [session image](#software-in-the-image), the project images and the
+  [editor](#the-editor)'s are as old as the build. A new image tag alone may
+  not renew them, because Podman reuses the layers it has. A deliberate way to
+  renew them is planned (issue #59).
+- **Claude Code and VS Code Server.** Both are pinned:
+  [Updating Claude Code](#updating-claude-code), [The editor](#the-editor).
+
+**On a laptop**, the VM sees the host's power supply, and Debian skips the
+daily run while it is on battery. If yours is often on battery when the run is
+due, between 6 and 7 in the morning in the VM's time zone or after the VM's
+start, use the command above now and then: it installs them on battery too.
+
+**A new kernel** leaves a note on the VM until the next reboot. This names the
+packages that wait for one, or says that there are none, on the VM as the
+account Ansible uses:
+
+```bash
+cat /var/run/reboot-required.pkgs 2>/dev/null || echo "no reboot needed"
+```
+
+End your sessions first, then reboot the VM with `sudo reboot`. That clears
+every `session` [repository token](#repository-tokens).
+
+To turn the daily updates off, set this in
+`group_vars/agent_sandbox/50-mine.yml` and run `sandbox`:
+
+```yaml
+vm_updates_enabled: false
+```
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox --tags updates
+```
+
+It turns them off even though Debian's cloud image comes with them on. The
+package stays installed; without the line, the next run turns them on again.
+Which updates are installed is Debian's default, in
+`/etc/apt/apt.conf.d/50unattended-upgrades`, which the role does not change.
 
 ## Sessions
 

@@ -207,7 +207,7 @@ def check(name, ok, case):
 # renamed one would silently be shown by its new name.
 ROOT = os.path.dirname(os.path.dirname(SCRIPT))
 names = set()
-for top in ("roles/podman", "roles/egress_proxy", "roles/agentbox", "playbooks"):
+for top in ("roles/vm_updates", "roles/podman", "roles/egress_proxy", "roles/agentbox", "playbooks"):
     for where, _, files in os.walk(f"{ROOT}/{top}"):
         for f in files:
             if f.endswith(".yml"):

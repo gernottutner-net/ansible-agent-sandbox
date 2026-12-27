@@ -192,6 +192,9 @@ installed() {
 # release's tasks need no newer script.
 words() {
     cat <<'EOF'
+Install unattended-upgrades|the VM's daily updates
+Configure the daily updates|the VM's daily updates
+Ensure apt's daily timers are enabled and running|the VM's daily updates
 Install Podman and rootless prerequisites|Podman's packages
 Create the sandbox user|the sandbox account
 Keep the sandbox home private|the sandbox account

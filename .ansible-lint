@@ -13,7 +13,8 @@ exclude_paths:
 skip_list:
   # The variable names are part of the interface: sandbox_user and
   # egress_allowlist are shared by several roles, vm_ is the documented prefix
-  # of virtualbox_vm. Role prefixes would break every inventory.
+  # of virtualbox_vm, vm_updates_ that of vm_updates. Role prefixes would break
+  # every inventory.
   - var-naming[no-role-prefix]
   # The "[{{ vm_name }}]" prefix shows, with several VMs, which VM a task ran for.
   - name[template]

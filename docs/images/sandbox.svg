@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1551" width="1290" height="1551" role="img" aria-label="Flowchart of the playbook sandbox. It reads the stamp, which says what version of the collection last applied each role, and warns if the installed collection is older. Then it applies the roles in order. The role podman sets up rootless Podman and the account agent, and checks that agent has no sudo rights and that limits can bind. The role egress_proxy sets up Squid and the nftables rule, and checks that an allowed host answers, a denied one does not, and nothing gets past Squid. The role agentbox checks the inventory's values, builds each image whose tag does not exist yet, stops if an existing tag was built from another recipe, sets up or removes the editor and the peer broker, writes the managed settings and the launcher, and checks the session image. At the end it writes the stamp for the roles this run applied. A failed check stops the run before that, and what was applied until then stays. The VM is then ready for sessions.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1653" width="1290" height="1653" role="img" aria-label="Flowchart of the playbook sandbox. It reads the stamp, which says what version of the collection last applied each role, and warns if the installed collection is older. Then it applies the roles in order. The role vm_updates turns on Debian's daily updates of the VM, without automatic reboots, or turns them off, and checks that apt uses these settings. The role podman sets up rootless Podman and the account agent, and checks that agent has no sudo rights and that limits can bind. The role egress_proxy sets up Squid and the nftables rule, and checks that an allowed host answers, a denied one does not, and nothing gets past Squid. The role agentbox checks the inventory's values, builds each image whose tag does not exist yet, stops if an existing tag was built from another recipe, sets up or removes the editor and the peer broker, writes the managed settings and the launcher, and checks the session image. At the end it writes the stamp for the roles this run applied. A failed check stops the run before that, and what was applied until then stays. The VM is then ready for sessions.">
 <style>
 @media (prefers-color-scheme: dark){
 text{fill:#e3e8ef}
 .bg{fill:#0f141b}
 .sub{fill:#95a2b4}
 .mu{fill:#95a2b4}
+.b-upd{fill:#26202b;stroke:#e682b0}
 .b-pod{fill:#14272b;stroke:#3cc4b3}
 .b-egr{fill:#2b2623;stroke:#f0a35a}
 .b-box{fill:#222435;stroke:#a990ec}
@@ -12,6 +13,7 @@ text{fill:#e3e8ef}
 .b-mu{fill:#1b2129;stroke:#95a2b4}
 .b-ok{fill:#192b27;stroke:#5cc77a}
 .b-no{fill:#231c22;stroke:#f07066}
+.c-upd{fill:#e682b0}
 .c-pod{fill:#3cc4b3}
 .c-egr{fill:#f0a35a}
 .c-box{fill:#a990ec}
@@ -27,7 +29,7 @@ text{fill:#e3e8ef}
   <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no" fill="#c23a2f"/></marker>
 </defs>
 
-<rect class="bg" x="0" y="0" width="1290" height="1551" fill="#f4f6f9"/>
+<rect class="bg" x="0" y="0" width="1290" height="1653" fill="#f4f6f9"/>
 
 <text class="ti" x="20" y="38" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="20px" fill="#18212c" font-weight="700">What the playbook sandbox does</text>
 <text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">tutner.agent_sandbox: on each running VM, as the account ansible with sudo; a second run changes only what differs</text>
@@ -60,131 +62,141 @@ text{fill:#e3e8ef}
 <path class="l-mu" d="M200,314 L200,342 L642,342" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <text class="sub" x="655" y="336" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no</text>
 <path class="l-mu" d="M645,322 L645,362" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="updates">
+  <rect class="frame b-upd" x="450" y="364" width="390" height="82" rx="7" stroke-width="1.6" fill="#ece4eb" stroke="#a3386c"/>
+  <text class="h" x="466" y="386" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">2 Role vm_updates</text>
+  <text class="tag c-upd" x="826" y="386" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#a3386c" font-weight="600" text-anchor="end">--tags updates</text>
+  <text class="sub" x="466" y="405" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Debian's updates on the VM, daily, without a reboot</text>
+  <text x="466" y="422" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">checks: apt uses these settings</text>
+</g>
+<path class="l-mu" d="M645,446 L645,464" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="podman">
-  <rect class="frame b-pod" x="450" y="364" width="390" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
-  <text class="h" x="466" y="386" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">2 Role podman</text>
-  <text class="tag c-pod" x="826" y="386" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#13806f" font-weight="600" text-anchor="end">--tags podman</text>
-  <text class="sub" x="466" y="405" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Podman; the account agent, with a subuid range and a</text>
-  <text class="sub" x="466" y="422" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">systemd instance of its own</text>
-  <text x="466" y="439" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">checks: agent has no sudo rights, limits can bind</text>
+  <rect class="frame b-pod" x="450" y="466" width="390" height="99" rx="7" stroke-width="1.6" fill="#deebec" stroke="#13806f"/>
+  <text class="h" x="466" y="488" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">3 Role podman</text>
+  <text class="tag c-pod" x="826" y="488" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#13806f" font-weight="600" text-anchor="end">--tags podman</text>
+  <text class="sub" x="466" y="507" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Podman; the account agent, with a subuid range and a</text>
+  <text class="sub" x="466" y="524" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">systemd instance of its own</text>
+  <text x="466" y="541" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">checks: agent has no sudo rights, limits can bind</text>
 </g>
-<path class="l-mu" d="M645,463 L645,483" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,565 L645,585" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="egress">
-  <rect class="frame b-egr" x="450" y="485" width="390" height="99" rx="7" stroke-width="1.6" fill="#ede6df" stroke="#b8650f"/>
-  <text class="h" x="466" y="507" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">3 Role egress_proxy</text>
-  <text class="tag c-egr" x="826" y="507" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#b8650f" font-weight="600" text-anchor="end">--tags egress</text>
-  <text class="sub" x="466" y="526" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Squid with the allowlist; an nftables rule that leaves</text>
-  <text class="sub" x="466" y="543" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the account agent no other way out</text>
-  <text x="466" y="560" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">checks: allowed host, denied host, a way past Squid</text>
+  <rect class="frame b-egr" x="450" y="587" width="390" height="99" rx="7" stroke-width="1.6" fill="#ede6df" stroke="#b8650f"/>
+  <text class="h" x="466" y="609" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">4 Role egress_proxy</text>
+  <text class="tag c-egr" x="826" y="609" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#b8650f" font-weight="600" text-anchor="end">--tags egress</text>
+  <text class="sub" x="466" y="628" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Squid with the allowlist; an nftables rule that leaves</text>
+  <text class="sub" x="466" y="645" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the account agent no other way out</text>
+  <text x="466" y="662" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">checks: allowed host, denied host, a way past Squid</text>
 </g>
-<text class="bold" x="20" y="386" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">With --tags</text>
-<text class="sub" x="20" y="405" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">only the selected roles run, and only they are</text>
-<text class="sub" x="20" y="422" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">stamped; the others have to be on the VM already</text>
-<text class="bold" x="20" y="458" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">With --check</text>
-<text class="sub" x="20" y="477" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no image is built, and the checks that need the</text>
-<text class="sub" x="20" y="494" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">finished state are skipped</text>
-<path class="l-mu" d="M645,584 L645,648" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<text class="bold" x="20" y="488" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">With --tags</text>
+<text class="sub" x="20" y="507" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">only the selected roles run, and only they are</text>
+<text class="sub" x="20" y="524" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">stamped; the others have to be on the VM already</text>
+<text class="bold" x="20" y="560" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">With --check</text>
+<text class="sub" x="20" y="579" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no image is built, and the checks that need the</text>
+<text class="sub" x="20" y="596" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">finished state are skipped</text>
+<path class="l-mu" d="M645,686 L645,750" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="agentbox">
-  <rect class="frame o-box" x="20" y="606" width="840" height="792" rx="8" stroke-width="1.6" fill="none" stroke="#6648b8"/>
-  <text class="h" x="36" y="630" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">4 Role agentbox</text>
-  <text class="tag c-box" x="846" y="630" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">--tags agentbox</text>
+  <rect class="frame o-box" x="20" y="708" width="840" height="792" rx="8" stroke-width="1.6" fill="none" stroke="#6648b8"/>
+  <text class="h" x="36" y="732" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">5 Role agentbox</text>
+  <text class="tag c-box" x="846" y="732" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">--tags agentbox</text>
 </g>
 <g data-part="inventory">
-  <rect class="frame b-box" x="450" y="650" width="390" height="65" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="466" y="672" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Check the inventory's values</text>
-  <text class="sub" x="466" y="691" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">before this role changes anything</text>
+  <rect class="frame b-box" x="450" y="752" width="390" height="65" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="466" y="774" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Check the inventory's values</text>
+  <text class="sub" x="466" y="793" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">before this role changes anything</text>
 </g>
-<path class="l-mu" d="M645,715 L645,735" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,817 L645,837" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="recipe">
-  <rect class="frame b-box" x="450" y="737" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="466" y="759" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Write the image's recipe</text>
-  <text class="tag c-box" x="826" y="759" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">per image</text>
-  <text class="sub" x="466" y="778" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the session image first, then one for each project with</text>
-  <text class="sub" x="466" y="795" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">packages of its own</text>
+  <rect class="frame b-box" x="450" y="839" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="466" y="861" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Write the image's recipe</text>
+  <text class="tag c-box" x="826" y="861" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">per image</text>
+  <text class="sub" x="466" y="880" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the session image first, then one for each project with</text>
+  <text class="sub" x="466" y="897" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">packages of its own</text>
 </g>
-<path class="l-mu" d="M645,819 L645,839" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,921 L645,941" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="tag">
-  <path class="frame b-mu" d="M645,841 L785,881 L645,921 L505,881 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
-  <text class="mid bold" x="645" y="877" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">Does the image's</text>
-  <text class="mid bold" x="645" y="893" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">tag exist?</text>
+  <path class="frame b-mu" d="M645,943 L785,983 L645,1023 L505,983 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="mid bold" x="645" y="979" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">Does the image's</text>
+  <text class="mid bold" x="645" y="995" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">tag exist?</text>
 </g>
 <g data-part="build">
-  <rect class="frame b-box" x="40" y="848" width="340" height="65" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="56" y="870" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Build the image</text>
-  <text class="tag c-box" x="366" y="870" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">per image</text>
-  <text class="sub" x="56" y="889" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">podman build as agent, through Squid</text>
+  <rect class="frame b-box" x="40" y="950" width="340" height="65" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="56" y="972" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Build the image</text>
+  <text class="tag c-box" x="366" y="972" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#6648b8" font-weight="600" text-anchor="end">per image</text>
+  <text class="sub" x="56" y="991" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">podman build as agent, through Squid</text>
 </g>
-<path class="l-mu" d="M505,881 L383,881" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
-<text class="sub" x="480" y="874" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no</text>
-<text class="sub" x="655" y="936" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
-<path class="l-mu" d="M645,921 L645,951" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M505,983 L383,983" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<text class="sub" x="480" y="976" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no</text>
+<text class="sub" x="655" y="1038" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
+<path class="l-mu" d="M645,1023 L645,1053" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="same">
-  <path class="frame b-mu" d="M645,953 L785,993 L645,1033 L505,993 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
-  <text class="mid bold" x="645" y="989" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">Built from</text>
-  <text class="mid bold" x="645" y="1005" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">this recipe?</text>
+  <path class="frame b-mu" d="M645,1055 L785,1095 L645,1135 L505,1095 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="mid bold" x="645" y="1091" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">Built from</text>
+  <text class="mid bold" x="645" y="1107" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">this recipe?</text>
 </g>
-<path class="l-mu" d="M210,913 L210,1053 L642,1053" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
-<text class="sub" x="655" y="1047" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
-<path class="l-mu" d="M645,1033 L645,1073" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M210,1015 L210,1155 L642,1155" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<text class="sub" x="655" y="1149" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
+<path class="l-mu" d="M645,1135 L645,1175" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="optional">
-  <rect class="frame b-box" x="450" y="1075" width="390" height="99" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="466" y="1097" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Set up the editor and the peer broker</text>
-  <text class="sub" x="466" y="1116" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the editor if its licence is accepted, its image built</text>
-  <text class="sub" x="466" y="1133" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">as above; the broker if links are set; what is not</text>
-  <text class="sub" x="466" y="1150" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">wanted is removed</text>
+  <rect class="frame b-box" x="450" y="1177" width="390" height="99" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="466" y="1199" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Set up the editor and the peer broker</text>
+  <text class="sub" x="466" y="1218" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the editor if its licence is accepted, its image built</text>
+  <text class="sub" x="466" y="1235" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">as above; the broker if links are set; what is not</text>
+  <text class="sub" x="466" y="1252" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">wanted is removed</text>
 </g>
-<path class="l-mu" d="M645,1174 L645,1194" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,1276 L645,1296" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="launcher">
-  <rect class="frame b-box" x="450" y="1196" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="466" y="1218" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Write the settings and the launcher</text>
-  <text class="sub" x="466" y="1237" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Claude Code's managed settings and CLAUDE.md, the</text>
-  <text class="sub" x="466" y="1254" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">directories for projects and logins, tmux, agentbox</text>
+  <rect class="frame b-box" x="450" y="1298" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="466" y="1320" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Write the settings and the launcher</text>
+  <text class="sub" x="466" y="1339" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Claude Code's managed settings and CLAUDE.md, the</text>
+  <text class="sub" x="466" y="1356" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">directories for projects and logins, tmux, agentbox</text>
 </g>
-<path class="l-mu" d="M645,1278 L645,1298" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,1380 L645,1400" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="verify">
-  <rect class="frame b-box" x="450" y="1300" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
-  <text class="h" x="466" y="1322" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Check the session image</text>
-  <text class="sub" x="466" y="1341" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">its user, Claude Code's version, git's credential helper,</text>
-  <text class="sub" x="466" y="1358" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">and that no proxy is baked in</text>
+  <rect class="frame b-box" x="450" y="1402" width="390" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="466" y="1424" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Check the session image</text>
+  <text class="sub" x="466" y="1443" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">its user, Claude Code's version, git's credential helper,</text>
+  <text class="sub" x="466" y="1460" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">and that no proxy is baked in</text>
 </g>
-<path class="l-mu" d="M645,1382 L645,1418" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,1484 L645,1520" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="write-stamp">
-  <rect class="frame b-mu" x="450" y="1420" width="390" height="65" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
-  <text class="h" x="466" y="1442" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">5 Write the stamp</text>
-  <text class="tag c-mu" x="826" y="1442" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" text-anchor="end">always</text>
-  <text class="sub" x="466" y="1461" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">for the roles this run applied; update_check reads it</text>
+  <rect class="frame b-mu" x="450" y="1522" width="390" height="65" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="h" x="466" y="1544" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">6 Write the stamp</text>
+  <text class="tag c-mu" x="826" y="1544" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#5a6575" font-weight="600" text-anchor="end">always</text>
+  <text class="sub" x="466" y="1563" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">for the roles this run applied; update_check reads it</text>
 </g>
-<path class="l-mu" d="M645,1485 L645,1505" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,1587 L645,1607" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="ready">
-  <rect class="frame b-ok" x="490" y="1507" width="310" height="32" rx="16" stroke-width="1.6" fill="#dce9e5" stroke="#1f7f45"/>
-  <text class="m mid" x="645" y="1527" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c" text-anchor="middle">ready for sessions: agentbox &lt;project&gt;</text>
+  <rect class="frame b-ok" x="490" y="1609" width="310" height="32" rx="16" stroke-width="1.6" fill="#dce9e5" stroke="#1f7f45"/>
+  <text class="m mid" x="645" y="1629" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c" text-anchor="middle">ready for sessions: agentbox &lt;project&gt;</text>
 </g>
 <g data-part="stop">
-  <rect class="frame b-no" x="930" y="485" width="340" height="99" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
-  <text class="h" x="946" y="507" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
-  <text class="sub" x="946" y="526" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">what was applied until then stays, but the stamp</text>
-  <text class="sub" x="946" y="543" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">is not written; fix the cause and run it again.</text>
-  <text class="sub" x="946" y="560" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Any other task that fails stops the run like this</text>
+  <rect class="frame b-no" x="930" y="587" width="340" height="99" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
+  <text class="h" x="946" y="609" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
+  <text class="sub" x="946" y="628" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">what was applied until then stays, but the stamp</text>
+  <text class="sub" x="946" y="645" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">is not written; fix the cause and run it again.</text>
+  <text class="sub" x="946" y="662" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Any other task that fails stops the run like this</text>
 </g>
-<path class="l-no" d="M840,534 L927,534" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="850" y="527" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
-<path class="l-no" d="M840,413 L895,413 L895,510 L927,510" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="850" y="406" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
-<path class="l-no" d="M840,682 L895,682 L895,560 L927,560" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="866" y="700" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-no" d="M840,636 L927,636" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="850" y="629" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-no" d="M840,515 L895,515 L895,612 L927,612" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="850" y="508" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-no" d="M840,784 L895,784 L895,662 L927,662" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="866" y="802" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
 <g data-part="stop-recipe">
-  <rect class="frame b-no" x="930" y="952" width="340" height="82" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
-  <text class="h" x="946" y="974" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop: the tag is taken</text>
-  <text class="sub" x="946" y="993" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a tag is never rebuilt from another recipe; set a</text>
-  <text class="sub" x="946" y="1010" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">new tag in the inventory. Also under --check</text>
+  <rect class="frame b-no" x="930" y="1054" width="340" height="82" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
+  <text class="h" x="946" y="1076" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop: the tag is taken</text>
+  <text class="sub" x="946" y="1095" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a tag is never rebuilt from another recipe; set a</text>
+  <text class="sub" x="946" y="1112" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">new tag in the inventory. Also under --check</text>
 </g>
-<path class="l-no" d="M785,993 L927,993" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="800" y="986" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">no</text>
+<path class="l-no" d="M785,1095 L927,1095" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="800" y="1088" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">no</text>
 <g data-part="stop-verify">
-  <rect class="frame b-no" x="930" y="1308" width="340" height="65" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
-  <text class="h" x="946" y="1330" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
-  <text class="sub" x="946" y="1349" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">as above: the stamp is not written</text>
+  <rect class="frame b-no" x="930" y="1410" width="340" height="65" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
+  <text class="h" x="946" y="1432" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
+  <text class="sub" x="946" y="1451" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">as above: the stamp is not written</text>
 </g>
-<path class="l-no" d="M840,1341 L927,1341" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="866" y="1334" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-no" d="M840,1443 L927,1443" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="866" y="1436" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-no" d="M840,405 L895,405 L895,515" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="850" y="398" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
 </svg>

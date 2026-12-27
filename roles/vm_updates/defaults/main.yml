@@ -1,0 +1,17 @@
+---
+# Debian's updates on the VM itself. The images are not touched by it: their
+# packages change only with a build (roles/agentbox).
+
+# Installs Debian's updates daily, with unattended-upgrades. false turns the
+# daily upgrade off, also where the cloud image had enabled it; the package
+# stays installed.
+vm_updates_enabled: true
+
+# Installs the pending updates during the run, also with the daily updates off
+# and while the host is on battery, when Debian skips them. Meant for one run,
+# -e vm_updates_now=true; in the inventory, every run would install updates.
+vm_updates_now: false
+
+# Sorts after the package's 20auto-upgrades and 50unattended-upgrades: apt
+# reads the directory in order, and the last value wins.
+vm_updates_apt_conf_path: /etc/apt/apt.conf.d/52agent-sandbox-updates

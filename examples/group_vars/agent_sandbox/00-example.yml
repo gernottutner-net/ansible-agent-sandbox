@@ -13,6 +13,11 @@ sandbox_user: agent
 sandbox_subuid_start: 200000
 sandbox_subuid_count: 65536
 
+# The VM installs Debian's updates daily, the kernel included, and never
+# reboots on its own: a new kernel runs after your next reboot. false turns
+# the daily updates off. The images are not updated by it.
+vm_updates_enabled: true
+
 # Default-deny egress for the sandbox user. The listen address is per host
 # (egress_proxy_address in host_vars).
 egress_proxy_port: 3128

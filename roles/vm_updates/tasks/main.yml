@@ -1,0 +1,118 @@
+---
+# Debian's updates on the VM, installed daily by unattended-upgrades. Debian's
+# cloud image brings it enabled; this role makes sure of it, or turns it off.
+
+# As text too: -e name=true hands over a string, not a boolean.
+- name: Check that the switches are true or false
+  ansible.builtin.assert:
+    that: _value | string | lower in ['true', 'false']
+    fail_msg: "{{ item }} must be true or false, got {{ _value }}."
+    quiet: true
+  vars:
+    _value: "{{ lookup('ansible.builtin.vars', item) }}"
+  loop:
+    - vm_updates_enabled
+    - vm_updates_now
+
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: vm_updates_enabled | bool or vm_updates_now | bool
+
+- name: Configure the daily updates
+  ansible.builtin.template:
+    src: apt-updates.conf.j2
+    dest: "{{ vm_updates_apt_conf_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# apt's own timers: the first fetches the package lists, the second installs.
+# Left alone when the updates are off; the setting above stops the upgrade.
+- name: Ensure apt's daily timers are enabled and running
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  when: vm_updates_enabled | bool
+
+# ---- verification -------------------------------------------------------------
+
+# What apt makes of all its files together, so that a later file which
+# overrides this role's is found.
+- name: Read apt's effective configuration
+  ansible.builtin.command: apt-config dump
+  register: _vm_updates_apt_config
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Assert the daily updates are as configured, without a reboot
+  vars:
+    _lines: "{{ _vm_updates_apt_config.stdout_lines }}"
+    _expected: >-
+      {{ ['APT::Periodic::Enable "1";',
+          'APT::Periodic::Update-Package-Lists "1";',
+          'APT::Periodic::Unattended-Upgrade "1";',
+          'Unattended-Upgrade::Automatic-Reboot "false";']
+         if vm_updates_enabled | bool else
+         ['APT::Periodic::Unattended-Upgrade "0";',
+          'Unattended-Upgrade::Automatic-Reboot "false";'] }}
+    _origins: "{{ _lines | select('match', 'Unattended-Upgrade::Origins-Pattern:: ') | list }}"
+  ansible.builtin.assert:
+    that:
+      - _expected | difference(_lines) | length == 0
+      - _origins | length > 0 or not vm_updates_enabled | bool
+    fail_msg: >-
+      apt does not use what {{ vm_updates_apt_conf_path }} sets. Missing:
+      {{ _expected | difference(_lines) | join(' ') or 'nothing' }}; origins to
+      update from: {{ _origins | length }}. Look for another file in
+      /etc/apt/apt.conf.d/ that sets it.
+    success_msg: >-
+      Daily updates are {{ 'on' if vm_updates_enabled | bool else 'off' }}, automatic reboots off
+  when: _vm_updates_apt_config.stdout_lines is defined
+
+# ---- the pending updates, on request -------------------------------------------
+
+# vm_updates_now=true: what the daily job would install, now. Not through its
+# systemd unit, which is skipped while the VirtualBox host runs on battery.
+# After the settings above, so that it does not reboot.
+- name: Install the pending updates now
+  when:
+    - vm_updates_now | bool
+    - not ansible_check_mode
+  block:
+    - name: Fetch the current package lists
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Install Debian's pending updates
+      ansible.builtin.command: unattended-upgrade -v
+      register: _vm_updates_run
+      changed_when: "'Packages that will be upgraded:' in _vm_updates_run.stdout ~ _vm_updates_run.stderr"
+
+    # Written by the hook unattended-upgrades has for new kernels, and by some
+    # packages; a reboot clears it.
+    - name: Look for a reboot that is due
+      ansible.builtin.command: cat /var/run/reboot-required.pkgs
+      register: _vm_updates_reboot
+      changed_when: false
+      failed_when: false
+
+    - name: Report the updates
+      ansible.builtin.debug:
+        msg:
+          - >-
+            Installed: {{ (_vm_updates_run.stdout ~ _vm_updates_run.stderr)
+                          | regex_findall('Packages that will be upgraded: (.*)') | join(' ')
+                          | default('nothing was pending', true) }}
+          - >-
+            Reboot: {{ 'due for ' ~ (_vm_updates_reboot.stdout_lines | unique | join(', '))
+                       ~ '; end your sessions first'
+                       if _vm_updates_reboot.stdout_lines | default([]) else 'not needed' }}

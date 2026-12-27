@@ -17,6 +17,7 @@ _sandbox_deployed_stamp: /etc/agent-sandbox/deployed.json
 
 # The sandbox roles and the tag that selects each.
 _sandbox_role_tags:
+  vm_updates: updates
   podman: podman
   egress_proxy: egress
   agentbox: agentbox

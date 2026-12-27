@@ -122,6 +122,7 @@ script computes for the published file.
 | Class | Meaning | Light | Light tint | Dark | Dark tint |
 |---|---|---|---|---|---|
 | `vm` | `virtualbox_vm` | `#2f6fae` | `#e4ebf3` | `#6aa8e0` | `#17212d` |
+| `upd` | `vm_updates` | `#a3386c` | `#ece4eb` | `#e682b0` | `#26202b` |
 | `pod` | `podman` | `#13806f` | `#deebec` | `#3cc4b3` | `#14272b` |
 | `egr` | `egress_proxy` | `#b8650f` | `#ede6df` | `#f0a35a` | `#2b2623` |
 | `box` | `agentbox` | `#6648b8` | `#e4e3f2` | `#a990ec` | `#222435` |
@@ -221,24 +222,24 @@ playbook `wait` changes, this drawing changes too.
 
 ### sandbox.svg
 
-`viewBox="0 0 1290 1551"`. A flowchart like `provision.svg`, with the same
-shapes and lines. The steps are numbered 1 to 5, as in the list below it in
+`viewBox="0 0 1290 1653"`. A flowchart like `provision.svg`, with the same
+shapes and lines. The steps are numbered 1 to 6, as in the list below it in
 `docs/design.md`:
 
 | Part | x | y |
 |---|---|---|
-| The main column: steps and questions, centred on x 645 | 450–840 | 80–1539 |
+| The main column: steps and questions, centred on x 645 | 450–840 | 80–1641 |
 | The warning about an older collection | 20–380 | 249–314 |
-| What `--tags` and `--check` change, as plain text | 20–400 | 374–494 |
-| The role `agentbox`, a frame without a fill, `o-box` | 20–860 | 606–1398 |
-| An image's build, inside that frame | 40–380 | 848–913 |
-| The stops | 930–1270 | 485–1373 |
+| What `--tags` and `--check` change, as plain text | 20–400 | 476–596 |
+| The role `agentbox`, a frame without a fill, `o-box` | 20–860 | 708–1500 |
+| An image's build, inside that frame | 40–380 | 950–1015 |
+| The stops | 930–1270 | 587–1475 |
 
 A step has the colour of its role, and `b-mu` where the playbook itself
 does it. The tag names the option that selects the role, `always` for a
 step that runs with any tag, or `per image`. The branches meet again at
-y 342 and 1053. When the playbook, the order of the tasks in one of the
-three roles or what they check changes, this drawing changes too.
+y 342 and 1155. When the playbook, the order of the tasks in one of the
+four roles or what they check changes, this drawing changes too.
 
 ### podman.svg
 

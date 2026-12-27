@@ -4,9 +4,9 @@
 #   ansible-playbook tutner.agent_sandbox.sandbox -i inventory.yml --check --diff
 #   ansible-playbook tutner.agent_sandbox.sandbox -i inventory.yml
 #
-# Role order is load-bearing: egress_proxy and agentbox build on podman, and
-# agentbox needs the proxy's allowlist. The policy values come from the
-# inventory; see examples/.
+# Role order is load-bearing, except for vm_updates: egress_proxy and agentbox
+# build on podman, and agentbox needs the proxy's allowlist. The policy values
+# come from the inventory; see examples/.
 #
 # Each role this run applied is stamped on the VM with the collection's
 # version (_sandbox_deployed_stamp), for the playbook update_check.
@@ -50,6 +50,9 @@
       tags: [always]
 
   roles:
+    - role: tutner.agent_sandbox.vm_updates
+      tags: [updates]
+
     - role: tutner.agent_sandbox.podman
       tags: [podman]
 

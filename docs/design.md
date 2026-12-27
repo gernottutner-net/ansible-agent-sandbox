@@ -32,6 +32,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
 - [The roles](#the-roles)
   - [The playbook `sandbox`](#the-playbook-sandbox)
   - [`virtualbox_vm`: the disposable VM](#virtualbox_vm-the-disposable-vm)
+  - [`vm_updates`: Debian's updates on the VM](#vm_updates-debians-updates-on-the-vm)
   - [`podman`: runtime and identity](#podman-runtime-and-identity)
   - [`egress_proxy`: default-deny with exceptions](#egress_proxy-default-deny-with-exceptions)
   - [Finding: what a pasta container can reach on the host](#finding-what-a-pasta-container-can-reach-on-the-host)
@@ -102,7 +103,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [A managed CLAUDE.md for every session](#a-managed-claudemd-for-every-session)
   - [A shell with a git prompt](#a-shell-with-a-git-prompt)
   - [SSH from a session](#ssh-from-a-session)
-  - [Updates of the VM and its images](#updates-of-the-vm-and-its-images)
+  - [Updates of the images](#updates-of-the-images)
 - [Why not bare metal](#why-not-bare-metal)
 - [gVisor, the experimental extension](#gvisor-the-experimental-extension)
   - [Why it is not in the core](#why-it-is-not-in-the-core)
@@ -142,7 +143,7 @@ VirtualBox host
 The same stack in detail, with the only way out and the role that builds
 each part (its outline colour), with the example policy's address and limits:
 
-![The layers, outside in: the controller runs the playbooks provision (role virtualbox_vm), sandbox (roles podman, egress_proxy, agentbox) and git_token. On the VirtualBox host, a Debian 13 VM holds the account agent, rootless Podman, the session container with its limits, and Claude Code under bubblewrap with read-only managed settings; only the project, its Claude Code state, the managed settings and the token directories are mounted in. Traffic leaves as uid agent, passes the nftables owner rule and Squid's allowlist, and goes out over the NAT NIC; anything else is rejected by nftables or answered 403 by Squid. The account ansible has sudo and unrestricted egress, and is reached over SSH on the host-only NIC.](images/architecture.svg)
+![The layers, outside in: the controller runs the playbooks provision (role virtualbox_vm), sandbox (roles vm_updates, podman, egress_proxy, agentbox) and git_token. On the VirtualBox host, a Debian 13 VM holds the account agent, rootless Podman, the session container with its limits, and Claude Code under bubblewrap with read-only managed settings; only the project, its Claude Code state, the managed settings and the token directories are mounted in. Traffic leaves as uid agent, passes the nftables owner rule and Squid's allowlist, and goes out over the NAT NIC; anything else is rejected by nftables or answered 403 by Squid. The account ansible has sudo and unrestricted egress, and is reached over SSH on the host-only NIC.](images/architecture.svg)
 
 gVisor would sit between Podman and the container. It is not in the core
 and not in either picture: see
@@ -207,14 +208,14 @@ user at all.
 
 ## The roles
 
-Four roles, one concern each. `virtualbox_vm` runs on the VirtualBox host;
-the other three configure the guest, in order, and each ends by checking
+Five roles, one concern each. `virtualbox_vm` runs on the VirtualBox host;
+the other four configure the guest, in order, and each ends by checking
 what it set up, so a run that passes has been observed denying, not only
 configured to.
 
 ### The playbook `sandbox`
 
-Applies the three guest roles to every VM in the inventory's group
+Applies the four guest roles to every VM in the inventory's group
 `agent_sandbox`, as the account `ansible` with sudo. The VM has to exist
 and be running: creating and starting it is `provision`'s job
 ([Provisioning](virtualbox.md#provisioning)).
@@ -224,7 +225,7 @@ ansible-playbook tutner.agent_sandbox.sandbox --check --diff    # what a run wou
 ansible-playbook tutner.agent_sandbox.sandbox
 ```
 
-![Flowchart of the playbook sandbox. It reads the stamp, which says what version of the collection last applied each role, and warns if the installed collection is older. Then it applies the roles in order. The role podman sets up rootless Podman and the account agent, and checks that agent has no sudo rights and that limits can bind. The role egress_proxy sets up Squid and the nftables rule, and checks that an allowed host answers, a denied one does not, and nothing gets past Squid. The role agentbox checks the inventory's values, builds each image whose tag does not exist yet, stops if an existing tag was built from another recipe, sets up or removes the editor and the peer broker, writes the managed settings and the launcher, and checks the session image. At the end it writes the stamp for the roles this run applied. A failed check stops the run before that, and what was applied until then stays. The VM is then ready for sessions.](images/sandbox.svg)
+![Flowchart of the playbook sandbox. It reads the stamp, which says what version of the collection last applied each role, and warns if the installed collection is older. Then it applies the roles in order. The role vm_updates turns on Debian's daily updates of the VM, without automatic reboots, or turns them off, and checks that apt uses these settings. The role podman sets up rootless Podman and the account agent, and checks that agent has no sudo rights and that limits can bind. The role egress_proxy sets up Squid and the nftables rule, and checks that an allowed host answers, a denied one does not, and nothing gets past Squid. The role agentbox checks the inventory's values, builds each image whose tag does not exist yet, stops if an existing tag was built from another recipe, sets up or removes the editor and the peer broker, writes the managed settings and the launcher, and checks the session image. At the end it writes the stamp for the roles this run applied. A failed check stops the run before that, and what was applied until then stays. The VM is then ready for sessions.](images/sandbox.svg)
 
 A run, in order:
 
@@ -232,22 +233,24 @@ A run, in order:
    of the collection last applied each role. If the installed collection is
    older than one of them, it warns and goes on, since going back to an
    older release is allowed.
-2. **`podman`**, tag `podman`: the account `agent` and rootless Podman.
+2. **`vm_updates`**, tag `updates`: Debian's daily updates on the VM, on or
+   off. Checks that apt uses these settings.
+3. **`podman`**, tag `podman`: the account `agent` and rootless Podman.
    Checks that `agent` has no sudo rights and that the limits will bind.
-3. **`egress_proxy`**, tag `egress`: Squid's allowlist and the nftables
+4. **`egress_proxy`**, tag `egress`: Squid's allowlist and the nftables
    rule. Checks as `agent` that an allowed host answers, that a denied one
    gets Squid's 403, and that a request past the proxy fails.
-4. **`agentbox`**, tag `agentbox`: the images, the managed settings and the
+5. **`agentbox`**, tag `agentbox`: the images, the managed settings and the
    launcher, and the editor and the peer broker if the inventory sets them
    up. Checks the inventory's values before it changes anything, and the
    finished image at the end.
-5. **Writes the stamp**, for the roles this run applied.
+6. **Writes the stamp**, for the roles this run applied.
    [`update_check`](../README.md#what-an-update-needs) reads it. A run that
    fails on the way does not get here, so the stamp stays as it was.
 
 The order matters: `egress_proxy` writes its rule for the uid of the
 account `podman` creates, and `agentbox` builds its images with Podman,
-through the proxy.
+through the proxy. `vm_updates` depends on none of them.
 
 **With `--tags`**, only the selected roles run and are stamped; the others
 have to be on the VM already. A policy change usually needs `agentbox`
@@ -305,6 +308,38 @@ none of it reproduced yet.
   ("Tuning the VM"). The guest logged clocksource warnings and RCU stalls
   with "Possible timer handling issue". Open: the cause, and whether it is
   linked to the crash.
+
+### `vm_updates`: Debian's updates on the VM
+
+Debian's cloud image comes with `unattended-upgrades` installed and enabled.
+The role makes sure of that, in case a later image comes without it, or turns
+it off with `vm_updates_enabled: false`.
+
+- **One file of its own**, `/etc/apt/apt.conf.d/52agent-sandbox-updates`. apt
+  reads the directory in order and the last value wins, so the file sorts
+  after the package's `20auto-upgrades` and `50unattended-upgrades`, which
+  stay as they are.
+- **Which updates:** Debian's own choice, stable and its security updates. The
+  role sets no list, so there is none to keep up to date here.
+- **No reboot**, set explicitly: a reboot ends every session and clears the
+  `session` tokens, so when it happens is the user's decision.
+- **Off means off.** The role then sets the daily upgrade to `"0"`, whatever
+  the cloud image enabled. The package and apt's timers stay.
+- **On battery, Debian skips the run.** VirtualBox shows the guest the host's
+  power supply, and apt's two services have `ConditionACPower=true`. That
+  stays as Debian has it.
+- **Updates now, on request.** `-e vm_updates_now=true` installs the pending
+  updates during the run. It calls `unattended-upgrade` itself, not the
+  systemd service, so it also works on battery, takes the same updates as the
+  daily run and does not reboot; the run reports whether one is due. A run
+  without it installs no updates, so that a policy change never brings any
+  along and a second run changes nothing.
+- **The check** reads `apt-config dump`, what apt makes of all its files
+  together, so it also fails when a later file overrides the role's.
+
+The images are not touched by it
+([Updates of the images](#updates-of-the-images)). What was tried is under
+[Decisions](#decisions) 35.
 
 ### `podman`: runtime and identity
 
@@ -3503,29 +3538,50 @@ Squid, logged there; a host not listed refused with a 403; a direct
 connection to port 22 still rejected by nftables; the key or the socket
 unreadable from `/work` and the transcript; the release tests covering it.
 
-### Updates of the VM and its images
+### Updates of the images
 
-Issue #59; it would change the core.
+Debian's packages and Node in an image are as old as its layers, and there is
+no deliberate way to renew them: the build keeps a base image it already has
+(`--pull=missing`), and Podman reuses cached layers. That a new Claude Code
+version alone leaves the Debian and Node layers as they were is expected, not
+tested. Every change also needs a new tag, made up by hand. The VM's own
+updates are the role
+[`vm_updates`](#vm_updates-debians-updates-on-the-vm).
 
-- **What exists.** On a VM with Debian 13, `unattended-upgrades` installs
-  Debian's updates daily, the kernel included, without a reboot (seen on
-  2026-12-25). No role installs or checks it. Claude Code and VS Code
-  Server are pinned, and change with a new image tag.
-- **What is missing.** A role that sees to `unattended-upgrades`, and a
-  way to renew Debian's packages and Node in the images: the build keeps a
-  base image it already has (`--pull=missing`), and Podman reuses cached
-  layers.
-- **What would settle it.** Whether every new tag builds without the cache
-  and on the current base image, and whether the VM installs all of Debian
-  stable's updates or security updates only. That a new Claude Code version
-  alone leaves the Debian and Node layers as they were is expected, not
-  tested.
+*Planned; nothing is built.* It changes the core, the role `agentbox`. Decided
+on 2026-12-27:
+
+- **The role names the images**, from the build date and the recipe's hash. A
+  changed recipe builds a new image; with an unchanged one, the newest that
+  matches is used, so a second run changes nothing.
+- **`sandbox_image_tag` becomes optional**, to pin an image, such as an older
+  one to go back to. An inventory that sets it works as now.
+- **A refresh only on request**, with an option on the `sandbox` run: without
+  cached layers and on the current base image, for the session image, the
+  project images and the editor's. Not by age, since an unrelated change to
+  the policy would then set off builds.
+- **The dashboard stays read-only** ([Decisions](#decisions) 28). It could
+  show how old an image is, and the command that renews it.
+- **No package cache for now.** The build steps have to run again anyway; a
+  cache would only save downloads. If builds turn out too slow, Squid could
+  keep Debian's packages, which come over HTTP.
+
+**What is open:** when old images are removed, since they would pile up
+faster; how the launcher and `agentbox-update` show the name; how a project
+image follows a refreshed session image.
+
+Issue #59.
+
+**Done would mean:** a refresh with an unchanged recipe giving an image whose
+Debian and Node layers are new, project images and the editor image too; the
+old image still there, and a pin returning to it; the release tests covering
+it.
 
 ---
 
 ## Why not bare metal
 
-The three guest roles would run unchanged on a physical Debian host: the
+The four guest roles would run unchanged on a physical Debian host: the
 only host-specific values are the subuid range, which must not collide
 with the host's existing users, and Squid's listen address.
 
@@ -4090,3 +4146,32 @@ decision that is revised keeps its number and says so.
     count on the log of the release test of v0.23.0, where the check and the
     `sandbox` run after it had 131 tasks each; then on a VM, in the
     [release test of v0.24.0](release-tests.md#upgrade-from-v0230-with-agentbox-update).
+35. **The VM's updates are a role of their own, `vm_updates`,** not left to the
+    cloud image, where nothing would report an image that came without them.
+    A role and not a line in cloud-init, which runs once, so that existing
+    VMs get it too and every run checks it. The origins stay Debian's: security
+    updates alone would leave the point releases' fixes to a manual upgrade,
+    and would be a list to maintain. Off turns the updates off, and does not
+    merely stop managing them, which would leave them running. No automatic
+    reboot, since it would end every session. Issue #59 (decided 2026-12-27).
+    Tried the same day on a new VM, from the uncommitted tree. The cloud image
+    came with the package enabled, so the role added only its file; the
+    second `sandbox` run was `changed=0`. With the package purged and both
+    timers disabled, a run brought all of it back. Off, the daily job wrote
+    nothing to its log; on, it ran. A later file with another value failed the
+    run, and so did `vm_updates_enabled: maybe`. The host was a laptop on
+    battery, and `systemctl start apt-daily-upgrade.service` was skipped for
+    its `ConditionACPower`, so the job was run with the command of its unit,
+    `/usr/lib/apt/apt.systemd.daily install`. Removing the condition was
+    weighed and declined: Debian's behaviour stays. Reinstalling the kernel
+    package left `/var/run/reboot-required`, and a reboot cleared it.
+
+    `vm_updates_now` came out of the same try, since a run would otherwise
+    install nothing and battery leaves a gap. Tried on a second new VM, with
+    `sudo` downgraded to an older version of Debian's: a run without the
+    option left it, one with it under `--check` too; with it, the run
+    installed the newer one and named it, also with the daily updates off,
+    and the next run found nothing pending, `changed=0`. It named the kernel
+    when a reboot was due, and did not reboot. The host was on mains power by
+    then; on battery, only the first try had run `unattended-upgrade`, with
+    nothing pending.
