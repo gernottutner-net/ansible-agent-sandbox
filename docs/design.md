@@ -523,106 +523,146 @@ open; without one, both are rejected.
 
 ### `agentbox`: image, managed settings and launcher
 
-- **The image.** A `Containerfile` template rendered to
-  `/etc/agentbox/Containerfile`, owned by root: `agent` builds from it but
-  cannot change it. `docker.io/library/debian:trixie-slim` pinned by tag;
-  `ca-certificates`, `curl`, `git`, `ripgrep`, and `bubblewrap` and
-  `socat`, which Claude Code's own sandbox uses on Linux
-  (`agentbox_apt_packages`), then the inventory's
-  `agentbox_apt_packages_extra`, without duplicates, from `main`, and
-  from `contrib` with `agentbox_apt_components`
-  ([Packages from contrib](#packages-from-contrib)). A session has no
-  root, so that list, or for one project `agentbox_project_packages`
-  ([Software per project](#software-per-project)), is the only way to add
-  a package. Node from
-  NodeSource, its key stored as `.asc` so the image needs no `gnupg`.
-  Claude Code installed as root with npm at build time, pinned to
-  `agentbox_claude_code_version`, with `DISABLE_AUTOUPDATER=1` so updates
-  only ever come from a rebuild. A non-root user `dev` with uid and gid
-  1000, both pinned because the launcher's user mapping names them;
-  `git-credential-agentbox`, the credential helper for
-  [repository tokens](#repository-tokens), registered for every host in
-  `/etc/gitconfig`; `WORKDIR /work`, `CMD ["claude"]`. The build gets the proxy from
-  `containers.conf` and does not bake it into the image (tested), so the
-  Containerfile carries no proxy settings.
-- **One tag, one build.** Built as `agent`, tagged
-  `localhost/agentbox:<sandbox_image_tag>`, only when that tag does not
-  exist yet. Tagged, not `latest`, so a rebuild is a visible change. The
-  image carries a label, `agentbox.build-sha256`, with the SHA-256 of the
-  rendered Containerfile and the files it copies; if the tag exists but was
-  built from a different recipe, the role fails and asks for a tag bump
-  instead of rebuilding the tag. Updating
-  Claude Code therefore means bumping `agentbox_claude_code_version` and
-  `sandbox_image_tag` together. Old tags stay in `agent`'s storage, so
-  going back is setting the tag back.
-- **A tag is a name, not a version.** The role compares tags for
-  equality only, never by order. The collection's own default follows
-  the collection version of the release that last changed the image
-  (`0.1.0`, `0.2.0`, `0.4.0`, `0.8.0`, `0.10.0`). For an update in the inventory,
-  the README recommends that default plus `-cc<Claude Code version>`, such as
-  `0.2.0-cc2.1.290`. That name shows which Claude Code an old image
-  holds, and it cannot be confused with a later default of the
-  collection. It uses `-` because OCI tags do not allow semver's `+`.
-- **Two directories.** `~agent/projects/` and `~agent/.agentbox/`, both
-  mode `0700`, the only directories whose subdirectories are ever mounted
-  in: the project, and Claude Code's login and state for that project.
-- **Managed settings**, rendered to `/etc/agentbox/managed-settings.json`
-  (owned by root, rendered from a dict so it is always valid JSON), which
-  the launcher mounts read-only at `/etc/claude-code/managed-settings.json`
-  in every session. Managed settings rank above the user's, the project's
-  and `--settings`, so no session can loosen them. They switch on Claude
-  Code's Bash sandbox, strict: `failIfUnavailable`,
-  `allowUnsandboxedCommands: false`, `autoAllowBashIfSandboxed`, and
-  `enableWeakerNestedSandbox`, which bind-mounts the container's `/proc`
-  and is what lets `bubblewrap` start under Podman's masked paths. Write
-  access beyond `/work` and the temp directory only for
-  `agentbox_sandbox_allow_write` (npm's cache, in the container's own
-  layer). A network allowlist generated from `egress_allowlist`, with
-  `strictAllowlist` and `allowManagedDomainsOnly`. A credentials deny on
-  the login file. Deny rules that keep Claude's Read and Edit tools off the
-  login, Claude Code's own `settings.json` and the project's `.claude/`;
-  an Edit deny, not a Read deny, on `/run/agentbox/`, where the repository
-  tokens are mounted ([Findings on the VM](#findings-on-the-vm) 3).
-  `allowManagedHooksOnly`, so no hook or mod loads but from the managed
-  settings, which define none, and `defaultMode: default`, so an
-  interactive session starts in manual mode ([Decisions](#decisions) 20
-  and 21). With `agentbox_claude_status_line` set, a `statusLine` with
-  that command, which runs outside the inner sandbox
-  ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
-  For the projects in `agentbox_yolo_projects`, a second file with the
-  agent's own harness open ([YOLO projects](#yolo-projects)).
-  `allowAllUnixSockets` is `false`, except in the files for the projects
-  in `agentbox_unix_socket_projects` ([Unix sockets](#unix-sockets)).
-  None of it is in the image, so policy and allowlist changes need no
-  rebuild. The reasoning is in [Decisions](#decisions) 13 and 14.
-- **The launcher**, `/usr/local/bin/agentbox`, described under
-  [The launcher contract](#the-launcher-contract). The run policy is
-  rendered into that one script, not read from the environment, so no
-  invocation can forget a limit. With it, `tmux`, which the launcher's
-  `--tmux` runs a session in.
-- **The peer broker**, only with `agentbox_peer_links` set: a system unit
-  `agentbox-peer`, its policy in `/etc/agentbox/peer-links.json` and the
-  MCP configuration of linked sessions in `/etc/agentbox/peer-mcp.json`,
-  all root-owned. Without links the role removes all of it. Described under
-  [Agent Intercom](#agent-intercom).
-- **The editor**, only with `agentbox_editor_accept_server_license` set:
-  the server build fetched on the VM and checked against its pinned
-  SHA-256, the image `localhost/agentbox-editor:<agentbox_editor_image_tag>`
-  with the same one-tag-one-build rule, read-only machine settings in
-  `/etc/agentbox/editor-machine-settings.json`, the group
-  `agentbox-editor` and the socket directory `/run/agentbox-editor`.
-  Without the licence the role removes all of it but the image. Described
-  under [The editor](#the-editor).
-- Ends by inspecting the image and running it once as `agent` (no mount,
-  no secret): its `User` is `dev`, no `*_proxy` variable is in its `Env`,
-  and under the launcher's user mapping `claude --version` reports the
-  pinned version, `id -u` is 1000, and git's system-wide credential helper
-  is `agentbox`.
+This role puts Claude Code on the VM and decides how it runs. It makes what
+a session consists of, and starts none itself: you do, with the launcher.
+It has three jobs, and two more if the inventory asks for them:
 
-How Claude Code gets into the image and into a session, and how an update
-replaces it, with the example policy's tag and version:
+1. **The image** a session runs from, with a pinned Claude Code.
+2. **The managed settings**, the rules Claude Code follows inside. No
+   session can loosen them.
+3. **The launcher** `agentbox`, the one way to start a session, always within
+   the same limits.
+4. **Optional: [the editor](#the-editor)**, VS Code beside a session.
+5. **Optional: the peer broker** of the [Agent Intercom](#agent-intercom),
+   through which sessions talk to each other.
+
+![What the role agentbox makes from the inventory, and where it is used. The image tag, the Claude Code version and the packages become the session image, and agentbox_project_packages the project images built from it; a session container runs from one of them. The allowlist and the lists of YOLO and Unix socket projects become Claude Code's settings in /etc/agentbox/, which a session has read-only. The limits go into the launcher, which starts each session within the same limits. Two directories, only for agent, hold the projects and Claude Code's login and state; a session can write its project's subdirectory of each. If the inventory sets them, the peer broker connects linked sessions, and the editor runs in a container beside the session.](images/agentbox.svg)
+
+The files are root's: `agent` uses them but cannot change them. The images
+are in `agent`'s own storage, because rootless Podman builds and runs them
+as `agent`.
+
+**The image.** The recipe is `/etc/agentbox/Containerfile`:
+
+| Part | How | Why |
+|---|---|---|
+| Base | `docker.io/library/debian:trixie-slim`, pinned by tag | |
+| Debian packages | `ca-certificates`, `curl`, `git`, `ripgrep`, `bubblewrap` and `socat` (`agentbox_apt_packages`), then `agentbox_apt_packages_extra`, without duplicates | Claude Code's own sandbox uses `bubblewrap` and `socat`; from `main`, and from `contrib` with `agentbox_apt_components` ([Packages from contrib](#packages-from-contrib)) |
+| Node | from NodeSource, its key stored as `.asc` | so the image needs no `gnupg` |
+| Claude Code | installed as root with npm, pinned to `agentbox_claude_code_version`, with `DISABLE_AUTOUPDATER=1` | updates only ever come from a rebuild |
+| User `dev` | uid and gid 1000, not root | pinned, because the launcher's user mapping names them |
+| `git-credential-agentbox` | in `/etc/gitconfig`, for every host | hands git the [repository tokens](#repository-tokens) |
+
+It starts `claude` in `/work`. A session has no root, so the package lists
+are the only way to add a Debian package: for every project, or for one with
+`agentbox_project_packages`, which builds that project an image of its own
+from the session image ([Software per project](#software-per-project)). The
+build gets the proxy from `containers.conf` and does not bake it into the
+image (tested), so the Containerfile carries no proxy settings.
+
+**One tag, one build.** The image is `localhost/agentbox:<sandbox_image_tag>`,
+and is built only when that tag does not exist yet. A label,
+`agentbox.build-sha256`, holds the SHA-256 of the rendered Containerfile and
+the files it copies. If the tag exists but was built from another recipe,
+the role fails and asks for a new tag instead of rebuilding the old one, so
+an image never changes silently. Updating Claude Code therefore means
+bumping `agentbox_claude_code_version` and `sandbox_image_tag` together. Old
+tags stay in `agent`'s storage, so going back is setting both values back:
 
 ![The inventory pins sandbox_image_tag and agentbox_claude_code_version. The agentbox role renders the Containerfile and the credential helper into root-owned /etc/agentbox/ and hashes them. If the tag is not in agent's image storage, it is built rootless as agent, every step through Squid: debian:trixie-slim from docker.io, apt packages from .debian.org, Node from deb.nodesource.com, and Claude Code from .npmjs.org, installed as root under /usr with DISABLE_AUTOUPDATER=1. A tag with the same hash is kept; one with another hash fails the run. The role checks the image once, renders the tag into the launcher, which runs it with --pull=never. Updating: bump both values, run the role with --tags agentbox, the new tag is built beside the old one and the launcher names it; the next session runs it with the same login. Going back is setting both values back.](images/claude-code-image.svg)
+
+A tag is a name, not a version: the role compares tags for equality only,
+never by order. The collection's own default follows the collection version
+of the release that last changed the image (`0.1.0`, `0.2.0`, `0.4.0`,
+`0.8.0`, `0.10.0`). For an update in the inventory, the README recommends
+that default plus `-cc<Claude Code version>`, such as `0.2.0-cc2.1.290`.
+That name shows which Claude Code an old image holds, and it cannot be
+confused with a later default of the collection. It uses `-` because OCI
+tags do not allow semver's `+`.
+
+**The managed settings.** The launcher mounts them read-only at
+`/etc/claude-code/managed-settings.json`. They rank above the user's
+settings, the project's and `--settings`. None of it is in the image, so a
+change to the policy or the allowlist needs no rebuild. What they set:
+
+| Setting | Effect |
+|---|---|
+| `failIfUnavailable`, `allowUnsandboxedCommands: false` | Claude Code's Bash sandbox is strict: without it no session starts, and no command runs outside it |
+| `autoAllowBashIfSandboxed` | commands in that sandbox run without a prompt |
+| `enableWeakerNestedSandbox` | bind-mounts the container's `/proc`, which is what lets `bubblewrap` start under Podman's masked paths |
+| `allowWrite` | write access beyond `/work` and the temp directory only for `agentbox_sandbox_allow_write` (npm's cache, in the container's own layer) |
+| `allowedDomains`, `strictAllowlist`, `allowManagedDomainsOnly` | the network only to the hosts of `egress_allowlist`, the same as Squid's |
+| `credentials`, and deny rules for Read and Edit | commands and Claude's tools stay off the login file |
+| Deny rules for Edit | Claude cannot change its own `settings.json`, the project's `.claude/` or the repository tokens in `/run/agentbox/`. Reading the tokens is not denied: [Findings on the VM](#findings-on-the-vm) 3 |
+| `allowManagedHooksOnly` | no hook or mod loads but from these settings, which define none ([Decisions](#decisions) 20) |
+| `defaultMode: default` | an interactive session starts in manual mode ([Decisions](#decisions) 21) |
+| `statusLine` | only with `agentbox_claude_status_line`: that command, outside the inner sandbox ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)) |
+
+The file is rendered from a dict, so it is always valid JSON. The reasoning
+is in [Decisions](#decisions) 13 and 14. With links set, the settings also
+allow the broker's tool ([Agent Intercom](#agent-intercom)).
+
+There are up to four of these files in `/etc/agentbox/`. The launcher picks
+one by the project's name, and the role removes a variant that no project
+uses:
+
+| File | For | Differs in |
+|---|---|---|
+| `managed-settings.json` | every other project | |
+| `managed-settings-yolo.json` | `agentbox_yolo_projects` | `bypassPermissions`; Claude may change its own settings, hooks and mods ([YOLO projects](#yolo-projects)) |
+| `managed-settings-sockets.json` | `agentbox_unix_socket_projects` | `allowAllUnixSockets: true` ([Unix sockets](#unix-sockets)) |
+| `managed-settings-yolo-sockets.json` | a project in both lists | both |
+
+**The launcher**, `/usr/local/bin/agentbox`. The limits and mounts are
+rendered into that one script, not read from the environment, so no start
+can forget a limit. What it does is in
+[The launcher contract](#the-launcher-contract).
+
+**What the role does, in order:**
+
+1. **Checks the inventory's values**, before it changes anything.
+2. **Builds the session image**, unless its tag exists, then the project
+   images.
+3. **Sets up the editor, or removes it.** With
+   `agentbox_editor_accept_server_license`: the server build, fetched on the
+   VM and checked against its pinned SHA-256, the image
+   `localhost/agentbox-editor:<agentbox_editor_image_tag>` under the same
+   rule of one tag, one build, read-only machine settings, the group
+   `agentbox-editor` and the socket directory `/run/agentbox-editor`.
+   Without the licence it removes all of that but the image.
+4. **Sets up the peer broker, or removes it.** With `agentbox_peer_links`:
+   the system unit `agentbox-peer`, its policy in
+   `/etc/agentbox/peer-links.json` and the MCP configuration of linked
+   sessions in `/etc/agentbox/peer-mcp.json`, all root-owned.
+5. **Writes the managed settings**, and beside them the managed `CLAUDE.md`
+   and, with `agentbox_work_tmpdir`, a git ignore file for the temp
+   directory in `/work`.
+6. **Creates two directories**, `~agent/projects/` and `~agent/.agentbox/`,
+   both mode `0700`: the projects, and Claude Code's login and state for
+   each. They are apart so that a login never lands in a project's
+   repository.
+7. **Installs the launcher**, and `tmux`, which its `--tmux` runs a session
+   in.
+8. **Checks the session image**: its `User` is `dev` and no `*_proxy`
+   variable is in its `Env`. Then it runs it once as `agent`, with the
+   launcher's user mapping but no mount and no secret: `claude --version`
+   reports the pinned version, `id -u` is 1000, and git's system-wide
+   credential helper is `agentbox`. Skipped under `--check`.
+
+The project images and the editor's are checked the same way, each right
+after its build. The tasks of the playbook `git_token` are in this role too,
+but a `sandbox` run does not include them
+([The playbook `git_token`](#the-playbook-git_token)).
+
+**Traps:**
+
+- **A changed recipe needs a new tag.** That includes a change to
+  `agentbox_apt_packages_extra`, not only to the Claude Code version.
+- **A new `sandbox_image_tag` also builds every project image again**,
+  since each is built from the session image and has its tag in its own.
+- **A change to `egress_allowlist` needs two roles**,
+  `--tags egress,agentbox`: the list is in Squid's configuration and in the
+  managed settings.
 
 ---
 

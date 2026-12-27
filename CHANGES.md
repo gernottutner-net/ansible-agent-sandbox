@@ -5,6 +5,16 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-27
+
+#### Added
+
+- `docs/design.md`, "`agentbox`: image, managed settings and launcher": a diagram, `docs/images/agentbox.svg`, of what the role makes from the inventory and where a session uses it; its layout in `dev/diagrams.md`.
+
+#### Changed
+
+- `docs/design.md`, "`agentbox`: image, managed settings and launcher", rewritten to be easier to follow: the role's jobs, the image and the managed settings as tables, the four settings files, the steps in order, the traps. New in it: the managed `CLAUDE.md` and the git ignore file, which it did not mention. README, "What you get", links to it.
+
 ### 2026-12-26
 
 #### Added

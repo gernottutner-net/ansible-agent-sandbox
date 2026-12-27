@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 940" width="1290" height="940" role="img" aria-label="What the role agentbox makes from the inventory, and where it is used. The tags, versions and packages become the session image and, if set, project images, which a session container runs from. The allowlist and the project lists become the managed settings, mounted read-only into the session. The limits go into the launcher, which starts each session. Two directories hold the projects and Claude Code's login and state. If the inventory sets them, the peer broker connects linked sessions, and the editor runs in a container beside the session.">
+<style>
+@media (prefers-color-scheme: dark){
+text{fill:#e3e8ef}
+.bg{fill:#0f141b}
+.sub{fill:#95a2b4}
+.b-vm{fill:#17212d;stroke:#6aa8e0}
+.b-box{fill:#222435;stroke:#a990ec}
+.b-mu{fill:#1b2129;stroke:#95a2b4}
+.c-box{fill:#a990ec}
+.c-mu{fill:#95a2b4}
+.s-box{fill:#a990ec}
+.s-mu{fill:#95a2b4}
+.l-mu{fill:none;stroke:#95a2b4}
+}
+</style>
+<defs>
+  <marker id="ah-mu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-mu" fill="#5a6575"/></marker>
+</defs>
+
+<rect class="bg" x="0" y="0" width="1290" height="940" fill="#f4f6f9"/>
+  <text class="ti" x="20" y="38" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="20px" fill="#18212c" font-weight="700">What the role agentbox makes</text>
+  <text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">from the inventory on the left, through what the role puts on the VM, to where a session meets it</text>
+<g data-part="vm">
+  <rect class="frame b-vm" x="340" y="76" width="930" height="818" rx="8" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
+  <text class="h" x="356" y="98" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">VM</text>
+</g>
+  <text class="bold" x="20" y="120" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Set in the inventory</text>
+  <text class="bold" x="360" y="120" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Made by the role</text>
+  <text class="bold" x="840" y="120" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Used by</text>
+<g data-part="set-images">
+  <rect class="frame b-mu" x="20" y="134" width="270" height="99" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="h" x="32" y="156" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Image</text>
+  <text class="m" x="32" y="175" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">sandbox_image_tag</text>
+  <text class="m" x="32" y="192" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_claude_code_version</text>
+  <text class="m" x="32" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_apt_packages_extra</text>
+</g>
+<path class="l-mu" d="M290,183 L357,183" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="images">
+  <rect class="frame b-box" x="360" y="134" width="410" height="99" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="376" y="156" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Session image</text>
+  <text class="sub" x="376" y="175" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Debian, Node, Claude Code, the credential helper for git</text>
+  <text class="sub" x="376" y="192" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">built as agent, through Squid; recipe in /etc/agentbox/</text>
+  <text class="m" x="376" y="209" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">localhost/agentbox:&lt;tag&gt;</text>
+</g>
+<path class="l-mu" d="M770,183 L837,183" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="set-project-images">
+  <rect class="frame b-mu opt" x="20" y="261" width="270" height="82" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575" stroke-dasharray="6 4"/>
+  <text class="h" x="32" y="283" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Software per project</text>
+  <text class="m" x="32" y="302" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_project_packages</text>
+</g>
+<path class="l-mu" d="M290,302 L357,302" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="project-images">
+  <rect class="frame b-box opt" x="360" y="261" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="h" x="376" y="283" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Project images</text>
+  <text class="sub" x="376" y="302" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the session image, and one project&#39;s own packages</text>
+  <text class="m" x="376" y="319" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">localhost/agentbox-&lt;project&gt;:&lt;tag&gt;-&lt;its tag&gt;</text>
+</g>
+<path class="l-mu" d="M770,302 L837,302" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="set-settings">
+  <rect class="frame b-mu" x="20" y="363" width="270" height="99" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="h" x="32" y="385" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Policy</text>
+  <text class="m" x="32" y="404" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">egress_allowlist</text>
+  <text class="m" x="32" y="421" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_yolo_projects</text>
+  <text class="m" x="32" y="438" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_unix_socket_projects</text>
+</g>
+<path class="l-mu" d="M290,412 L357,412" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="settings">
+  <rect class="frame b-box" x="360" y="363" width="410" height="99" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="376" y="385" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Claude Code&#39;s settings, in /etc/agentbox/</text>
+  <text class="m" x="376" y="404" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">managed-settings.json, and up to three variants</text>
+  <text class="m" x="376" y="421" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">CLAUDE.md</text>
+  <text class="sub" x="376" y="438" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a git ignore file for the temp directory in /work</text>
+</g>
+<path class="l-mu" d="M770,412 L837,412" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="set-launcher">
+  <rect class="frame b-mu" x="20" y="482" width="270" height="82" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="h" x="32" y="504" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Limits</text>
+  <text class="m" x="32" y="523" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">sandbox_memory, sandbox_cpus</text>
+  <text class="m" x="32" y="540" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">sandbox_pids_limit</text>
+</g>
+<path class="l-mu" d="M290,523 L357,523" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="launcher">
+  <rect class="frame b-box" x="360" y="482" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="376" y="504" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Launcher</text>
+  <text class="m" x="376" y="523" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">/usr/local/bin/agentbox</text>
+  <text class="sub" x="376" y="540" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the limits and the mounts are written into the script</text>
+</g>
+  <text class="sub" x="32" y="621" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">nothing to set: always there</text>
+<g data-part="directories">
+  <rect class="frame b-box" x="360" y="584" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="376" y="606" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Two directories, only for agent</text>
+  <text class="m" x="376" y="625" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">~agent/projects/</text>
+  <text class="m" x="376" y="642" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">~agent/.agentbox/</text>
+</g>
+<path class="l-mu" d="M770,625 L837,625" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="set-broker">
+  <rect class="frame b-mu opt" x="20" y="690" width="270" height="82" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575" stroke-dasharray="6 4"/>
+  <text class="h" x="32" y="712" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Agent Intercom</text>
+  <text class="m" x="32" y="731" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_peer_links</text>
+</g>
+<path class="l-mu" d="M290,731 L357,731" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="broker">
+  <rect class="frame b-box opt" x="360" y="690" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="h" x="376" y="712" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Peer broker</text>
+  <text class="sub" x="376" y="731" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a system unit, agentbox-peer; its policy and the MCP</text>
+  <text class="sub" x="376" y="748" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">configuration of linked sessions in /etc/agentbox/</text>
+</g>
+<path class="l-mu" d="M770,731 L837,731" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="set-editor">
+  <rect class="frame b-mu opt" x="20" y="792" width="270" height="82" rx="7" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575" stroke-dasharray="6 4"/>
+  <text class="h" x="32" y="814" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Editor</text>
+  <text class="m" x="32" y="833" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c">agentbox_editor_accept_server_license</text>
+</g>
+<path class="l-mu" d="M290,833 L357,833" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<g data-part="editor">
+  <rect class="frame b-box opt" x="360" y="792" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="h" x="376" y="814" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Editor</text>
+  <text class="sub" x="376" y="833" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">an image of its own, with VS Code Server; its settings;</text>
+  <text class="sub" x="376" y="850" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the socket directory /run/agentbox-editor/</text>
+</g>
+<path class="l-mu" d="M770,833 L837,833" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M565,233 L565,258" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+  <text class="sub" x="575" y="251" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">built from it</text>
+<path class="l-mu" d="M770,523 L837,523" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+  <text class="sub" x="778" y="516" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">starts</text>
+<g data-part="session">
+  <rect class="frame b-box" x="840" y="134" width="410" height="532" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8"/>
+  <text class="h" x="856" y="156" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Session container</text>
+</g>
+  <text class="bold" x="856" y="179" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Runs from the session image</text>
+  <text class="sub" x="856" y="196" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">as the user dev, without root</text>
+  <text class="bold" x="856" y="298" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">or from its project&#39;s image</text>
+  <text class="sub" x="856" y="315" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">if the inventory gives the project one</text>
+  <text class="bold" x="856" y="408" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Has the settings, read-only</text>
+  <text class="sub" x="856" y="425" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the launcher picks one managed-settings file; it ranks above</text>
+  <text class="sub" x="856" y="442" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the user&#39;s settings and the project&#39;s</text>
+  <text class="bold" x="856" y="519" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Has the same limits every time</text>
+  <text class="sub" x="856" y="536" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no start can leave one out</text>
+  <text class="bold" x="856" y="621" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Can write its project&#39;s two subdirectories</text>
+  <text class="sub" x="856" y="638" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the project as /work, and Claude Code&#39;s login and state</text>
+<g data-part="use-broker">
+  <rect class="frame b-box opt" x="840" y="690" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="h" x="856" y="712" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Linked sessions</text>
+  <text class="sub" x="856" y="731" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">each has a socket of its own to the broker, and the tool</text>
+  <text class="sub" x="856" y="748" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">send for the projects it is linked to</text>
+</g>
+<g data-part="use-editor">
+  <rect class="frame b-box opt" x="840" y="792" width="410" height="82" rx="7" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="h" x="856" y="814" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Editor container</text>
+  <text class="sub" x="856" y="833" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">runs beside the session, with /work and no secrets of</text>
+  <text class="sub" x="856" y="850" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the session; ends when the session ends</text>
+</g>
+<g data-part="legend">
+  <rect class="s-box" x="20" y="908" width="12" height="12" rx="2" fill="#6648b8"/>
+  <text class="sub" x="38" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">made by the role agentbox</text>
+  <rect class="s-mu" x="220" y="908" width="12" height="12" rx="2" fill="#5a6575"/>
+  <text class="sub" x="238" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a setting</text>
+  <rect class="frame b-box opt" x="330" y="906" width="26" height="15" rx="3" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
+  <text class="sub" x="364" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">dashed: only if the inventory sets it; for the editor and the broker, the role removes all but the editor&#39;s image when it no longer does</text>
+</g>
+</svg>

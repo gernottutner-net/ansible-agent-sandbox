@@ -1,7 +1,7 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are seven, all shown in
+without breaking them in some viewers. There are eight, all shown in
 `docs/design.md` except `provision.svg`, which is in `docs/virtualbox.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
@@ -20,6 +20,9 @@ without breaking them in some viewers. There are seven, all shown in
   parts of rootless Podman when a session runs.
 - `docs/images/podman-ids.svg`, in the same section: how user numbers in a
   container translate to the VM.
+- `docs/images/agentbox.svg`, under "`agentbox`: image, managed settings
+  and launcher": what the role `agentbox` makes from the inventory, and
+  where a session uses it.
 
 ---
 
@@ -37,6 +40,7 @@ without breaking them in some viewers. There are seven, all shown in
   - [sandbox.svg](#sandboxsvg)
   - [podman.svg](#podmansvg)
   - [podman-ids.svg](#podman-idssvg)
+  - [agentbox.svg](#agentboxsvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
 
@@ -261,6 +265,26 @@ x 760–1270, both y 80–410. The two boxes an arrow joins have the same y:
 196–278 for `dev` and `agent`, 304–386 for everyone else and the range.
 The image build is a strip below, y 434–540. The range is the example
 policy's. When the launcher's `--userns` option changes, this drawing
+changes too.
+
+### agentbox.svg
+
+`viewBox="0 0 1290 940"`. Three columns, read from left to right, with an
+arrow from each setting to what it becomes and on to where it is used:
+
+| Column | x | y |
+|---|---|---|
+| The inventory's settings | 20–290 | 134–874 |
+| What the role makes, inside the VM | 360–770 | 134–874 |
+| The session container, one box beside the first five rows | 840–1250 | 134–666 |
+| Linked sessions; the editor container | 840–1250 | 690–772; 792–874 |
+| The VM | 340–1270 | 76–894 |
+| The legend | 20–1270 | 906–921 |
+
+A row's boxes share their y, and the text in the session container is
+centred on the arrow it belongs to. A dashed outline, the class `opt`,
+marks a part that is there only if the inventory sets it. When the role
+makes something new, or a session gets another mount from it, this drawing
 changes too.
 
 ## Changing a diagram
