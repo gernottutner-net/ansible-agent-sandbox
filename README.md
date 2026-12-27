@@ -1235,7 +1235,7 @@ or copy it into a directory on your `PATH` yourself. Then:
 agentbox-web
 ```
 
-It prints a URL to open and runs until `Ctrl-C`:
+It opens the page in your browser, prints its URL and runs until `Ctrl-C`:
 
 ```text
 agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
@@ -1246,6 +1246,14 @@ agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
 ![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
 
 The projects, hosts, messages and updates in the pictures are made up.
+
+To print the URL and open nothing:
+
+```bash
+agentbox-web --no-open
+```
+
+Without a desktop, such as in an SSH session, it opens nothing either.
 
 The tab **Monitor**:
 
@@ -1280,6 +1288,11 @@ The tab **Manage & Control**:
 - **The URL's token** is new at each start: after a restart, open the new
   URL. Whoever has it, on this machine, can read the page and use its buttons
   while the script runs.
+- **The browser gets a one-time code,** not the token, because other accounts
+  on this machine can see a browser's command line. The page exchanges the
+  code for the token, once and within 30 seconds; if your browser took longer,
+  open the printed URL. If the code is used twice, the token is dropped, and
+  the terminal says to start again.
 - **Which project was refused** cannot be told: Squid sees every session
   at the VM's one address.
 - **Memory** leaves out the file cache, which the kernel takes back when a

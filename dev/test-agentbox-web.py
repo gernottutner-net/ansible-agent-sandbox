@@ -3,8 +3,8 @@
 
     python3 dev/test-agentbox-web.py
 
-Runs the server in this process, with stand-ins for ssh, VBoxManage and
-ansible-galaxy on PATH. See dev/linting.md, "The dashboard".
+Runs the server in this process, with stand-ins for ssh, VBoxManage,
+ansible-galaxy and xdg-open on PATH. See dev/linting.md, "The dashboard".
 """
 import hashlib
 import http.client
@@ -12,7 +12,10 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -53,6 +56,13 @@ GALAXY = """#!/bin/sh
 # As the real one: it refuses a locale that is not UTF-8.
 case $LC_ALL in *UTF-8) ;; *) exit 1 ;; esac
 echo '{"/x": {"tutner.agent_sandbox": {"version": "0.18.0"}}}'
+"""
+
+OPENER = """#!/bin/sh
+echo "$*" >"$FAKE/opened.new"; mv "$FAKE/opened.new" "$FAKE/opened"
+[ -e "$FAKE/no-browser" ] && exit 3
+echo $$ >"$FAKE/browser.pid"
+exec sleep 600
 """
 
 READING = {
@@ -232,6 +242,124 @@ def test_refused_actions(site):
     for name in ("stop", "restart", "check", "update"):
         assert site.act(name) == (409, "the VM is poweroff\n"), name
     assert not actions(site.base) and site.collector.controls.last is None
+
+
+def test_code(web, base):
+    """The one-time code gives the token once; a second use ends it."""
+    said = []
+    tell, web.tell = web.tell, said.append
+    site = Site(web, base)
+    own = ("Origin", f"http://127.0.0.1:{site.port}")
+
+    def redeem(code, *headers, method="POST", host=None):
+        answer, body = site.request("/api/open", method, host=host,
+                                    headers=[("Authorization", f"Code {code}"), *(headers or [own])])
+        return answer.status, body.decode()
+
+    token = site.server.token
+    for code in ("", "None", token):
+        assert redeem(code)[0] == 401, "without a code"
+    code = site.server.new_code()
+    assert code != token
+    for wrong in ("", "None", token, code[:-1], "w\xf6rng"):
+        assert redeem(wrong)[0] == 401, wrong
+    assert redeem(code, own, host="evil.example")[0] == 403
+    assert redeem(code, ("Origin", "http://evil.example"))[0] == 403
+    assert redeem(code, ("X-None", ""))[0] == 403, "without an origin"
+    assert redeem(code, own, ("Content-Length", "2"))[0] == 400
+    for method in ("GET", "PUT", "DELETE", "HEAD", "OPTIONS"):
+        assert redeem(code, method=method)[0] == 405, method
+    assert site.request("/api/status", token=code)[0].status == 401, "the code is no token"
+
+    assert redeem(code) == (200, token), "a refused request used the code up"
+    site.status()
+    site.server.code_ends = 0       # late or not, a second use counts
+    assert not said
+    assert redeem(code)[0] == 409
+    assert len(said) == 1 and "used twice" in said[0], said
+    assert site.request("/api/status", token=token)[0].status == 401
+    assert site.server.token not in said[0]
+    assert redeem(code)[0] == 401 and len(said) == 1
+
+    # Too late, and never used.
+    token = site.server.token
+    code = site.server.new_code()
+    site.server.code_ends = 0
+    assert redeem(code)[0] == 401 and site.server.token == token
+
+    # No browser: the code goes, and the token too if somebody had the code.
+    code = site.server.new_code()
+    site.server.not_opened()
+    assert redeem(code)[0] == 401 and site.server.token == token and len(said) == 2
+    code = site.server.new_code()
+    assert redeem(code)[0] == 200
+    site.server.not_opened()
+    assert site.server.token != token and len(said) == 3
+    # A browser that ends badly later on is none of this.
+    token = site.server.token
+    assert redeem(site.server.new_code())[0] == 200
+    site.server.code_ends = 0
+    site.server.not_opened()
+    assert site.server.token == token and len(said) == 3
+    site.close()
+    web.tell = tell
+
+
+def test_open(base):
+    """The script itself: what the browser gets, and when none is opened."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    bare = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    bare["AGENTBOX_WEB_PORT"] = str(port)
+    opened, log = f"{base}/opened", f"{base}/web.log"
+
+    def printed():
+        with open(log, encoding="utf-8") as handle:
+            return handle.read()
+
+    def start(*args, **env):
+        for name in ("opened", "browser.pid"):
+            if os.path.exists(f"{base}/{name}"):
+                os.unlink(f"{base}/{name}")
+        with open(log, "w", encoding="utf-8") as handle:
+            script = subprocess.Popen([sys.executable, SOURCE, *args], env={**bare, **env}, stderr=handle)
+        until("the URL", lambda: "Ctrl-C ends it" in printed())
+        return script, re.search(r"/#(\S+)", printed()).group(1)
+
+    def end(script):
+        script.send_signal(signal.SIGINT)
+        assert script.wait(10) == 0
+
+    for display in ("DISPLAY", "WAYLAND_DISPLAY"):
+        script, token = start(**{display: ":7"})
+        until("the browser", lambda: os.path.exists(f"{base}/browser.pid"))
+        with open(opened, encoding="utf-8") as handle:
+            url = handle.read().strip()
+        assert re.fullmatch(rf"http://127\.0\.0\.1:{port}/#code=[\w-]{{43}}", url), url
+        assert token not in url and url not in printed()
+        with open(f"{base}/browser.pid", encoding="utf-8") as handle:
+            pid = int(handle.read())
+        end(script)
+        assert alive(pid), "Ctrl-C ended the browser too"
+        os.kill(pid, signal.SIGTERM)
+
+    for args, env in ((("--no-open",), {"DISPLAY": ":7"}), ((), {}), ((), {"DISPLAY": ""})):
+        script, _ = start(*args, **env)
+        time.sleep(0.5)
+        end(script)
+        assert not os.path.exists(opened), (args, env)
+        assert printed().count("\n") == 1, printed()
+
+    put(base, "no-browser", "")
+    script, _ = start(DISPLAY=":7")
+    until("the hint", lambda: "no browser opened; open the URL" in printed())
+    end(script)
+    os.unlink(f"{base}/no-browser")
+
+    for args, code in ((["-h"], 0), (["--open"], 2), (["--no-open", "x"], 2)):
+        done = subprocess.run([sys.executable, SOURCE, *args], env=bare, stdout=subprocess.DEVNULL, timeout=10)
+        assert done.returncode == code, args
 
 
 def test_actions(web, base):
@@ -480,7 +608,8 @@ def main():
     web.INTERVAL, web.RETRY = 0.1, 0.2
     with tempfile.TemporaryDirectory() as base:
         os.mkdir(f"{base}/bin")
-        for name, content in (("ssh", SSH), ("VBoxManage", VBOX), ("ansible-galaxy", GALAXY)):
+        for name, content in (("ssh", SSH), ("VBoxManage", VBOX), ("ansible-galaxy", GALAXY),
+                              ("xdg-open", OPENER)):
             put(base, f"bin/{name}", content, 0o755)
         os.environ["PATH"] = f"{base}/bin:{os.environ['PATH']}"
         os.environ["FAKE"] = base
@@ -495,6 +624,8 @@ def main():
         test_http(site)
         test_off(site)
         test_refused_actions(site)
+        test_code(web, base)
+        test_open(base)
         test_reading(site)
         test_idle(site)
         test_bad_lines(web, base)

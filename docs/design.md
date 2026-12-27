@@ -2577,8 +2577,19 @@ page: host names in Squid's log, the text of Intercom messages.
   ends in a container on the VM. The token is in the URL's fragment, which
   the browser sends to nobody, then in the tab's `sessionStorage`, and goes
   to the server in a header. So another website cannot make the browser
-  send it either. Printed, not opened: a browser's command line shows in
-  the process list.
+  send it either.
+- **A one-time code for the browser.** `agentbox-web` opens the page with
+  `xdg-open`, and a browser's command line shows in the process list, to every
+  account on the controller. So that URL holds a code, not the token. The page
+  exchanges it with a `POST` that needs this page's own `Origin`: once, within
+  30 seconds. An account that is faster than the browser gets the token, but
+  the browser then comes second, and a second use, however late, drops the
+  token for everybody; the terminal says to start again. The same if
+  `xdg-open` fails and the code was used all the same. What is left: until the
+  browser comes, that account can read the page and trigger the five actions;
+  and one that repeats a used code can end the page's access, no more. The URL with
+  the token is only printed. `--no-open` opens nothing and makes no code, and
+  neither does a start without `DISPLAY` and `WAYLAND_DISPLAY`.
 - **Other names for `127.0.0.1`.** A request whose `Host` is not exactly
   `127.0.0.1:<port>` is refused, against DNS rebinding.
 - **Five actions, and nothing else to trigger.** A `POST` to one of five fixed
@@ -2595,7 +2606,8 @@ SSH and with `VBoxManage` anyway.
 ### What was tested
 
 `dev/test-agentbox-web.py`, without a VM: the refusals above, the headers,
-hostile and broken readings, the VM off, the idle stop.
+hostile and broken readings, the VM off, the idle stop, the one-time code and,
+with a stand-in for `xdg-open`, what the browser gets.
 
 On the maintainer's working VM on 2026-12-22, `v0.18.0`, the script run
 from the working tree:
@@ -2652,6 +2664,8 @@ run from the uncommitted tree:
 - **Many projects or containers at once:** the probe's cost was measured
   with up to six containers, in two projects.
 - **Browsers other than Chromium.**
+- **The real `xdg-open`,** and whether 30 seconds are enough for a browser that
+  is not running yet: tried with a stand-in only.
 - **Showing that a newer release is available**, with the command to copy.
   It would be the dashboard's first request to the internet. Issue #58.
 - **Unsaved work and the temp directory of each project:** what a snapshot

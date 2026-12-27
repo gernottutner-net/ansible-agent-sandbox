@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `agentbox-web` opens its page in your browser; `--no-open` only prints the URL, as before, and so does a start without a desktop. The browser gets a one-time code instead of the token, since its command line shows in the process list. README, "The dashboard"; `docs/design.md`, "What it keeps out". **Action needed on an existing install:** as for the second tab, below.
 - The dashboard `agentbox-web` has a second tab, "Manage & Control", issue #60: start, stop and restart the VM, see which of Debian's updates are pending or held back and whether a reboot is due, and install them. The page as it was is the tab "Monitor". README, "The dashboard"; `docs/design.md`, "The actions". **Action needed on an existing install:** `update_check -e install_scripts=true` for the new `agentbox-web`.
 - README, "The dashboard": a screenshot of the new tab, `docs/images/dashboard-manage.png`; the one of "Monitor" is new. The data in both is made up.
 - README, "Keeping the VM up to date": what to do about a package that is held back, such as Squid.
@@ -18,6 +19,7 @@ level.
 
 #### Changed
 
+- The dashboard takes a new URL pasted into a tab that is already open on it. Before, only a reload did.
 - `docs/images/sandbox.svg` and `docs/images/architecture.svg` show the role `vm_updates`; it has a colour of its own in `dev/diagrams.md`.
 - `docs/design.md`, "Possible features": "Updates of the VM and its images" is now "Updates of the images", with what was decided for them.
 - `docs/design.md`, "`agentbox`: image, managed settings and launcher", rewritten to be easier to follow: the role's jobs, the image and the managed settings as tables, the four settings files, the steps in order, the traps. New in it: the managed `CLAUDE.md` and the git ignore file, which it did not mention. README, "What you get", links to it.

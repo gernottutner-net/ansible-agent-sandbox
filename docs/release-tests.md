@@ -430,7 +430,9 @@ each as `agentbox --list` and `podman stats` do, and a message between the
 linked sessions; a refused `curl` to `example.com` and a connection past
 Squid show in the egress panel; the URL without its token shows no data;
 after `Ctrl-C`, `pgrep -f '^python3 -I -$'` on the VM finds nothing; with
-the VM off, the page says so. In the tab "Manage & Control":
+the VM off, the page says so. On a desktop, it opens the page in the browser
+by itself, once with the browser running and once without; with `--no-open` it
+opens nothing. In the tab "Manage & Control":
 
 - *Stop*, *Start* and *Restart*, beside `VBoxManage showvminfo` and the guest's
   `/proc/sys/kernel/random/boot_id`; after *Start*, `Ctrl-C` in the terminal of
@@ -3213,6 +3215,12 @@ that ran earlier counts only if nothing it tests has changed since.
   ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run:
   the dashboard's checks, as [The steps](#the-steps) say, with the installed
   `agentbox-web`.
+- `agentbox-web` [opening the browser](design.md#what-it-keeps-out), new after
+  `v0.25.0`. Tested on 2026-12-27 with a stand-in for `xdg-open`, and the
+  one-time code in Chromium. To run: with the real `xdg-open`, as
+  [The steps](#the-steps) say; the URL in the browser's command line
+  (`ps -eo args`) holds `#code=`, and opening it a second time closes the page
+  and says so in the terminal.
 
 ## Not covered yet
 

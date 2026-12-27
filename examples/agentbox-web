@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """agentbox-web: the sandbox on one page: watch it, start, stop and update the VM.
 
-    agentbox-web
+    agentbox-web             opens the page in your browser
+    agentbox-web --no-open   only prints its URL
 
-Runs on the controller, listens on 127.0.0.1 only, and prints the URL to open,
-with a token that is new at each start. Ctrl-C ends it. The tab "Monitor"
-shows the VM, the projects and their containers, what Squid refused, the Agent
-Intercom and the versions. The tab "Manage & Control" starts, stops and
-restarts the VM and installs Debian's updates on it. Copy or link it into a
-directory on your PATH. See README.md, "The dashboard".
+Runs on the controller, listens on 127.0.0.1 only, and prints the page's URL,
+with a token that is new at each start. Without a desktop it opens nothing.
+Ctrl-C ends it. The tab "Monitor" shows the VM, the projects and their
+containers, what Squid refused, the Agent Intercom and the versions. The tab
+"Manage & Control" starts, stops and restarts the VM and installs Debian's
+updates on it. Copy or link it into a directory on your PATH. See README.md,
+"The dashboard".
 
   AGENTBOX_HOST      the VM as ssh reaches it, as the account Ansible uses:
                      a Host from ~/.ssh/config or user@address
@@ -51,6 +53,7 @@ MAX_ITEMS = 200         # entries of any list from the VM
 STOP_TIMEOUT = 120      # seconds for a clean shutdown
 BOOT_TIMEOUT = 300      # seconds for a restart, until ssh answers again
 UPDATE_TIMEOUT = 3600   # seconds to wait for an update; it goes on without us
+CODE_TIMEOUT = 30       # seconds the browser has to exchange the one-time code
 UNIT = "agentbox-web-update"    # the update's transient systemd unit on the VM
 
 # Runs on the VM as root, for Squid's log, the journal and the nftables
@@ -1091,12 +1094,19 @@ SCRIPT = r'''"use strict";
 
 // The token comes in the URL's fragment, which the browser sends to nobody,
 // and stays in this tab. Not a cookie: one for 127.0.0.1 goes to every port
-// there, also to the editor's tunnel, which ends on the VM.
-if (location.hash.length > 1) {
-  sessionStorage.setItem("token", location.hash.slice(1));
+// there, also to the editor's tunnel, which ends on the VM. The browser that
+// agentbox-web opens gets a one-time code instead, "code=" and no token has a
+// "=", and exchanges it here.
+const given = location.hash.slice(1);
+const code = given.startsWith("code=") ? given.slice(5) : null;
+if (given) {
+  if (code === null) sessionStorage.setItem("token", given);
+  else sessionStorage.removeItem("token");
   history.replaceState(null, "", "/");
 }
-const token = sessionStorage.getItem("token") || "";
+let token = sessionStorage.getItem("token") || "";
+// A URL pasted into this tab changes only the fragment, which loads nothing.
+addEventListener("hashchange", () => location.reload());
 const POLL = 5000, OLD = 30, OLD_LISTS = 36 * 3600;
 
 function el(tag, content, className) {
@@ -1465,7 +1475,7 @@ async function poll() {
       const answer = await fetch("/api/status", { headers: { Authorization: "Bearer " + token } });
       if (answer.status === 401) {
         dim();
-        return say("Open the URL agentbox-web printed when it started; this one is not valid any more.", "bad");
+        return say("This page is not valid any more. Open the URL that agentbox-web printed last, or see what its terminal says.", "bad");
       }
       if (!answer.ok) throw new Error();
       const status = await answer.json();
@@ -1486,7 +1496,20 @@ function soon() {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && timer) { clearTimeout(timer); timer = null; poll(); }
 });
-poll();
+// Also in a tab nobody sees yet: the code runs out.
+async function exchange() {
+  try {
+    const answer = await fetch("/api/open", { method: "POST", headers: { Authorization: "Code " + code } });
+    if (answer.status === 409) {
+      return say("The one-time code was used twice, so this start of agentbox-web is closed. Its terminal says why.", "bad");
+    }
+    if (!answer.ok) return say("The one-time code is not valid any more. Open the URL that agentbox-web printed.", "bad");
+    token = await answer.text();
+    sessionStorage.setItem("token", token);
+  } catch { return say("agentbox-web does not answer. Is it still running?", "bad"); }
+  poll();
+}
+if (code === null) poll(); else exchange();
 '''
 
 HEADERS = {
@@ -1512,7 +1535,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path in self.files:
             return self.answer(200, *self.files[self.path])
-        if self.path.removeprefix("/api/") in ACTIONS:
+        if self.path == "/api/open" or self.path.removeprefix("/api/") in ACTIONS:
             return self.refuse()
         if self.path != "/api/status":
             return self.answer(404, "text/plain", b"not found\n")
@@ -1521,24 +1544,35 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, "application/json", body)
 
     def do_POST(self):
-        """An action. The path names it, and nothing else in the request counts."""
+        """An action. The path names it, and nothing else in the request counts.
+        Or the one-time code, for the token."""
         if not self.named():
+            return
+        if self.path == "/api/open":
+            if self.own():
+                self.answer(*self.server.redeem(self.headers.get("Authorization", "")))
             return
         name = self.path.removeprefix("/api/")
         if name not in ACTIONS or self.path != f"/api/{name}":
             return self.refuse()
-        if not self.allowed():
+        if not self.allowed() or not self.own():
             return
-        if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
-            return self.answer(403, "text/plain", b"wrong origin\n")
-        if self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers:
-            return self.answer(400, "text/plain", b"an action takes no body\n")
         try:
             self.server.collector.controls.begin(name)
         except Refused as err:
             return self.answer(409, "text/plain; charset=utf-8", f"{err}\n".encode())
         self.server.collector.look()
         self.answer(202, "text/plain", b"started\n")
+
+    def own(self):
+        """From this page itself, and with no body."""
+        if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
+            self.answer(403, "text/plain", b"wrong origin\n")
+            return False
+        if self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers:
+            self.answer(400, "text/plain", b"no body expected\n")
+            return False
+        return True
 
     def named(self):
         # The exact name in the URL, or another site's name could be pointed
@@ -1580,6 +1614,48 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.collector = collector
         self.token = secrets.token_urlsafe(32)
+        self.lock = threading.Lock()
+        self.code = None            # the one-time code, once there is one
+        self.code_used = False
+        self.code_ends = -math.inf
+
+    def new_code(self):
+        with self.lock:
+            self.code, self.code_used = secrets.token_urlsafe(32), False
+            self.code_ends = time.monotonic() + CODE_TIMEOUT
+            return self.code
+
+    def redeem(self, given):
+        """The answer to a one-time code: the token, once. Other accounts here
+        can read the code in the process list. If one is faster, the browser
+        comes second, so a second use, however late, ends the first one's."""
+        with self.lock:
+            if not self.code or not hmac.compare_digest(given.encode("utf-8", "replace"),
+                                                        f"Code {self.code}".encode()):
+                return 401, "text/plain", b"wrong code\n"
+            if self.code_used:
+                self.shut("the one-time code for the browser was used twice")
+                return 409, "text/plain", b"used twice\n"
+            if time.monotonic() > self.code_ends:
+                return 401, "text/plain", b"too late\n"
+            self.code_used = True
+            return 200, "text/plain", self.token.encode()
+
+    def not_opened(self):
+        """The browser did not start, so nobody should have used the code."""
+        with self.lock:
+            if self.code_used and time.monotonic() <= self.code_ends:
+                self.shut("no browser opened, but the one-time code for it was used")
+            elif self.code and not self.code_used:
+                self.code = None
+                tell("no browser opened; open the URL above yourself")
+
+    def shut(self, why):
+        """Drop the token, for whoever has it. Called with the lock held."""
+        self.code = None
+        self.token = secrets.token_urlsafe(32)      # one that nobody gets
+        tell(f"{why}. Another account on this computer may have opened the page, so its URL "
+             "is not valid any more. End this with Ctrl-C and start again; --no-open uses no code")
 
     def handle_error(self, request, client_address):
         # A browser that hangs up is no error worth a traceback.
@@ -1591,8 +1667,32 @@ def die(message):
     sys.exit(f"agentbox-web: {message}")
 
 
+def tell(message):
+    print(f"agentbox-web: {message}", file=sys.stderr, flush=True)
+
+
+def open_browser(server):
+    """The page in the desktop's browser. Its command line shows in the process
+    list, to every account here, so it gets a one-time code, not the token."""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return
+    url = f"http://127.0.0.1:{server.server_port}/#code={server.new_code()}"
+    try:
+        # In a session of its own, or Ctrl-C here would end the browser too.
+        opener = subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return server.not_opened()
+
+    def wait():     # it can last as long as the browser
+        if opener.wait() != 0:
+            server.not_opened()
+
+    threading.Thread(target=wait, daemon=True).start()
+
+
 def main():
-    if len(sys.argv) > 1:
+    if sys.argv[1:] not in ([], ["--no-open"]):
         print(__doc__.strip())
         sys.exit(0 if sys.argv[1] in ("-h", "--help") else 2)
     host = os.environ.get("AGENTBOX_HOST") or "sandbox-vm"
@@ -1617,10 +1717,10 @@ def main():
     signal.signal(signal.SIGINT, end)       # ignored by default when started with &
     signal.signal(signal.SIGTERM, end)
     signal.signal(signal.SIGHUP, end)
-    # Printed, not opened: a browser's command line shows in the process list.
-    print(f"agentbox-web: {vm} at http://127.0.0.1:{port}/#{server.token}  (Ctrl-C ends it)",
-          file=sys.stderr, flush=True)
+    tell(f"{vm} at http://127.0.0.1:{port}/#{server.token}  (Ctrl-C ends it)")
     try:
+        if not sys.argv[1:]:
+            open_browser(server)
         server.serve_forever()
     except KeyboardInterrupt:
         pass

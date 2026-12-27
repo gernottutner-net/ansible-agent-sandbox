@@ -165,7 +165,8 @@ python3 dev/test-agentbox-web.py
 
 It ends with `ok`. Where Node is installed, they also check the syntax of the
 page's script. They run the server with stand-ins for `ssh`,
-`VBoxManage` and `ansible-galaxy`: who is refused, the headers, hostile
+`VBoxManage`, `ansible-galaxy` and `xdg-open`: what the browser gets and what
+its one-time code is good for, who is refused, the headers, hostile
 and broken data from the VM, the VM off, the connection's end, and the
 actions: which requests trigger one, in which state, what a failed one says,
 and which commands ran. What
