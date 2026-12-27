@@ -1,0 +1,4 @@
+---
+# The suite trixie-updates, as unattended-upgrades names it. The macro is its
+# own, filled in on the VM; the file and the check have to write it the same.
+_vm_updates_stable_updates: "origin=Debian,codename=${distro_codename}-updates"

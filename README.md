@@ -794,10 +794,12 @@ new VM.
 ## Keeping the VM up to date
 
 The VM installs Debian's updates by itself, once a day, with
-`unattended-upgrades`: security updates and those of Debian's point
-releases, the kernel, Podman and Squid among them. A VM that was off catches
-up after its start, unless the host runs on battery (below). The role
-`vm_updates` sets this up and checks it in every `sandbox` run.
+`unattended-upgrades`: security updates, those of Debian's point releases,
+and those of [stable-updates](https://wiki.debian.org/StableUpdates), which do
+not wait for a point release. The kernel, Podman and Squid are among them. A
+VM that was off catches up after its start, unless the host runs on battery
+(below). The role `vm_updates` sets this up and checks it in every `sandbox`
+run.
 
 **To install the pending updates now**, instead of waiting for the daily run:
 

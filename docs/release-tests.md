@@ -401,7 +401,8 @@ A release that changes the role `vm_updates` also checks
 `sandbox --tags updates`: after step 2, `apt-config dump` has
 `APT::Periodic::Unattended-Upgrade "1"` and
 `Unattended-Upgrade::Automatic-Reboot "false"`, and
-`sudo unattended-upgrade --dry-run --debug` names Debian's origins. With the
+`sudo unattended-upgrade --dry-run --debug` names Debian's origins and
+`trixie-updates`. With the
 package purged, its `20auto-upgrades` and the role's file deleted and both of
 apt's timers disabled, a run brings all of it back, and the next is
 `changed=0`. With `vm_updates_enabled: false`, the value is `"0"`,
@@ -412,8 +413,10 @@ the daily job adds nothing to
 `sudo /usr/lib/apt/apt.systemd.daily install`: started through systemd, it is
 skipped while the host is on battery. A later file in
 `/etc/apt/apt.conf.d/` that sets another value fails the run at the role's
-check. With an update pending, for which a package can be downgraded
-(`apt-cache madison <package>`), `-e vm_updates_now=true` installs it and
+check, and so does an earlier one, `51empty`, with
+`#clear Unattended-Upgrade::Origins-Pattern;`. With an update pending, for
+which a package can be downgraded (`apt-cache madison <package>`),
+`-e vm_updates_now=true` installs it and
 names it, with the daily updates on and off, and once with the host on
 battery; under `--check` it installs
 nothing; the next run with it says that nothing was pending, `changed=0`.

@@ -1,7 +1,7 @@
 // {{ ansible_managed }}
 // Read after the package's 20auto-upgrades and 50unattended-upgrades, which
 // stay as they are. Which updates are installed is Debian's own choice, the
-// Origins-Pattern in 50unattended-upgrades.
+// Origins-Pattern in 50unattended-upgrades, plus stable-updates (below).
 
 {% if vm_updates_enabled | bool %}
 APT::Periodic::Enable "1";
@@ -10,6 +10,11 @@ APT::Periodic::Unattended-Upgrade "1";
 {% else %}
 APT::Periodic::Unattended-Upgrade "0";
 {% endif %}
+
+// Added to Debian's list, which leaves it out: fixes that do not wait for the
+// next point release, such as time zones and regressions. Also with the daily
+// updates off, for vm_updates_now.
+Unattended-Upgrade::Origins-Pattern:: "{{ _vm_updates_stable_updates }}";
 
 // A reboot ends every session, so when to reboot is the user's decision.
 Unattended-Upgrade::Automatic-Reboot "false";

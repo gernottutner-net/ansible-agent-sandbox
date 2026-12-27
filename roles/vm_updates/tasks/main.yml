@@ -59,19 +59,23 @@
       {{ ['APT::Periodic::Enable "1";',
           'APT::Periodic::Update-Package-Lists "1";',
           'APT::Periodic::Unattended-Upgrade "1";',
-          'Unattended-Upgrade::Automatic-Reboot "false";']
+          'Unattended-Upgrade::Automatic-Reboot "false";', _stable_updates]
          if vm_updates_enabled | bool else
          ['APT::Periodic::Unattended-Upgrade "0";',
-          'Unattended-Upgrade::Automatic-Reboot "false";'] }}
-    _origins: "{{ _lines | select('match', 'Unattended-Upgrade::Origins-Pattern:: ') | list }}"
+          'Unattended-Upgrade::Automatic-Reboot "false";', _stable_updates] }}
+    _stable_updates: 'Unattended-Upgrade::Origins-Pattern:: "{{ _vm_updates_stable_updates }}";'
+    # Debian's own, without the one this role adds.
+    _origins: >-
+      {{ _lines | select('match', 'Unattended-Upgrade::Origins-Pattern:: ')
+         | difference([_stable_updates]) | list }}
   ansible.builtin.assert:
     that:
       - _expected | difference(_lines) | length == 0
       - _origins | length > 0 or not vm_updates_enabled | bool
     fail_msg: >-
       apt does not use what {{ vm_updates_apt_conf_path }} sets. Missing:
-      {{ _expected | difference(_lines) | join(' ') or 'nothing' }}; origins to
-      update from: {{ _origins | length }}. Look for another file in
+      {{ _expected | difference(_lines) | join(' ') or 'nothing' }}; Debian's
+      own origins to update from: {{ _origins | length }}. Look for another file in
       /etc/apt/apt.conf.d/ that sets it.
     success_msg: >-
       Daily updates are {{ 'on' if vm_updates_enabled | bool else 'off' }}, automatic reboots off

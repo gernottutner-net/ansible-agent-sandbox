@@ -319,8 +319,11 @@ it off with `vm_updates_enabled: false`.
   reads the directory in order and the last value wins, so the file sorts
   after the package's `20auto-upgrades` and `50unattended-upgrades`, which
   stay as they are.
-- **Which updates:** Debian's own choice, stable and its security updates. The
-  role sets no list, so there is none to keep up to date here.
+- **Which updates:** Debian's own list, stable and its security updates, plus
+  `trixie-updates`, which `unattended-upgrades` leaves out by default. It
+  brings fixes that do not wait for the next point release, such as time zones
+  and regressions. The role adds one line and names the suite by the VM's own
+  codename, so there is no list to keep up to date here. Backports stay out.
 - **No reboot**, set explicitly: a reboot ends every session and clears the
   `session` tokens, so when it happens is the user's decision.
 - **Off means off.** The role then sets the daily upgrade to `"0"`, whatever
@@ -4149,9 +4152,12 @@ decision that is revised keeps its number and says so.
 35. **The VM's updates are a role of their own, `vm_updates`,** not left to the
     cloud image, where nothing would report an image that came without them.
     A role and not a line in cloud-init, which runs once, so that existing
-    VMs get it too and every run checks it. The origins stay Debian's: security
-    updates alone would leave the point releases' fixes to a manual upgrade,
-    and would be a list to maintain. Off turns the updates off, and does not
+    VMs get it too and every run checks it. The origins are Debian's own list
+    plus stable-updates: security updates alone would leave the point releases'
+    fixes to a manual upgrade. stable-updates because Debian sees it, stable
+    and the security updates as one set, and enables it for `apt` in the cloud
+    image; without it, "nothing pending" would not mean what `apt upgrade` says.
+    Off turns the updates off, and does not
     merely stop managing them, which would leave them running. No automatic
     reboot, since it would end every session. Issue #59 (decided 2026-12-27).
     Tried the same day on a new VM, from the uncommitted tree. The cloud image
@@ -4175,3 +4181,10 @@ decision that is revised keeps its number and says so.
     when a reboot was due, and did not reboot. The host was on mains power by
     then; on battery, only the first try had run `unattended-upgrade`, with
     nothing pending.
+
+    stable-updates was added the same day, and tried on a third new VM, with an
+    older `tzdata` and `trixie-updates` as the only source of the newer one:
+    Debian's list alone did not find it, and with the added line
+    `vm_updates_now` installed it, with the daily updates off. The line is there
+    with them on and off, and a second run is `changed=0`. With Debian's own
+    list emptied, the role's check fails.
