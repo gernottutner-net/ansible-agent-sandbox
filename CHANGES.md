@@ -30,6 +30,10 @@ level.
 - The VM's updates are a role of their own, with Debian's own list of updates plus stable-updates, and no automatic reboot: `docs/design.md`, "Decisions" 35.
 - The images will be named by the role `agentbox`, and `sandbox_image_tag` becomes optional; not built yet. `docs/design.md`, "Updates of the images".
 
+#### Notes
+
+- `agentbox-web` opening the browser was tried with Firefox, running and not running yet. `docs/design.md`, "What was tested".
+
 ### 2026-12-26
 
 #### Added

@@ -3216,9 +3216,10 @@ that ran earlier counts only if nothing it tests has changed since.
   the dashboard's checks, as [The steps](#the-steps) say, with the installed
   `agentbox-web`.
 - `agentbox-web` [opening the browser](design.md#what-it-keeps-out), new after
-  `v0.25.0`. Tested on 2026-12-27 with a stand-in for `xdg-open`, and the
-  one-time code in Chromium. To run: with the real `xdg-open`, as
-  [The steps](#the-steps) say; the URL in the browser's command line
+  `v0.25.0`. Tested on 2026-12-27 from the working tree, with the real
+  `xdg-open` and Firefox, and the one-time code in Chromium
+  ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run,
+  with the installed `agentbox-web`: as [The steps](#the-steps) say; the URL in the browser's command line
   (`ps -eo args`) holds `#code=`, and opening it a second time closes the page
   and says so in the terminal.
 

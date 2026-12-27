@@ -2657,15 +2657,21 @@ run from the uncommitted tree:
 | The tab "Monitor", with two linked projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats` |
 | Chromium, 1240 and 500 px wide, with stand-in data: the tabs by keyboard, the question before *Stop* | works, nothing in the console |
 
+Opening the browser, on 2026-12-27:
+
+| Test | Result |
+|---|---|
+| The real `xdg-open` with Firefox, by the maintainer: Firefox running, and not running yet | the page opened with its data, both times |
+| Chromium, with stand-in data: the one-time code, a wrong one, and one used twice | the page with its data; the page says to open the printed URL; the token dropped, on the page and in the terminal |
+
 ### What is open
 
 - **A guest that does not shut down** within two minutes: tried with a
   stand-in for `VBoxManage` only.
 - **Many projects or containers at once:** the probe's cost was measured
   with up to six containers, in two projects.
-- **Browsers other than Chromium.**
-- **The real `xdg-open`,** and whether 30 seconds are enough for a browser that
-  is not running yet: tried with a stand-in only.
+- **Browsers other than Chromium and Firefox.** In Firefox, only opening the
+  page was recorded as a test.
 - **Showing that a newer release is available**, with the command to copy.
   It would be the dashboard's first request to the internet. Issue #58.
 - **Unsaved work and the temp directory of each project:** what a snapshot
