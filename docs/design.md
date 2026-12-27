@@ -87,6 +87,7 @@ named are the ones tested: Debian 13, Podman 5.4.2, Squid 6.13, kernel
   - [What is open](#what-is-open-6)
 - [The dashboard](#the-dashboard)
   - [The pieces](#the-pieces-6)
+  - [The actions](#the-actions)
   - [What it keeps out](#what-it-keeps-out-1)
   - [What was tested](#what-was-tested-8)
   - [What is open](#what-is-open-7)
@@ -2501,8 +2502,9 @@ tried with LibreOffice 7.3 under `bubblewrap`.
 
 `examples/agentbox-web` shows the state of the sandbox on one page:
 the VM, the projects and their containers, what the egress rules refused,
-the [Agent Intercom](#agent-intercom) and the versions. Read-only, on the
-controller, optional ([Decisions](#decisions) 28). Issue #52.
+the [Agent Intercom](#agent-intercom) and the versions. A second tab starts,
+stops, restarts and updates the VM. On the controller, optional
+([Decisions](#decisions) 28 and 36). Issues #52 and #60.
 [Release test of v0.25.0](release-tests.md#the-dashboard-in-v0250).
 
 ### The pieces
@@ -2525,6 +2527,34 @@ controller, optional ([Decisions](#decisions) 28). Issue #52.
   60 seconds without one stop it, and a hidden tab asks for nothing.
 - **Use against the limits** is read from each container's cgroup, not from
   `podman stats`: memory is `anon` plus `shmem`, without the file cache.
+
+### The actions
+
+| Action | What runs | Done when |
+|---|---|---|
+| Start | `VBoxManage startvm --type headless` | VirtualBox says `running` |
+| Stop | `VBoxManage controlvm acpipowerbutton` | VirtualBox says it is off; after two minutes it is reported as failed, with the command for a hard power-off |
+| Restart | `systemctl reboot`, over SSH | the guest's boot ID is another one |
+| Check now | `apt-get update`, over SSH; a server that does not answer is an error | it ends |
+| Install | `apt-get update`, then `unattended-upgrade -v`, over SSH | it ends |
+
+- **One at a time,** and only in a state of the VM that fits; the server
+  checks both, not only the page.
+- **The update runs in a transient systemd unit** on the VM,
+  `agentbox-web-update`. Nothing on the controller ends it in the middle: not a
+  closed page, `Ctrl-C` or a lost connection. Its output is in the VM's
+  journal, where the probe finds it again.
+- **What is pending** comes from `apt-get -s --with-new-pkgs upgrade`, which
+  only simulates. Not from `unattended-upgrade --dry-run`: on Debian 13 it
+  downloads the packages first. apt names each package's source, so what
+  `unattended-upgrade` does not take is listed apart. apt is asked again only
+  when its lists, the installed packages or its settings changed.
+- **Held back** is what apt keeps back, and what the last run of
+  `unattended-upgrade` left out because of a changed configuration file. Only
+  its log tells that, and only after a run has tried.
+- **The age of the package lists** is the time Debian published them, the older
+  of the security updates and stable-updates. Nothing on the VM records when
+  they were last fetched, and a failed fetch leaves traces too.
 
 ### What it keeps out
 
@@ -2551,13 +2581,16 @@ page: host names in Squid's log, the text of Intercom messages.
   the process list.
 - **Other names for `127.0.0.1`.** A request whose `Host` is not exactly
   `127.0.0.1:<port>` is refused, against DNS rebinding.
-- **Nothing to trigger.** `GET` only, six fixed paths, and nothing from a
-  request reaches a command.
+- **Five actions, and nothing else to trigger.** A `POST` to one of five fixed
+  paths, with the token and with this page's own `Origin`. An action takes no
+  parameters, and a request with a body is refused, so nothing from a request
+  reaches a command. What a flaw in the page could do at worst is stop, start
+  or update the VM. The commands that end up on the VM are fixed strings.
 - **The controller's SSH side:** no agent, X11 or port forwarding for this
   connection, whatever `~/.ssh/config` says.
 
-Not kept out: the account that runs it. It can read all of this over SSH
-anyway.
+Not kept out: the account that runs it. It can read and do all of this over
+SSH and with `VBoxManage` anyway.
 
 ### What was tested
 
@@ -2594,8 +2627,28 @@ under `--tmux`, an editor and a shell:
 | The probe's cost with six containers | 2.7 % of one CPU over 45 s, the commands it runs included; 16 MB |
 | `SIGINT` to the script | the probe still there after 3 s, gone at the next look |
 
+The actions, on a new VM with Debian 13.8 and 2 GB on 2026-12-27, the script
+run from the uncommitted tree:
+
+| Test | Result |
+|---|---|
+| *Stop*, *Start*, *Restart* | off in 37 s; running in 1 s; a new boot ID after 54 s |
+| `SIGINT` to the script after *Start* | the VM runs on |
+| `sudo` downgraded, and `squid` replaced by an older build with another `squid.conf` | both pending |
+| *Install* | `sudo` installed; `squid` held back for its configuration file, which was as before |
+| `SIGINT` to the script in the middle of that update | the update went on; the script, started again, showed it as running, refused *Stop*, and then showed the result |
+| `sudo apt full-upgrade` by hand, the default taken at the question | `squid` updated, its file kept; `sandbox --tags egress` then `changed=0` |
+| A package on `apt-mark hold` | shown as held back |
+| An older kernel | the metapackage and the new kernel pending; both installed in 61 s; the reboot due shown, and gone after *Restart*, on the new kernel |
+| `apt-get -s` beside `unattended-upgrade`'s own selection | the same packages; apt also names the new ones they bring |
+| `unattended-upgrade --dry-run`, by its code | downloads the packages first; so it is not used |
+| The tab "Monitor", with two linked projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats` |
+| Chromium, 1240 and 500 px wide, with stand-in data: the tabs by keyboard, the question before *Stop* | works, nothing in the console |
+
 ### What is open
 
+- **A guest that does not shut down** within two minutes: tried with a
+  stand-in for `VBoxManage` only.
 - **Many projects or containers at once:** the probe's cost was measured
   with up to six containers, in two projects.
 - **Browsers other than Chromium.**
@@ -2603,7 +2656,7 @@ under `--tmux`, an editor and a shell:
   It would be the dashboard's first request to the internet. Issue #58.
 - **Unsaved work and the temp directory of each project:** what a snapshot
   restore would lose, and what fills the disk. Issue #6.
-- **Actions**, such as stopping a session or taking a snapshot. Starting a
+- **More actions**, such as stopping a session or taking a snapshot. Starting a
   session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address
   for all.
@@ -3563,8 +3616,9 @@ on 2026-12-27:
   cached layers and on the current base image, for the session image, the
   project images and the editor's. Not by age, since an unrelated change to
   the policy would then set off builds.
-- **The dashboard stays read-only** ([Decisions](#decisions) 28). It could
-  show how old an image is, and the command that renews it.
+- **The dashboard** could show how old an image is, and the command that renews
+  it. A button for it would need the inventory, which the dashboard does not
+  know ([Decisions](#decisions) 36).
 - **No package cache for now.** The build steps have to run again anyway; a
   cache would only save downloads. If builds turn out too slow, Squid could
   keep Debian's packages, which come over HTTP.
@@ -4015,7 +4069,8 @@ decision that is revised keeps its number and says so.
     launcher choosing. `false` is written out in the others. `/var/tmp`
     stays a setting for every project: it is the container's own layer, and
     nothing of Claude Code's is in it. Issue #44 (decided 2026-12-19).
-28. **The dashboard is read-only and runs on the controller**
+28. **The dashboard is read-only and runs on the controller** (read-only until
+    36)
     ([The dashboard](#the-dashboard)). The state of the sandbox was spread
     over two machines and half a dozen commands. On the controller, which
     has SSH, `VBoxManage` and the playbooks already; a web service on the
@@ -4188,3 +4243,13 @@ decision that is revised keeps its number and says so.
     `vm_updates_now` installed it, with the daily updates off. The line is there
     with them on and off, and a second run is `changed=0`. With Debian's own
     list emptied, the role's check fails.
+36. **The dashboard starts, stops, restarts and updates the VM**
+    ([The actions](#the-actions)). This replaces the read-only part of 28. Its
+    reason, that a page showing what an agent wrote should not also hold power
+    over the sandbox, still sets the limits: a fixed list of actions without
+    parameters, so that a flaw in the page could do no more than those. Always
+    there, not behind an option. Commands and not playbooks: `provision` and
+    `sandbox` need the Ansible working directory, and a stop has no playbook;
+    so *Start* does not apply new memory or CPU values. A hard power-off stays
+    a command to copy, since it can damage the guest's file system. Issue #60
+    (decided 2026-12-27).
