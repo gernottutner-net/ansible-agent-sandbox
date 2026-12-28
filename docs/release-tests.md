@@ -420,6 +420,8 @@ which a package can be downgraded (`apt-cache madison <package>`),
 names it, with the daily updates on and off, and once with the host on
 battery; under `--check` it installs
 nothing; the next run with it says that nothing was pending, `changed=0`.
+With another version of Squid's configuration file pending as well, the run
+installs the other package, names Squid as held back and does not fail.
 
 A release that changes [the dashboard](../README.md#the-dashboard), or
 what it reads (the launcher's `--list`, the containers' names, Squid's
@@ -436,7 +438,8 @@ opens nothing. In the tab "Manage & Control":
 
 - *Stop*, *Start* and *Restart*, beside `VBoxManage showvminfo` and the guest's
   `/proc/sys/kernel/random/boot_id`; after *Start*, `Ctrl-C` in the terminal of
-  `agentbox-web` leaves the VM running.
+  `agentbox-web` leaves the VM running. *Start* pressed as soon as *Stop* has
+  ended starts the VM, several times in a row.
 - With a package downgraded, it shows as pending; *Install* installs it, and
   nothing is pending then. `agentbox-web` ended in the middle of an update: the
   update finishes, and the next start shows its result. *Stop* is refused

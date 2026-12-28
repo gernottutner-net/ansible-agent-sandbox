@@ -51,6 +51,7 @@ RETRY = 10              # seconds between two attempts to reach the VM
 MAX_LINE = 1024 * 1024  # bytes in one line of the probe
 MAX_ITEMS = 200         # entries of any list from the VM
 STOP_TIMEOUT = 120      # seconds for a clean shutdown
+LOCK_TIMEOUT = 20       # seconds another program may keep the VM locked when it is started
 BOOT_TIMEOUT = 300      # seconds for a restart, until ssh answers again
 UPDATE_TIMEOUT = 3600   # seconds to wait for an update; it goes on without us
 CODE_TIMEOUT = 30       # seconds the browser has to exchange the one-time code
@@ -307,7 +308,9 @@ def update_run(journal, active):
         return {"state": "running"} if active else None
     last = journal.rsplit("agentbox-web: update begins", 1)[1]
     end = re.search(r"agentbox-web: update ends (\d+)", last)
-    names = " ".join(re.findall(r"Packages that will be upgraded: (.*)", last)).split()
+    # It announces a package it then leaves out for its configuration file.
+    names = [n for n in " ".join(re.findall(r"Packages that will be upgraded: (.*)", last)).split()
+             if n not in asks(last)]
     result = {"state": "running" if active else "done" if end and end.group(1) == "0"
               else "failed" if end else "interrupted", "installed": names}
     if result["state"] in ("done", "failed"):
@@ -587,8 +590,18 @@ def command(argv):
     return done.returncode, done.stdout.decode("utf-8", "replace")
 
 
+# One VBoxManage at a time: even a query locks the VM for a moment, and
+# VirtualBox refuses to start it meanwhile.
+VBOXMANAGE = threading.Lock()
+
+
 def virtualbox(vm):
     """The VM as VirtualBox has it: a dict, with "error" if it cannot be told."""
+    with VBOXMANAGE:
+        return ask_virtualbox(vm)
+
+
+def ask_virtualbox(vm):
     code, out = command(["VBoxManage", "showvminfo", vm, "--machinereadable"])
     if code is None:
         return {"error": "VBoxManage did not run: is this the VirtualBox host?"}
@@ -790,14 +803,22 @@ class Controls:
         return True
 
     def start(self):
-        code, _, error = self.call(["VBoxManage", "startvm", self.vm, "--type", "headless"], 120)
+        # Another program's query can lock the VM as well: try again.
+        end = time.monotonic() + LOCK_TIMEOUT
+        while True:
+            with VBOXMANAGE:
+                code, _, error = self.call(["VBoxManage", "startvm", self.vm, "--type", "headless"], 120)
+            if code == 0 or "already locked by a session" not in error or time.monotonic() > end \
+                    or self.closing.wait(1):
+                break
         if code != 0:
             raise Failed(error or "VirtualBox did not start the VM")
         if not self.until(lambda: virtualbox(self.vm).get("state") == "running", 30):
             raise Failed("VirtualBox does not say that the VM is running")
 
     def stop(self):
-        code, _, error = self.call(["VBoxManage", "controlvm", self.vm, "acpipowerbutton"], 30)
+        with VBOXMANAGE:
+            code, _, error = self.call(["VBoxManage", "controlvm", self.vm, "acpipowerbutton"], 30)
         if code != 0:
             raise Failed(error or "VirtualBox did not press the power button")
         # While the VM stops, VirtualBox can fail to answer: look again.

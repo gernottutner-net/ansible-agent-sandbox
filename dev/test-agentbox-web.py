@@ -42,11 +42,14 @@ cat "$FAKE/lines"
 exec sleep 600
 """
 VBOX = """#!/bin/sh
+# VirtualBox locks the VM for every command: two at once are noted.
+if mkdir "$FAKE/busy" 2>/dev/null; then trap 'rmdir "$FAKE/busy"' EXIT; sleep 0.03; else echo "$*" >>"$FAKE/overlap"; fi
 case $1 in
   showvminfo) printf 'name="sandbox-vm"\\nmemory=4096\\ncpus=4\\nVMState="%s"\\nVMStateChangeTime="2026-12-21T21:33:02.000000000"\\n' "$(cat "$FAKE/state")" ;;
   startvm|controlvm)
     echo "$*" >>"$FAKE/actions.log"
     [ -e "$FAKE/broken" ] && { echo "Progress 0%" >&2; echo "VBoxManage: error: no <b>memory</b>" >&2; echo "more" >&2; exit 1; }
+    [ "$1" = startvm ] && [ -s "$FAKE/locked" ] && { sed -i 1d "$FAKE/locked"; echo "VBoxManage: error: The machine 'sandbox-vm' is already locked by a session (or being locked or unlocked)" >&2; exit 1; }
     [ -e "$FAKE/stuck" ] && exit 0
     [ "$1" = startvm ] && echo running >"$FAKE/state" || echo poweroff >"$FAKE/state" ;;
   snapshot) printf 'SnapshotName="base"\\nSnapshotUUID="a"\\nSnapshotName-1="pre"\\nSnapshotUUID-1="b"\\nCurrentSnapshotUUID="b"\\n' ;;
@@ -363,6 +366,8 @@ def test_open(base):
 
 
 def test_actions(web, base):
+    if os.path.exists(f"{base}/overlap"):       # of the tests before, whose sites are closed
+        os.unlink(f"{base}/overlap")
     put(base, "state", "poweroff")
     put(base, "boot", "before\n")
     put(base, "code", "0")
@@ -417,6 +422,21 @@ def test_actions(web, base):
     assert site.act("stop")[0] == 202
     assert site.ended()["state"] == "done"
     assert until("off", lambda: site.status()["virtualbox"]["state"] == "poweroff")
+
+    # Another program has the VM locked, for a moment or for good.
+    put(base, "locked", "x\nx\n")
+    before = len(actions(base))
+    assert site.act("start")[0] == 202
+    assert site.ended()["state"] == "done"
+    assert len(actions(base)) == before + 3
+    put(base, "state", "poweroff")
+    put(base, "locked", "x\n" * 99)
+    web.LOCK_TIMEOUT = 1.5
+    assert site.act("start")[0] == 202
+    last = site.ended()
+    assert last["state"] == "failed" and "already locked by a session" in last["message"], last
+    os.unlink(f"{base}/locked")
+    assert not os.path.exists(f"{base}/overlap"), "two VBoxManage commands at once"
 
     done = actions(base)
     assert done[:3] == ["startvm sandbox-vm --type headless"] * 2 + [web.REMOTE["boot"]], done
@@ -475,6 +495,8 @@ Conf sudo (1.9-3+deb13u9 Debian:13.8/stable [amd64])
     ran = begin + held + "Packages that will be upgraded: sudo\nAll upgrades installed\nagentbox-web: update ends 1\n"
     assert run(ran, False) == {"state": "held", "installed": ["sudo"]}, run(ran, False)
     assert run(begin + held + "No packages found\nagentbox-web: update ends 0\n", False)["state"] == "held"
+    ran = begin + held + "Packages that will be upgraded: squid sudo\nPackage squid is blacklisted.\nagentbox-web: update ends 1\n"
+    assert run(ran, False) == {"state": "held", "installed": ["sudo"]}, run(ran, False)
     ran = begin + held + "dpkg: error processing sudo\nagentbox-web: update ends 1\n"
     assert run(ran, False)["message"] == "dpkg: error processing sudo"
 

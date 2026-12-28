@@ -9,7 +9,13 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`, "The steps": updates with a package held back, and *Start* right after *Stop*.
 - `meta/updates.yml`: the entry for 0.26.0, with one run, `sandbox` without `--tags`, the new variables `vm_updates_enabled` and `vm_updates_now`, and the changed controller scripts `agentbox-update` and `agentbox-web`.
+
+#### Changed
+
+- Found by the release test, in what is new since 0.25.0: with a package held back for its changed configuration file, such as Squid, `-e vm_updates_now=true` installed the other updates and then failed the run. It now ends well and names what is held back; before, it did not mention it when nothing else was pending. README, "Keeping the VM up to date".
+- Found by the same test: the dashboard's *Start* often failed with "already locked by a session", since the page asked VirtualBox for the VM's state at the same moment, and even a query locks the VM. It now runs one `VBoxManage` at a time, and tries again for 20 seconds if another program has the VM locked. And the result of an update no longer names a package that was held back as installed.
 
 ### 2026-12-27
 

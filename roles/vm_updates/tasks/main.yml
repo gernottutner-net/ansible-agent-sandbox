@@ -90,6 +90,16 @@
   when:
     - vm_updates_now | bool
     - not ansible_check_mode
+  vars:
+    _out: "{{ _vm_updates_run.stdout ~ '\n' ~ _vm_updates_run.stderr }}"
+    # Left out because their update would ask about a changed configuration
+    # file. unattended-upgrade announces them with the others all the same, and
+    # ends with 1 if it installed others.
+    _held: "{{ _out | regex_findall('Package (\\S+) has conffile prompt') | unique | list }}"
+    _installed: >-
+      {{ (_out | regex_findall('Packages that will be upgraded: (.*)') | join(' ')).split()
+         | difference(_held) }}
+    _errors: "{{ _out | regex_findall('(?m)^(?:E:.*|.*(?:\\b[Ee]rror\\b|exiting|aborting).*)$') }}"
   block:
     - name: Fetch the current package lists
       ansible.builtin.apt:
@@ -99,7 +109,8 @@
     - name: Install Debian's pending updates
       ansible.builtin.command: unattended-upgrade -v
       register: _vm_updates_run
-      changed_when: "'Packages that will be upgraded:' in _vm_updates_run.stdout ~ _vm_updates_run.stderr"
+      changed_when: _installed | length > 0
+      failed_when: _vm_updates_run.rc != 0 and (_held | length == 0 or _errors | length > 0)
 
     # Written by the hook unattended-upgrades has for new kernels, and by some
     # packages; a reboot clears it.
@@ -113,9 +124,10 @@
       ansible.builtin.debug:
         msg:
           - >-
-            Installed: {{ (_vm_updates_run.stdout ~ _vm_updates_run.stderr)
-                          | regex_findall('Packages that will be upgraded: (.*)') | join(' ')
-                          | default('nothing was pending', true) }}
+            Installed: {{ _installed | join(' ') | default('nothing' if _held else 'nothing was pending', true) }}
+          - >-
+            Held back: {{ (_held | join(' ')) ~ '; a configuration file was changed on the VM. Update by hand:'
+                          ~ ' README, "Keeping the VM up to date"' if _held else 'nothing' }}
           - >-
             Reboot: {{ 'due for ' ~ (_vm_updates_reboot.stdout_lines | unique | join(', '))
                        ~ '; end your sessions first'

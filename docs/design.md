@@ -335,7 +335,9 @@ it off with `vm_updates_enabled: false`.
 - **Updates now, on request.** `-e vm_updates_now=true` installs the pending
   updates during the run. It calls `unattended-upgrade` itself, not the
   systemd service, so it also works on battery, takes the same updates as the
-  daily run and does not reboot; the run reports whether one is due. A run
+  daily run and does not reboot; the run reports whether one is due, and which
+  packages were held back for a changed configuration file. Those are no
+  failure, although `unattended-upgrade` ends with 1 then. A run
   without it installs no updates, so that a policy change never brings any
   along and a second run changes nothing.
 - **The check** reads `apt-config dump`, what apt makes of all its files
@@ -2532,7 +2534,7 @@ stops, restarts and updates the VM. On the controller, optional
 
 | Action | What runs | Done when |
 |---|---|---|
-| Start | `VBoxManage startvm --type headless` | VirtualBox says `running` |
+| Start | `VBoxManage startvm --type headless`, tried again for 20 seconds while another program has the VM locked | VirtualBox says `running` |
 | Stop | `VBoxManage controlvm acpipowerbutton` | VirtualBox says it is off; after two minutes it is reported as failed, with the command for a hard power-off |
 | Restart | `systemctl reboot`, over SSH | the guest's boot ID is another one |
 | Check now | `apt-get update`, over SSH; a server that does not answer is an error | it ends |
@@ -2540,6 +2542,9 @@ stops, restarts and updates the VM. On the controller, optional
 
 - **One at a time,** and only in a state of the VM that fits; the server
   checks both, not only the page.
+- **One `VBoxManage` at a time,** the page's own queries included: even a
+  query locks the VM for a moment, and VirtualBox refuses to start it
+  meanwhile.
 - **The update runs in a transient systemd unit** on the VM,
   `agentbox-web-update`. Nothing on the controller ends it in the middle: not a
   closed page, `Ctrl-C` or a lost connection. Its output is in the VM's
@@ -2668,6 +2673,11 @@ Opening the browser, on 2026-12-27:
 
 - **A guest that does not shut down** within two minutes: tried with a
   stand-in for `VBoxManage` only.
+- **The dashboard's queries and other commands.** Every 5 seconds it asks
+  `VBoxManage` for the VM's state while the page is open. A start of the VM
+  from elsewhere, such as `provision`, could be refused if it falls into that
+  moment, as VirtualBox does with a query and a start at once. Not seen with
+  `provision` yet.
 - **Many projects or containers at once:** the probe's cost was measured
   with up to six containers, in two projects.
 - **Browsers other than Chromium and Firefox.** In Firefox, only opening the

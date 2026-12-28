@@ -833,7 +833,8 @@ file that was changed on the VM. If a new version of the package brings
 another one, the daily run leaves the whole package out, and says so only in
 its log. Squid is such a package, since the role `egress_proxy` changes
 `/etc/squid/squid.conf`. The dashboard names packages that are held back, and
-why. Update them by hand, on the VM as the account Ansible uses:
+why, and a run with `vm_updates_now=true` names them at its end. Update them
+by hand, on the VM as the account Ansible uses:
 
 ```bash
 sudo apt full-upgrade
