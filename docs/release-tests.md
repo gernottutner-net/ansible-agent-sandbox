@@ -163,6 +163,14 @@ led to.
   - [Steps 1 to 9 for v0.25.0](#steps-1-to-9-for-v0250)
   - [The dashboard in v0.25.0](#the-dashboard-in-v0250)
   - [Observations of v0.25.0](#observations-of-v0250)
+- [The release test of v0.26.0](#the-release-test-of-v0260)
+  - [Steps 1 to 9 for v0.26.0](#steps-1-to-9-for-v0260)
+  - [The VM's disk and provision in v0.26.0](#the-vms-disk-and-provision-in-v0260)
+  - [The role vm_updates in v0.26.0](#the-role-vm_updates-in-v0260)
+  - [The dashboard in v0.26.0](#the-dashboard-in-v0260)
+  - [Upgrade from v0.25.0 to v0.26.0](#upgrade-from-v0250-to-v0260)
+  - [Findings of v0.26.0](#findings-of-v0260)
+  - [Observations of v0.26.0](#observations-of-v0260)
 - [To test before the next release](#to-test-before-the-next-release)
 - [Not covered yet](#not-covered-yet)
 
@@ -3181,6 +3189,134 @@ session under `--tmux`, an editor and a shell.
    [v0.24.0](#observations-of-v0240) 1: `Device or resource busy`. See "Not
    covered yet". Issue #48.
 
+## The release test of v0.26.0
+
+On 2026-12-28, before `v0.26.0` was tagged. Claude Code 2.1.336, as in
+`v0.25.0`. The role `vm_updates` is new, `virtualbox_vm` fetches Debian's image
+only for a new VM, `agentbox-web` starts, stops and updates the VM and opens the
+browser, and `agentbox-update` has words for the new role. So steps 1 to 9, the
+checks of these four, and the upgrade test. The roles `podman`, `egress_proxy`
+and `agentbox` are those of `v0.25.0`, so the known-unknowns session, the checks
+of the launcher, the managed settings, YOLO projects, Unix sockets, the editor
+and a refused inventory, and the linked sessions' table did not run.
+
+A first run, on `2bf0b49`, found three faults, all in what is new
+([Findings](#findings-of-v0260)). They were fixed in `469dfa3`, and everything
+ran again on that commit, on a new VM, but for the checks of `provision` and of
+refused addresses: the fixes touch neither. The four tests in `dev/` ended with
+`ok`, `ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The release's tree was installed as for
+[v0.21.0](#the-release-test-of-v0210), with `galaxy.yml` at 0.26.0 in that copy
+only. `rt-vm` had 4 GB; the maintainer's VM was off.
+
+### Steps 1 to 9 for v0.26.0
+
+On a new `rt-vm`, set up with `init`: `diff -r` against `examples/` showed only
+the three scripts missing, and the name, the address and the memory given. The
+checks of `vm_updates` and of the dashboard ran between steps 4 and 5, so from
+step 5 on, the inventory had the dashboard check's settings.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 16 s |
+| 2 | `sandbox`, first run | `changed=36`, in 3 min 28 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects; `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | no token prefix in the logs of `git_token`. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the token mounted read-only, in no file of `/work` or the state, gone after the session, and within 1 s of `kill -9` on the `ssh` client of a second one. **`permanent`, with Claude**, after the maintainer's login: the same, all exit 0; the upstream not written ([observation 1](#observations-of-v0260)). The token's value in none of 1091 files under `~/projects` and `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. After `remove`, the three directories left empty, once the two projects' were deleted by hand |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder; the base image cache stays |
+
+### The VM's disk and provision in v0.26.0
+
+The disk on `469dfa3`, the rest on `2bf0b49`.
+
+| Check | Result |
+|---|---|
+| The disk of step 1 | a VDI with discard, the host I/O cache on. 1 GB written: 3746 to 4771 MB; deleted: 3747 MB, within 10 s. `Port 0 reset` twice |
+| The same after step 7, on the differencing image | 26 to 1067 MB, and back to 43 MB within 10 s; the base unchanged |
+| `provision` of the running `rt-vm` and a new `rt-vm2` in one run | the checksum list fetched once, the image checked once, `rt-vm2` created; `rt-vm` `changed=0`, its settings and its boot ID the same |
+| `provision` of `rt-vm2`, off, with `vm_image_checksum_url` at `192.0.2.1` | the VM starts, in 22 s; no task that downloads ran |
+| A new VM with the address of a known one, and with one that answers | both refused, nothing created |
+| A VM that is off while its address answers | refused, not started |
+
+### The role vm_updates in v0.26.0
+
+Each with `sandbox --tags updates`, with `libdbi-perl` downgraded where an update
+had to be pending.
+
+| Check | Result |
+|---|---|
+| After step 2 | `Unattended-Upgrade "1"`, `Automatic-Reboot "false"`, both timers on; the dry run names Debian's origins and `trixie-updates` |
+| The package purged, both files deleted, both timers off | a run brings all of it back, `changed=3`; the next `changed=0` |
+| A later file with `"0"`; `51empty` with `#clear` | each fails the run at the role's check |
+| `vm_updates_now`, with the daily updates on, off, and on battery | installed and named each time; on battery, systemd skipped Debian's own job for `ConditionACPower` |
+| The same under `--check`; with nothing pending | nothing installed; "nothing was pending", `changed=0` |
+| `vm_updates_enabled: false`, and back | the value `"0"` and nothing new in the log; then the job writes to it again; `changed=0` after each |
+| Squid with another version of its configuration file, and another update | the other one installed, Squid named as held back, its file as before, no failure; with Squid alone, `changed=0` and the same line. `sudo apt full-upgrade` updated it |
+
+### The dashboard in v0.26.0
+
+`agentbox-web` as installed by `update_check -e install_scripts=true`.
+
+| Check | Result |
+|---|---|
+| The tab "Monitor", with two linked YOLO projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats`; the refused host, the connection past Squid and a message each way, sent by a test client, not by Claude; 401 without the token; no probe left after `SIGINT`; the VM off: `poweroff`, no `ssh` |
+| *Install*, with a package downgraded | pending before; installed and named, nothing pending after |
+| `agentbox-web` ended in the middle of an update, with Squid as above | the update went on; the script, started again, showed it as running and refused *Stop*; then the result, with Squid held back and its file as before |
+| A reboot that is due | set off with `dpkg-reconfigure` of the kernel's package, shown, and gone after *Restart*, with another boot ID, in 51 s |
+| *Stop* and *Start*, four times in a row, *Start* as soon as *Stop* had ended | each time off, then running, with another boot ID; after the last, `SIGINT` to the script left the VM running |
+| The browser: Firefox running, and not running yet | the page opened with its data, seen by the maintainer; `#code=` in the command line, never the token. The code used again: 409, the token dropped, and the page and the terminal say so |
+| `--no-open` | opened nothing |
+
+The actions were triggered over HTTP, as the page does it, not by clicking; the
+page's buttons ran in headless Chromium, with stand-ins.
+
+### Upgrade from v0.25.0 to v0.26.0
+
+On a second new `rt-vm`, built with `v0.25.0`, its image tag and a project's
+package set in `50-mine.yml`, the example edited.
+
+| Check | Result |
+|---|---|
+| `update_check` of `v0.26.0` | `vm_updates` never stamped, and the entry for 0.26.0 alone |
+| `sandbox --check --diff` | `changed=2`: the role's file and the version stamp |
+| `agentbox-update`: no to the edited example; one policy file; a changed package list under the old tag; no to the last question | nothing installed, the first two; stopped at the check, the third; the VM unchanged after all four, `50-mine.yml` too |
+| `agentbox-update`, applied with a session open | the summary names "the VM's daily updates" and what `50-mine.yml` hides, and its list matches the log; the session ran on; "up to date"; `sandbox` then `changed=0`, and another update finds nothing to apply |
+| The way back it prints, with the snapshot | the VM as before, `sandbox --check` of `v0.25.0` `changed=0` |
+| The `agentbox-update` of `v0.25.0`, to `v0.26.0` | done, `changed=0` after; it has no words for the new role yet and shows the task's name, "Configure the daily updates" |
+| `provision` of `v0.26.0` on this VM, running and off, the second without MACs in `host_vars` | its settings unchanged |
+
+### Findings of v0.26.0
+
+All three on `2bf0b49`, in code no release had, and fixed in `469dfa3`:
+
+1. **`vm_updates_now` failed the run when a package was held back** for its
+   changed configuration file, although the other updates were installed:
+   `unattended-upgrade` ends with 1 then. With nothing else pending, the run did
+   not mention the package.
+2. **The dashboard's *Start* was refused,** "already locked by a session", after
+   five of six *Stop*s. The page asked `VBoxManage` for the VM's state at the
+   same moment, and even a query locks the VM: a query and a start at once were
+   refused with the VM off for minutes, too. It now runs one `VBoxManage` at a
+   time.
+3. **The dashboard named a held-back package as installed,** since
+   `unattended-upgrade` announces it with the others.
+
+### Observations of v0.26.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.25.0](#observations-of-v0250) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+2. **An address can stay silent for a while after another machine took it
+   over.** `rt-vm` was given the address `rt-vm2` had just had. Twice it did not
+   answer the host, and `provision` took it for free, once for a new VM and once
+   for one that was off. The next time it answered after 30 tries; just
+   before, the host's ARP table still had the entry of the destroyed `rt-vm2`.
+   Once it answered, `provision` refused it. That fits what was seen with `v0.23.0`; see "Not
+   covered yet".
+
 ## To test before the next release
 
 The checks that the changes under `[Unreleased]` in CHANGES.md owe, beyond
@@ -3189,42 +3325,7 @@ here; [the release's run](../dev/releasing.md#how-to-release) does them all.
 A check that has run moves to that release's section, with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-- [`provision`](virtualbox.md#provisioning) fetching Debian's image only for
-  a new VM, changed after `v0.25.0`. Tested on 2026-12-25 with stand-ins for
-  the steps that download or change something, and VirtualBox's real list of
-  VMs: an existing VM alone fetched nothing; an existing one with a new one
-  fetched the image, and two new ones fetched it once. To run on VMs:
-  - `provision` of an existing, running VM and a new one in one run: the
-    image is checked once, the new VM is created, and the existing one is
-    neither changed nor restarted.
-  - `provision` of an existing VM that is off, with
-    `-e vm_image_checksum_url=https://192.0.2.1/SHA512SUMS`, an address
-    nothing answers at: the VM starts, and the tasks that download are
-    skipped.
-  - The VM's disk and the upgrade test, as [The steps](#the-steps) say for a
-    release that changes the `virtualbox_vm` role.
-- [The role `vm_updates`](design.md#vm_updates-debians-updates-on-the-vm), new
-  after `v0.25.0`. Tried on 2026-12-27 on a new VM, from the uncommitted tree
-  ([Decisions](design.md#decisions) 35). To run:
-  - The upgrade test: before it, `update_check` names `vm_updates` as never
-    stamped; `sandbox --check --diff` shows the role's file and the stamp;
-    after it, `changed=0` and `Up to date`.
-  - The upgrade with `agentbox-update`, whose words for the role's tasks are
-    new, as [The steps](#the-steps) say: its summary names the VM's daily
-    updates.
-  - The role's own checks, as [The steps](#the-steps) say.
-- [The dashboard's](../README.md#the-dashboard) tab "Manage & Control", new
-  after `v0.25.0`. Tried on 2026-12-27 on a new VM, from the uncommitted tree
-  ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run:
-  the dashboard's checks, as [The steps](#the-steps) say, with the installed
-  `agentbox-web`.
-- `agentbox-web` [opening the browser](design.md#what-it-keeps-out), new after
-  `v0.25.0`. Tested on 2026-12-27 from the working tree, with the real
-  `xdg-open` and Firefox, and the one-time code in Chromium
-  ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run,
-  with the installed `agentbox-web`: as [The steps](#the-steps) say; the URL in the browser's command line
-  (`ps -eo args`) holds `#code=`, and opening it a second time closes the page
-  and says so in the terminal.
+Nothing at the moment.
 
 ## Not covered yet
 
@@ -3303,8 +3404,10 @@ that ran earlier counts only if nothing it tests has changed since.
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
 - `provision` starting a VM right after another machine took over its
-  address: the ping can go unanswered then, and the VM is started. Seen once,
-  the cause not confirmed: [release test of v0.23.0](#observations-of-v0230) 1.
+  address: the ping can go unanswered then, and the VM is started. Seen in the
+  release tests of [v0.23.0](#observations-of-v0230) 1 and
+  [v0.26.0](#observations-of-v0260) 2, where an old entry in the host's ARP
+  table fits; not confirmed as the cause.
 - `update_check`'s line on the variables `examples/` sets, on a real
   inventory: every inventory tested so far set them all. A VM without a
   stamp and an upgrade with a role change were tested in the
@@ -3339,8 +3442,9 @@ that ran earlier counts only if nothing it tests has changed since.
   [`v0.21.0`](#observations-of-v0210),
   [`v0.22.0`](#observations-of-v0220),
   [`v0.23.0`](#observations-of-v0230),
-  [`v0.24.0`](#observations-of-v0240) and
-  [`v0.25.0`](#observations-of-v0250):
+  [`v0.24.0`](#observations-of-v0240),
+  [`v0.25.0`](#observations-of-v0250) and
+  [`v0.26.0`](#observations-of-v0260):
   [observation 1](#observations) and [finding 1](#what-it-found) of
   `v0.4.0`, [finding 1](#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](#observations-of-v0110) of `v0.11.0`,

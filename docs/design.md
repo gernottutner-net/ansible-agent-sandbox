@@ -2507,7 +2507,8 @@ the VM, the projects and their containers, what the egress rules refused,
 the [Agent Intercom](#agent-intercom) and the versions. A second tab starts,
 stops, restarts and updates the VM. On the controller, optional
 ([Decisions](#decisions) 28 and 36). Issues #52 and #60.
-[Release test of v0.25.0](release-tests.md#the-dashboard-in-v0250).
+Release tests of [v0.25.0](release-tests.md#the-dashboard-in-v0250) and
+[v0.26.0](release-tests.md#the-dashboard-in-v0260).
 
 ### The pieces
 

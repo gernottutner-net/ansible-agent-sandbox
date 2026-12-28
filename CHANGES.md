@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/release-tests.md`: the release test of `v0.26.0`, on `469dfa3`: steps 1 to 9, `provision`, the role `vm_updates`, the dashboard and the upgrade from `v0.25.0`. Three findings, fixed before the release, below; "To test before the next release" is empty.
 - `docs/release-tests.md`, "The steps": updates with a package held back, and *Start* right after *Stop*.
 - `meta/updates.yml`: the entry for 0.26.0, with one run, `sandbox` without `--tags`, the new variables `vm_updates_enabled` and `vm_updates_now`, and the changed controller scripts `agentbox-update` and `agentbox-web`.
 
@@ -83,7 +84,7 @@ level.
 
 #### Changed
 
-- `provision` fetches Debian's checksum list and image only when a targeted VM does not exist yet. Before, every run fetched the list, and a newer image even when only existing VMs were targeted; starting one now downloads nothing. README, "Starting and stopping the VM"; `docs/virtualbox.md`, "Provisioning", which had said "downloaded once". Not run on a VM yet: `docs/release-tests.md`, "To test before the next release".
+- `provision` fetches Debian's checksum list and image only when a targeted VM does not exist yet. Before, every run fetched the list, and a newer image even when only existing VMs were targeted; starting one now downloads nothing. README, "Starting and stopping the VM"; `docs/virtualbox.md`, "Provisioning", which had said "downloaded once". Run on VMs in the release test of `v0.26.0`.
 
 ## [0.25.0] - 2026-12-25 — Hello Dashboard!
 
