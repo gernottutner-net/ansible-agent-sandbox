@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-28 — Manage & Control
+
 ### 2026-12-28
 
 #### Added
