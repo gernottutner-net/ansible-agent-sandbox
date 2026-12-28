@@ -57,7 +57,8 @@ lints the files in the working tree.
 
 `.yamllint` and `.ansible-lint` in the repository root. ansible-lint
 leaves out `.claude/`, `.vscode/`, `.ansible/`, `docs/`, `dev/` and
-`security/`: none of them holds Ansible content.
+`security/`: none of them holds Ansible content. It also leaves out `local/`,
+local files that it would read although git ignores them.
 
 ### Line length
 

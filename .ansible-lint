@@ -9,6 +9,8 @@ exclude_paths:
   - docs/
   - dev/
   - security/
+  # Local files, which ansible-lint reads although git ignores them.
+  - local/
 
 skip_list:
   # The variable names are part of the interface: sandbox_user and
