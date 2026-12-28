@@ -705,6 +705,11 @@ but a `sandbox` run does not include them
   `--tags egress,agentbox`: the list is in Squid's configuration and in the
   managed settings.
 
+**What is open:** `git-credential-agentbox` has no copyright and licence
+lines, unlike the launcher and the peer broker. It is part of the session
+image's build hash, so a comment alone would need a new
+`sandbox_image_tag`. To be added with the next change of the image recipe.
+
 ---
 
 ## The policy surface
