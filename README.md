@@ -133,10 +133,13 @@ On the VirtualBox host, which is also where Ansible runs:
 - `ansible-core` 2.17 or newer.
 - An SSH key pair for the VM.
 - Room for the VM: 6 GB RAM, 4 CPUs and a 40 GB disk by default.
+- Only for [repository tokens](#repository-tokens): a git credential helper
+  on the controller that answers `git credential fill` without a prompt.
 
-The provision playbook checks all of these before it touches anything,
-including the KVM conflict of host kernels 6.8 and newer. Setting them up
-is in [docs/virtualbox.md](docs/virtualbox.md#the-virtualbox-host).
+The provision playbook checks all of these but the credential helper
+before it touches anything, including the KVM conflict of host kernels 6.8
+and newer. Setting them up is in
+[docs/virtualbox.md](docs/virtualbox.md#the-virtualbox-host).
 
 The VM gets two NICs: NAT for the way out, and host-only for SSH and for
 Squid, which cannot listen on the NAT address, because a pasta container
