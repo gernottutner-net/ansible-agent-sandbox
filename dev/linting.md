@@ -19,6 +19,7 @@ on `main`; a release needs them to pass, see
 - [The update script](#the-update-script)
 - [The init playbook](#the-init-playbook)
 - [The dashboard](#the-dashboard)
+- [The diagrams](#the-diagrams)
 - [Links and tables of contents](#links-and-tables-of-contents)
 
 ---
@@ -174,6 +175,20 @@ actions: which requests trigger one, in which state, what a failed one says,
 and which commands ran. What
 only a real VM and a browser can show is in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-8).
+
+## The diagrams
+
+Each file in `docs/images/` that is a diagram is made from its source in
+`dev/diagrams/`. A test, which needs only Python 3, checks that the two
+belong together:
+
+```bash
+python3 dev/tests/test-diagrams.py
+```
+
+It ends with `ok`. Run it before a commit that touches a diagram or
+`dev/flatten-svg.py`. Whether a diagram is still right is a check by
+reading: [dev/diagrams.md](diagrams.md#checking-it-against-the-code).
 
 ## Links and tables of contents
 

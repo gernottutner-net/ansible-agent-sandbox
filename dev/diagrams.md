@@ -43,6 +43,7 @@ without breaking them in some viewers. There are eight, all shown in
   - [agentbox.svg](#agentboxsvg)
 - [Changing a diagram](#changing-a-diagram)
 - [Checking it](#checking-it)
+- [Checking it against the code](#checking-it-against-the-code)
 
 ---
 
@@ -304,6 +305,7 @@ changes too.
 ## Checking it
 
 ```bash
+python3 dev/tests/test-diagrams.py                # each published file is what its source makes
 xmllint --noout docs/images/<name>.svg            # well-formed XML
 convert docs/images/<name>.svg /tmp/<name>.png    # ImageMagick's own renderer: the strictest
 ```
@@ -312,3 +314,31 @@ Then open it in a browser in both themes. In ImageMagick's render, the
 arrowheads and some letter spacing are missing; that is expected. Black
 or missing boxes mean the published file was edited by hand, or a rule
 for the source was broken.
+
+## Checking it against the code
+
+Before each release test ([dev/releasing.md](releasing.md#how-to-release)),
+the diagrams whose code changed since the last release are compared with
+it. This lists the changed files:
+
+```bash
+git diff --name-only "$(git describe --tags --abbrev=0)" -- roles playbooks examples docs/design.md
+```
+
+| Diagram | Depends on |
+|---|---|
+| `architecture.svg` | in `roles/agentbox/`: `templates/agentbox.j2`, for the options and every mount, and `templates/managed-settings.json.j2`; `roles/egress_proxy/`; `roles/podman/`; the playbooks `provision`, `sandbox` and `git_token`; `playbooks/snapshot.yml` and `roles/virtualbox_vm/tasks/snapshot.yml`; `roles/virtualbox_vm/templates/user-data.j2`; the values in `examples/group_vars/` and `examples/host_vars/` |
+| `claude-code-image.svg` | in `roles/agentbox/`: `templates/Containerfile.j2`, `tasks/image.yml`, `tasks/main.yml`, `templates/agentbox.j2`, `defaults/main.yml`; the versions and the allowlist in `examples/group_vars/` |
+| `agent-tools.svg` | `docs/design.md`, "Tools the agent writes for itself", as long as it is only planned; `roles/agentbox/templates/managed-settings.json.j2`, for what happens today |
+| `provision.svg` | `playbooks/provision.yml`, `playbooks/wait.yml`, `roles/virtualbox_vm/tasks/` but `snapshot.yml` and `destroy.yml` |
+| `sandbox.svg` | `playbooks/sandbox.yml`; `tasks/` in the roles `vm_updates`, `podman`, `egress_proxy` and `agentbox`, but `git_token.yml` |
+| `podman.svg` | `roles/podman/`, `roles/agentbox/templates/agentbox.j2`, `roles/egress_proxy/templates/containers.conf.j2` |
+| `podman-ids.svg` | `roles/podman/tasks/main.yml` and `defaults/main.yml`; in `roles/agentbox/`: `templates/agentbox.j2`, `tasks/image.yml`, `defaults/main.yml` |
+| `agentbox.svg` | `roles/agentbox/` but `tasks/git_token.yml`; the variables in `examples/group_vars/` |
+
+- Read every statement in the diagram against those files, words such as
+  "only", "never" and "all" first: they go wrong when something is added.
+- The text alternative, in the doc that shows the diagram, says the same as
+  the diagram and is checked with it.
+- A file that a diagram turns out to depend on and that is missing here is
+  added to the table. A new diagram gets a row.

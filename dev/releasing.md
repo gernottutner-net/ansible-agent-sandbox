@@ -72,7 +72,12 @@ fixes collected with one new feature make a minor release.
    "Action needed on an existing install" says in CHANGES.md; the
    playbook `update_check` reads it. A release with nothing to do still
    gets an entry, with an empty `run`.
-3. The release tests from [dev/release-tests.md](release-tests.md)
+3. The diagrams whose code changed since the last release, and their text
+   alternatives, have been compared with it, and corrected where they were
+   wrong: [dev/diagrams.md](diagrams.md#checking-it-against-the-code). This
+   comes before the release tests, since no other change goes to `main`
+   after them.
+4. The release tests from [dev/release-tests.md](release-tests.md)
    that the changes need have run, once for all of them, on one commit, and
    are recorded in
    [dev/release-test-runs.md](release-test-runs.md): the full run
@@ -87,14 +92,14 @@ fixes collected with one new feature make a minor release.
    later release. Trying a change on a deployed VM
    before that, as [dev/testing.md](testing.md) describes, does not
    count as a release test.
-4. `galaxy.yml` has the new version, and so have the README's pinned
+5. `galaxy.yml` has the new version, and so have the README's pinned
    install examples: the command and `requirements.yml` under "Install",
    the command under "Updating the collection".
-5. CHANGES.md: `[Unreleased]` becomes `## [x.y.z] - <date> — <name>`, under
+6. CHANGES.md: `[Unreleased]` becomes `## [x.y.z] - <date> — <name>`, under
    a fresh empty `[Unreleased]`.
-6. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
+7. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
    name, the bare version in the heading, the subject and the tag message.
-7. The maintainer signs the tag, by hand in their own terminal, never
+8. The maintainer signs the tag, by hand in their own terminal, never
    through an agent ([the key](#the-release-signing-key)).
    `SSH_AUTH_SOCK=` leaves the ssh-agent out, so the passphrase is asked
    in the terminal, not in a window of the agent's:
@@ -107,11 +112,11 @@ fixes collected with one new feature make a minor release.
    A cancelled passphrase prompt still leaves the tag behind, unsigned,
    and a second `git tag -s` then fails with "already exists". Delete it
    with `git tag -d vX.Y.Z` and sign again; never push an unsigned tag.
-8. `main` and the tag pushed together: `git push origin main vX.Y.Z`.
-9. The GitHub release created from the tag the same day (below).
-10. If `docs/images/README_banner.png` changed, it is uploaded again under
+9. `main` and the tag pushed together: `git push origin main vX.Y.Z`.
+10. The GitHub release created from the tag the same day (below).
+11. If `docs/images/README_banner.png` changed, it is uploaded again under
     Settings → General → Social preview.
-11. The release announced on Mastodon and X, by hand, once the GitHub
+12. The release announced on Mastodon and X, by hand, once the GitHub
     release is up ([Announcing](#announcing)).
 
 ## The release-signing key
