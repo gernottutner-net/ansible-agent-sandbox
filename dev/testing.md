@@ -4,7 +4,7 @@ How to run a change that is not released yet on a VM that is already
 deployed: the working tree installed apart from the released collection,
 the playbook run against it, and the way back. This is for trying a change
 before it is committed or released. It does not replace the release tests
-in [docs/release-tests.md](../docs/release-tests.md), which run on a new VM.
+in [dev/release-tests.md](release-tests.md), which run on a new VM.
 
 ---
 
@@ -54,7 +54,7 @@ ansible-galaxy collection install "git+file://$repo,<branch>" -p "$try" --force
 
 - **Each unfinished feature on a branch of its own.** `main` holds
   finished work only, so that a release can be cut from it once
-  [the checks it owes](../docs/release-tests.md#to-test-before-the-next-release)
+  [the checks it owes](release-tests.md#to-test-before-the-next-release)
   have run; a feature is merged into `main` once its tests have run. Small
   fixes and docs go to `main` directly.
 - **Each feature branch has an issue, labelled `branch`, and a line in

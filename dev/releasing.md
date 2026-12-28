@@ -42,7 +42,7 @@ maintainer signed it, and it can be pinned.
   calls a release: when a theme is finished, or about once a week. Several
   changes then share one test run, one upgrade and one announcement.
 - **Each commit that changes behaviour adds the checks it owes** to
-  [docs/release-tests.md, "To test before the next release"](../docs/release-tests.md#to-test-before-the-next-release).
+  [dev/release-tests.md, "To test before the next release"](release-tests.md#to-test-before-the-next-release).
   A release is made only when that list is empty.
 - **Docs only:** none is due, except for docs that mislead about installing
   or about security ([Which version](#which-version)).
@@ -72,10 +72,12 @@ fixes collected with one new feature make a minor release.
    "Action needed on an existing install" says in CHANGES.md; the
    playbook `update_check` reads it. A release with nothing to do still
    gets an entry, with an empty `run`.
-3. The release tests from [docs/release-tests.md](../docs/release-tests.md)
+3. The release tests from [dev/release-tests.md](release-tests.md)
    that the changes need have run, once for all of them, on one commit, and
-   are recorded there: the full run for code changes, or the
-   [smaller run](../docs/release-tests.md#a-smaller-run) where only
+   are recorded in
+   [dev/release-test-runs.md](release-test-runs.md): the full run
+   for code changes, or the
+   [smaller run](release-tests.md#a-smaller-run) where only
    controller scripts changed; the upgrade test from the previous tag where
    a role changed; the known-unknowns session where Claude Code, the managed
    settings or the launcher changed; and the checks under "To test before

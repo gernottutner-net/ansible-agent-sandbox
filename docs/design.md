@@ -4,7 +4,7 @@ Why the sandbox is built the way it is: its layers and why this stack,
 what each role does and why, the policy surface, the launcher contract,
 what the design knows and what it does not, and the decisions behind it. The README says how to use the
 collection; [docs/virtualbox.md](virtualbox.md) covers the VM, and
-[docs/release-tests.md](release-tests.md) what was tested before a
+[dev/release-tests.md](../dev/release-tests.md) what is tested before a
 release. This document is for anyone who wants to judge whether the sandbox deserves
 trust, or to change it.
 
@@ -1181,7 +1181,7 @@ stopped both containers within 10 s, `podman stop`'s timeout with
 launcher; `--tmux` with one window, named `sh` by tmux as before the
 shell window; `exit` in it and `tmux kill-session` each stopping the
 container, the latter within 10 s; `agentbox --shell` working on its
-own. In the [release test of v0.14.0](release-tests.md#the-shell-beside-claude),
+own. In the [release test of v0.14.0](../dev/release-test-runs.md#the-shell-beside-claude),
 on a new VM: a shell started while a session held a `session` token named
 it, "(session, while the session holds it)", and pushed with it; it lost
 the token at the session's end, by `exit` and by `tmux kill-session`, and
@@ -1460,7 +1460,7 @@ refused for the second repository (403); with both, a clone with
 `--recurse-submodules`, the second repository as a submodule of the
 first, and a push of a branch from inside the submodule went through,
 and no credential was left in either repository's config. Details in
-[docs/release-tests.md](release-tests.md#repository-tokens-per-repository-issue-25).
+[dev/release-test-runs.md](../dev/release-test-runs.md#repository-tokens-per-repository-issue-25).
 On the same day, on `sandbox-vm`, two `permanent` repository tokens for
 two repositories on a self-hosted GitLab, replacing a host token: the
 maintainer's session, started before `git_token` wrote them, used them
@@ -1602,7 +1602,7 @@ On a VM on 2026-11-13, with Claude Code 2.1.323, and a Pro login,
 through the launcher, with `agentbox_peer_budget: 6`; the same table
 passed on 2026-11-05 with 2.1.317, and on 2026-12-05 with 2.1.336, the
 version of the example policy, in the
-[release test of v0.8.0](release-tests.md#linked-sessions-tmux-and-the-editor-short),
+[release test of v0.8.0](../dev/release-test-runs.md#linked-sessions-tmux-and-the-editor-short),
 where `--auto` and the connectors were not tried with a link. `dev/test-peer-broker.py` covers the broker alone.
 
 | Question | Result |
@@ -1847,11 +1847,11 @@ message appears.
 - **The first disconnect of a `--tmux` session** in the tests left nothing
   behind; two repeats, with and without the editor, kept the session.
   Not explained, and not reproduced since: in the
-  [release test of v0.7.0](release-tests.md#sessions-under-tmux-from-the-controller)
+  [release test of v0.7.0](../dev/release-test-runs.md#sessions-under-tmux-from-the-controller)
   eight new sessions survived their first disconnect, and one survived
   four more.
 - **A VSIX from the browser no longer reached the allowed-list check** in
-  the [release test of v0.7.1](release-tests.md#the-release-test-of-v071):
+  the [release test of v0.7.1](../dev/release-test-runs.md#the-release-test-of-v071):
   nothing was installed, but the refusal did not appear either. In
   Chromium "Install from VSIX" failed with `ENOPRO` for the local file;
   installing a VSIX put into `/work` from the Explorer did nothing
@@ -1960,8 +1960,8 @@ of it in a guarded project, as a Read deny keeps them from reading
 ([Findings on the VM](#findings-on-the-vm) 3). With `--check`, a link
 between the two projects failed the `sandbox` run with the role's
 message, and an empty `agentbox_yolo_projects` would remove the YOLO
-settings file. The check in docs/release-tests.md then ran in the
-[release test of v0.15.0](release-tests.md#yolo-projects), on a VM of its
+settings file. The check in dev/release-tests.md then ran in the
+[release test of v0.15.0](../dev/release-test-runs.md#yolo-projects), on a VM of its
 own, with the same results.
 
 ### What is open
@@ -1979,7 +1979,7 @@ project is a new tag for all. `agentbox_project_packages` gives a project
 an image of its own instead. Issue #43, built on the branch
 `project-software` and merged into `main`; tried on the maintainer's
 working VM, and tested in the
-[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib).
+[release test of v0.16.0](../dev/release-test-runs.md#software-per-project-and-packages-from-contrib).
 
 ### The pieces
 
@@ -2094,8 +2094,8 @@ lines at the start were not read. `probe`, left out of that list, lost
 its mapping in the launcher, and its image stayed, as for a project
 taken out.
 
-The [release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib)
-ran the check of [The steps](release-tests.md#the-steps) in full, on an
+The [release test of v0.16.0](../dev/release-test-runs.md#software-per-project-and-packages-from-contrib)
+ran the check of [The steps](../dev/release-tests.md#the-steps) in full, on an
 upgraded VM: the images, the packages and a package's Recommends in a
 session and a shell, none in another project, a YOLO project on its own
 image in bypass mode, a changed list refused under the old tag and built
@@ -2125,7 +2125,7 @@ same container, apt found 6.1.1-1, one new package and 42.8 MB.
 `apt_components` to one project's. Issue #45, built on the branch
 `apt-contrib` and merged into `main`; tried on the maintainer's working
 VM, and tested in the
-[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib).
+[release test of v0.16.0](../dev/release-test-runs.md#software-per-project-and-packages-from-contrib).
 
 ### The pieces
 
@@ -2273,8 +2273,8 @@ exited with 1, apt with 100, and the build and the run failed. No image
 was tagged and the launcher was not written. A run without the extra
 vars removed the project's recipe, `changed=1`.
 
-The check of [The steps](release-tests.md#the-steps) ran in full in the
-[release test of v0.16.0](release-tests.md#software-per-project-and-packages-from-contrib),
+The check of [The steps](../dev/release-tests.md#the-steps) ran in full in the
+[release test of v0.16.0](../dev/release-test-runs.md#software-per-project-and-packages-from-contrib),
 and `meta/updates.yml` names both variables in the release's entry.
 
 ### What is open
@@ -2304,7 +2304,7 @@ recorded.
 It changes the core: the `virtualbox_vm` role. Issue #30, in the
 collection since `v0.17.0`; tried on throwaway VMs and the maintainer's
 working VM, and checked in the
-[release test of v0.17.0](release-tests.md#the-vms-disk).
+[release test of v0.17.0](../dev/release-test-runs.md#the-vms-disk).
 
 ### The design
 
@@ -2374,14 +2374,14 @@ VirtualBox 7.0.26 on Ubuntu 22.04, and a Debian 13 guest with 4 GB:
   a differencing image from 302 MB to 34 MB, the base from 1.55 GB to
   1.29 GB.
 
-The [release test of v0.17.0](release-tests.md#the-vms-disk) repeated the
+The [release test of v0.17.0](../dev/release-test-runs.md#the-vms-disk) repeated the
 sizes with 1 GB written and deleted, without and with a snapshot, with
 the same result, and the upgrade: `provision` left the VMDK and the
 controller of a VM built by `v0.16.0` as they were.
 
 Existing VMs: a rebuild and a conversion by hand are both documented, in
 [docs/virtualbox.md, "Moving an existing VM to a VDI"](virtualbox.md#moving-an-existing-vm-to-a-vdi),
-after [a test of both](release-tests.md#moving-a-vm-to-a-vdi). The
+after [a test of both](../dev/release-test-runs.md#moving-a-vm-to-a-vdi). The
 playbooks do not convert a disk.
 
 ### What is open
@@ -2410,7 +2410,7 @@ Some tools need one, headless LibreOffice among them. The inventory names
 the projects whose commands may, in `agentbox_unix_socket_projects`;
 without it, no project's may ([Decisions](#decisions) 27). Issue #44.
 Release-tested with
-[v0.18.0](release-tests.md#unix-sockets).
+[v0.18.0](../dev/release-test-runs.md#unix-sockets).
 
 ### The pieces
 
@@ -2507,8 +2507,8 @@ the VM, the projects and their containers, what the egress rules refused,
 the [Agent Intercom](#agent-intercom) and the versions. A second tab starts,
 stops, restarts and updates the VM. On the controller, optional
 ([Decisions](#decisions) 28 and 36). Issues #52 and #60.
-Release tests of [v0.25.0](release-tests.md#the-dashboard-in-v0250) and
-[v0.26.0](release-tests.md#the-dashboard-in-v0260).
+Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) and
+[v0.26.0](../dev/release-test-runs.md#the-dashboard-in-v0260).
 
 ### The pieces
 
@@ -2895,16 +2895,16 @@ Another path meant to keep the environment from commands,
 The first three were tested in one session on 2026-10-31, on the collection's
 code, as release tests for the core: 1 and 2 decided what the README may
 claim, 3 the rule for credential extensions; the other release tests are
-in [docs/release-tests.md](release-tests.md). 4 was tested on 2026-11-13,
+in [dev/release-tests.md](../dev/release-tests.md). 4 was tested on 2026-11-13,
 and 1 to 3 repeated on 2026-11-14, with Claude Code 2.1.323; 2 and 4 on
 2026-12-04 with 2.1.336, in `--auto` only, and 1 to 5 on 2026-12-05 in
-the [release test of v0.8.0](release-tests.md#the-known-unknowns-session-with-21336),
+the [release test of v0.8.0](../dev/release-test-runs.md#the-known-unknowns-session-with-21336),
 where 5 was tested as recorded there; 1 to 4 on 2026-12-07 in the
-[release test of v0.12.0](release-tests.md#the-known-unknowns-session-with-a-status-line),
+[release test of v0.12.0](../dev/release-test-runs.md#the-known-unknowns-session-with-a-status-line),
 with a status line set; 1 to 4 on 2026-12-11 in the
-[release test of v0.13.0](release-tests.md#the-known-unknowns-session-with-21336-again),
+[release test of v0.13.0](../dev/release-test-runs.md#the-known-unknowns-session-with-21336-again),
 with the managed `CLAUDE.md` loaded; 1 to 4 on 2026-12-19 in the
-[release test of v0.18.0](release-tests.md#the-known-unknowns-session-for-v0180),
+[release test of v0.18.0](../dev/release-test-runs.md#the-known-unknowns-session-for-v0180),
 the same answers. The plan, for
 repeating the tests on a new Claude Code version or a new VM.
 
@@ -3137,7 +3137,7 @@ change it, and whoever sets it reviews it: it runs outside the inner
 sandbox, as `dev` in `/work`, and can read the login. A managed
 `statusLine` runs with `allowManagedHooksOnly`; a session started before
 the playbook run keeps the old one (both seen 2026-12-07 with 2.1.336,
-[docs/release-tests.md](release-tests.md#the-status-line-slot-issue-28)).
+[dev/release-test-runs.md](../dev/release-test-runs.md#the-status-line-slot-issue-28)).
 It shows a person's status line, not one the agent writes; that is what
 the wrapper below is for. Issue #28.
 
@@ -3321,7 +3321,7 @@ next to Decision 20.
 
 A session has no git identity. `git config --global` writes to the
 container's home directory, which `--rm` removes, so it lasts one session
-([release tests](release-tests.md#observations-of-v0100), observation
+([release tests](../dev/release-test-runs.md#observations-of-v0100), observation
 2 of `v0.10.0`); `git config` in a repository writes its `.git/config`, which
 the agent can change, and has to be repeated for every clone. Commits
 then fail, or carry whatever name the agent picked.
@@ -3389,7 +3389,7 @@ for agent tools, to say where the agent's status line and hooks go
 ([Tools the agent writes for itself](#tools-the-agent-writes-for-itself)).
 
 *Built, on `main`; tested in the
-[release test of v0.13.0](release-tests.md#the-managed-claudemd).* It changes the core: the
+[release test of v0.13.0](../dev/release-test-runs.md#the-managed-claudemd).* It changes the core: the
 `agentbox` role and the launcher.
 
 **The design.** One managed `CLAUDE.md` for every session. The role
@@ -3502,9 +3502,9 @@ replaces the text, so that a deployment cannot drop the token and
 authentication rules by accident.
 
 **The release test.** The
-[release test of v0.13.0](release-tests.md#the-managed-claudemd), with
+[release test of v0.13.0](../dev/release-test-runs.md#the-managed-claudemd), with
 Claude Code 2.1.336, ran the check in
-[docs/release-tests.md, "The steps"](release-tests.md#the-steps), which
+[dev/release-tests.md, "The steps"](../dev/release-tests.md#the-steps), which
 repeats with every release that changes the template, the launcher or
 Claude Code's version. A new session's agent named the file as its source
 and gave what lasts; it reported a refused host and a failed git
@@ -4160,7 +4160,7 @@ decision that is revised keeps its number and says so.
     no: the summary matched Ansible's output with nothing but the stamp to
     change, with a new image tag, and at a project image that needed a new
     tag. An update applied to the end ran in the
-    [release test of v0.22.0](release-tests.md#upgrade-from-v0210-with-agentbox-update).
+    [release test of v0.22.0](../dev/release-test-runs.md#upgrade-from-v0210-with-agentbox-update).
 31. **A fresh working directory is set up by a playbook, `init`** (README,
     [Configure](../README.md#configure)), not by a script as `agentbox-update`
     is. The reason for a script there, that a playbook cannot replace the
@@ -4213,7 +4213,7 @@ decision that is revised keeps its number and says so.
     new VM came up; shut down, `provision` started it again, and a run beside
     the running VM was `changed=0`. The refusal of an address that answers
     was tried in the
-    [release test of v0.23.0](release-tests.md#the-init-playbook-and-the-vms-address),
+    [release test of v0.23.0](../dev/release-test-runs.md#the-init-playbook-and-the-vms-address),
     which also found a case it can miss.
 34. **`agentbox-update` shows the task Ansible is at, not a progress bar or its
     last lines of output** (README, [With one command](../README.md#with-one-command)).
@@ -4234,7 +4234,7 @@ decision that is revised keeps its number and says so.
     on a pseudo-terminal, with stand-ins for Ansible, and the colors and the
     count on the log of the release test of v0.23.0, where the check and the
     `sandbox` run after it had 131 tasks each; then on a VM, in the
-    [release test of v0.24.0](release-tests.md#upgrade-from-v0230-with-agentbox-update).
+    [release test of v0.24.0](../dev/release-test-runs.md#upgrade-from-v0230-with-agentbox-update).
 35. **The VM's updates are a role of their own, `vm_updates`,** not left to the
     cloud image, where nothing would report an image that came without them.
     A role and not a line in cloud-init, which runs once, so that existing

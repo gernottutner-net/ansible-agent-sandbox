@@ -3,7 +3,7 @@
 How the collection's YAML is checked with `yamllint` and `ansible-lint`,
 what their configs leave out and why, and how to install them. Both pass
 on `main`; a release needs them to pass, see
-[docs/release-tests.md](../docs/release-tests.md#before).
+[dev/release-tests.md](release-tests.md#before).
 
 ---
 
@@ -134,7 +134,7 @@ the line while a step runs, the colors, long diffs in `less`, Ctrl-C, and that `
 written. They also check that every task name
 in the script's table of plain words is still a task of the playbook
 `sandbox`: rename a task, and its line in `words()` changes with it. What only a real VM can show is in
-[docs/release-tests.md, "The steps"](../docs/release-tests.md#the-steps).
+[dev/release-tests.md, "The steps"](release-tests.md#the-steps).
 
 ## The init playbook
 

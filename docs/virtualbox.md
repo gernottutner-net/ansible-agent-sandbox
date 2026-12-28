@@ -289,7 +289,7 @@ with `v0.17.0` or later installed:
   everything on it, and only its snapshots go.
 
 Both were tried on a test VM built by `v0.16.0`
-([release test of v0.17.0](release-tests.md#moving-a-vm-to-a-vdi)), with a
+([release test of v0.17.0](../dev/release-test-runs.md#moving-a-vm-to-a-vdi)), with a
 project and a file in Claude Code's state directory, not with a real
 Claude login or repository tokens on it.
 

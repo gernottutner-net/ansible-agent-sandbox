@@ -9,7 +9,8 @@ level.
 
 #### Changed
 
-- `galaxy.yml`, `build_ignore`: the installed collection no longer holds `dev/`, `security/`, `.claude/`, the linters' configs, `.gitignore` and `allowed_signers`. Only development, or verifying a tag in a clone, needs them; they are in the repository. A build or an install from the clone's directory leaves out the local files that git ignores too: `local/`, `CLAUDE.local.md`, `.ansible/`, `.vscode/` and `examples/state/`. The release test checks what an install holds: `docs/release-tests.md`, "Before".
+- `docs/release-tests.md` is now `dev/release-tests.md`, and holds only how to run the release tests, what the next release owes and what is not covered yet. The runs so far moved, unchanged but for their links, to `dev/release-test-runs.md`, new. Older entries here name the old file.
+- `galaxy.yml`, `build_ignore`: the installed collection no longer holds `dev/`, `security/`, `.claude/`, the linters' configs, `.gitignore` and `allowed_signers`. Only development, or verifying a tag in a clone, needs them; they are in the repository. A build or an install from the clone's directory leaves out the local files that git ignores too: `local/`, `CLAUDE.local.md`, `.ansible/`, `.vscode/` and `examples/state/`. The release test checks what an install holds: `dev/release-tests.md`, "Before".
 
 ## [0.26.0] - 2026-12-28 — Manage & Control
 

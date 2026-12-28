@@ -8,7 +8,8 @@
 - README.md
 - docs/design.md
 - docs/virtualbox.md
-- docs/release-tests.md
+- dev/release-tests.md
+- dev/release-test-runs.md
 - dev/releasing.md
 - dev/diagrams.md
 - dev/linting.md
@@ -22,16 +23,16 @@
 - Versions follow semver; stay below 1.0.0 until the extension points are stable. The version lives in galaxy.yml and in CHANGES.md; a release also gets a tag `vX.Y.Z`, annotated and signed by me.
 - I sign release tags myself, in my own terminal. Never run `git tag` in any form, never handle the signing key or its passphrase, never add it to an agent. Push the release commit and its tag together, only after I report the tag is signed.
 - The collection is installed from the Git URL only, never published to Galaxy.
-- Before a release, run the release tests in docs/release-tests.md and record the run there.
+- Before a release, run the release tests in dev/release-tests.md and record the run in dev/release-test-runs.md.
 - Releases, tags and GitHub releases follow dev/releasing.md.
 
 ## Rules
 - Answer my questions first, at the top of the final message. If one can't be answered yet, name it and say what it waits for.
-- Don't record something in the docs as fact until a test, a run or I have confirmed it. Open points go to "What is open" in docs/design.md or "Not covered yet" in docs/release-tests.md. A commit that changes behaviour adds the checks it owes to "To test before the next release" there.
+- Don't record something in the docs as fact until a test, a run or I have confirmed it. Open points go to "What is open" in docs/design.md or "Not covered yet" in dev/release-tests.md. A commit that changes behaviour adds the checks it owes to "To test before the next release" there.
 - Open points stay in the docs, which are versioned with the code. A GitHub issue is opened only for one that calls for work, such as a regression, a fix, or a feature to weigh; every feature branch is one (dev/branches.md); the doc item links it ("Issue #NN"). When the issue closes, the item changes to its result, or moves to "What was tested", in the commit that closes it.
 - Commands in the docs are copy-pasteable and must work in plain bash. They must not depend on a particular user's shell or its configuration. Where the README tells you to run or apply a playbook, it gives the complete command, `ansible-playbook tutner.agent_sandbox.<playbook>` with its options, in a bash block where the sentence is an instruction; a mention that only names a playbook may stay short.
 - All doc files, except CHANGES.md, get a TOC.
-- A commit that adds a file or directory at the top level of the repository decides whether an install needs it: if not, it goes into `build_ignore` in galaxy.yml; if so, into the list in docs/release-tests.md, "Before".
+- A commit that adds a file or directory at the top level of the repository decides whether an install needs it: if not, it goes into `build_ignore` in galaxy.yml; if so, into the list in dev/release-tests.md, "Before".
 - Never automatically commit. A change gets an explicit ask before it is committed, with the content shown first: the files and the commit message. My yes to it covers every git operation the change needs afterwards, without a further ask: staging the files shown, the commit, and the push of that commit to its branch on `origin`. It does not cover a change I have not seen, a "do it" for a task is not a yes for its commits, and it never covers a force push, a rewrite of pushed history or a tag (see Public repository). Every GitHub release (create or edit) and every write to the remote issue tracker (issue bodies, comments, labels, state) still gets its own explicit ask, with the content shown first, regardless of what was approved earlier in the same task.
 - Show that content in the message itself, not only in a dialog preview, which I can't see.
 - Issues get a type (Feature, Bug or Task), not the labels `bug` or `enhancement`. Labels only for what a type cannot say.
