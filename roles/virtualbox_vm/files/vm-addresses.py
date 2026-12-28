@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Gernot Tutner
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Which VMs VirtualBox has, and which addresses they were created with.
 
     python3 vm-addresses.py                         the VMs

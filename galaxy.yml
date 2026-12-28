@@ -13,7 +13,7 @@ description: >-
   default-deny egress through Squid, and a pinned image with its strict
   inner sandbox.
 license:
-  - MIT
+  - GPL-3.0-or-later
 tags:
   - sandbox
   - podman

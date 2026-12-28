@@ -2691,10 +2691,6 @@ Opening the browser, on 2026-12-27:
   session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address
   for all.
-- **An old path in a comment** in `examples/agentbox-web`: its tests are now
-  `dev/tests/test-agentbox-web.py`. To be corrected with the script's next
-  change, since `update_check` would report the script as changed for the
-  comment alone.
 
 ---
 
@@ -3854,12 +3850,14 @@ decision that is revised keeps its number and says so.
    VirtualBox throughout. Other hypervisors are out of scope: the VM is
    the boundary against a kernel exploit, and a collection that creates
    it can promise that a VM is there.
-3. **Licence: MIT.** Permissive, so neither use nor outside contributions
-   are held back by copyleft, with the simplest terms. Apache-2.0 was
-   considered for its patent grant. The collection imports no Ansible
-   code, so Ansible's GPL-3.0 does not bind the choice, and it does not
-   constrain extensions: they only set the core's variables, so their
-   authors choose their own licence.
+3. **Licence: GPL-3.0-or-later.** Revised on 2026-12-28; it was MIT, and
+   the releases up to `v0.26.0` stay under it. The reason, in the
+   maintainer's words: "Open Source forever!" Whoever distributes the
+   collection, changed or not, passes on its source under the same licence.
+   What MIT was chosen for is given up: copyleft can hold back some use and
+   some outside contributions. "Or later", so that code under a later GPL
+   can be combined with it. The licence does not constrain extensions: they
+   only set the core's variables, so their authors choose their own.
 4. **The group is `agent_sandbox`; the sandbox account is `agent`.** The
    group names the purpose, and the collection's playbooks run against
    it. The account name is generic enough for other agent workloads, and

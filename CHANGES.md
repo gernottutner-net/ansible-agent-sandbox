@@ -16,15 +16,25 @@ level.
 
 #### Changed
 
+- The licence is GPL-3.0-or-later, no longer MIT: `LICENSE`, `galaxy.yml` and README, "Licence". The releases up to `v0.26.0` stay under MIT. The font in `examples/agentbox-web` stays under the SIL Open Font License.
+- The three controller scripts in `examples/`, the launcher, the peer broker and `vm-addresses.py` name their copyright and licence at the top; nothing they do changes. In `examples/agentbox-web`, a comment also names the current path of its tests.
 - README, "Repository tokens", names git-credential-pass-agent as one credential helper that fits, for tokens kept in `pass`.
 - README, "Requirements", names the git credential helper on the controller, which only repository tokens need.
 - `docs/design.md`, "Tools the agent writes for itself", "What is open": there are up to four managed settings files, not one; whether the variants for YOLO projects need the list of agent tools is open.
 - Four diagrams corrected against the code; no behaviour changes. `docs/images/architecture.svg` lists all that is mounted into a session: the managed `CLAUDE.md`, the git ignore file, and the peer socket and MCP configuration of linked sessions were missing. It also says that Claude's settings are denied to Edit only, and not in YOLO projects, and that the roles of the playbook `sandbox` check what they set up, not every role. `docs/images/agent-tools.svg`: in YOLO projects, a status line or hook the agent wrote does run. `docs/images/agentbox.svg`: the editor's state stays too when the editor is removed. `docs/images/podman.svg`: a session sees its repository tokens. The text alternatives of the first two in `docs/design.md` follow.
-- `docs/design.md`, the dashboard's "What is open": an old path in a comment in `examples/agentbox-web`, to be corrected with the script's next change.
 - `.ansible-lint` leaves out `local/`, local files that it read although git ignores them.
 - The tests that need no VM moved from `dev/` to `dev/tests/`, under the same names; `dev/linting.md` has the commands.
 - `docs/release-tests.md` is now `dev/release-tests.md`, and holds only how to run the release tests, what the next release owes and what is not covered yet. The runs so far moved, unchanged but for their links, to `dev/release-test-runs.md`, new. Older entries here name the old file.
 - `galaxy.yml`, `build_ignore`: the installed collection no longer holds `dev/`, `security/`, `.claude/`, the linters' configs, `.gitignore` and `allowed_signers`. Only development, or verifying a tag in a clone, needs them; they are in the repository. A build or an install from the clone's directory leaves out the local files that git ignores too: `local/`, `CLAUDE.local.md`, `.ansible/`, `.vscode/` and `examples/state/`. The release test checks what an install holds: `dev/release-tests.md`, "Before".
+
+#### Decisions
+
+- The licence is GPL-3.0-or-later: `docs/design.md`, "Decisions" 3, revised.
+
+#### Notes
+
+- `roles/agentbox/files/git-credential-agentbox` has no licence line yet: it is part of the image's build hash, so a comment alone would need a new `sandbox_image_tag`. To be added with the next change of the image recipe.
+- On an existing install, the next release's `sandbox` run replaces the launcher and, where sessions are linked, the peer broker, which restarts; `update_check` reports the controller scripts as changed.
 
 ## [0.26.0] - 2026-12-28 — Manage & Control
 

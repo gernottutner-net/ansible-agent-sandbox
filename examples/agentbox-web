@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Gernot Tutner
+# SPDX-License-Identifier: GPL-3.0-or-later
 """agentbox-web: the sandbox on one page: watch it, start, stop and update the VM.
 
     agentbox-web             opens the page in your browser
@@ -1755,8 +1757,8 @@ def main():
 # IBM Plex Mono, Regular and SemiBold: IBMPlexMono-Regular-Latin1.woff2 and
 # IBMPlexMono-SemiBold-Latin1.woff2, unmodified, from the release
 # @ibm/plex-mono@2.5.0 of https://github.com/IBM/plex, commit
-# 2f9ba1b25957d958db71a849e85d72e3ecfb845a. dev/test-agentbox-web.py checks their
-# SHA-256. Not under this collection's licence but under this one:
+# 2f9ba1b25957d958db71a849e85d72e3ecfb845a. dev/tests/test-agentbox-web.py checks
+# their SHA-256. Not under this collection's licence but under this one:
 #
 # Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 #

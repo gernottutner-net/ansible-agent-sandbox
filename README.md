@@ -2231,7 +2231,17 @@ maintainer's key setup, are in [dev/releasing.md](dev/releasing.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). One part is not: the font in
+Copyright (C) 2026 Gernot Tutner
+
+This collection is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed without any warranty; see
+[LICENSE](LICENSE) for the terms.
+
+The releases up to `v0.26.0` are under the MIT licence, and stay so.
+
+One part is not under the GPL: the font in
 [`examples/agentbox-web`](examples/agentbox-web), IBM Plex Mono, copyright
 2017 IBM Corp., is under the SIL Open Font License 1.1, whose text is in
 that file.
