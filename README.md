@@ -1585,6 +1585,13 @@ from outside any repository; it prints the token, so not where others can
 see it. The host must be on `egress_allowlist`; a self-hosted GitLab is
 added there first.
 
+If you keep your tokens in [`pass`](https://www.passwordstore.org/),
+[git-credential-pass-agent](https://github.com/gernottutner-net/git-credential-pass-agent),
+by the same author, is one helper that fits: with it registered for the
+host, `git_config` names the entry, for example
+`credential.passEntry: <entry>`. Any other helper that answers works as
+well.
+
 A token covers every repository on its host, unless its entry says
 `scope: repository`: then it is for that one repository only, and wins
 over the host's token there. A host has at most one host token, and any
