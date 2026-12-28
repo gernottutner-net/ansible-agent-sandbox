@@ -157,6 +157,6 @@ text{fill:#e3e8ef}
   <rect class="s-mu" x="220" y="908" width="12" height="12" rx="2" fill="#5a6575"/>
   <text class="sub" x="238" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">a setting</text>
   <rect class="frame b-box opt" x="330" y="906" width="26" height="15" rx="3" stroke-width="1.6" fill="#e4e3f2" stroke="#6648b8" stroke-dasharray="6 4"/>
-  <text class="sub" x="364" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">dashed: only if the inventory sets it; for the editor and the broker, the role removes all but the editor&#39;s image when it no longer does</text>
+  <text class="sub" x="364" y="918" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">dashed: only if the inventory sets it; for the editor and the broker, the role removes all but the editor&#39;s image and state when it no longer does</text>
 </g>
 </svg>

@@ -146,7 +146,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <path class="l-mu" d="M326,505 L373,505" marker-end="url(#ah-mu)"/>
 <path class="l-mu" d="M626,505 L673,505" marker-end="url(#ah-mu)"/>
   <text class="bold" x="76" y="578">Sees</text>
-  <text class="sub" x="150" y="578">/work, the project&#39;s directory; Claude Code&#39;s state for this project; its settings, read-only</text>
+  <text class="sub" x="150" y="578">/work, the project&#39;s directory; Claude Code&#39;s state for this project; its settings and repository tokens, read-only</text>
   <text class="bold" x="76" y="600">Limits</text>
   <text class="sub" x="150" y="600">memory without swap, CPU time, number of processes: values from the inventory</text>
   <text class="bold" x="76" y="622">Cannot</text>

@@ -104,7 +104,7 @@ text{fill:#e3e8ef}
   <line class="x" x1="40" y1="518" x2="52" y2="530" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/>
   <line class="x" x1="52" y1="518" x2="40" y2="530" stroke="#c23a2f" stroke-width="2.6" stroke-linecap="round"/>
   <text class="h c-no" x="62" y="529" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#c23a2f" font-weight="600">Without the wrapper</text>
-  <text x="40" y="554" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">Today: allowManagedHooksOnly drops a status line or hook from the user's or a project's settings; nothing runs.</text>
+  <text x="40" y="554" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">Today: allowManagedHooksOnly drops a status line or hook from the user's or a project's settings; nothing runs. YOLO projects leave it out: there they run.</text>
   <text x="40" y="574" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c">Lifting it instead: the script runs outside bubblewrap, with the login readable, and mods Claude writes turn on again.</text>
   <text class="sub" x="40" y="594" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">Either way out: hooks that decide (PreToolUse allow, PermissionRequest, UserPromptSubmit, Stop block) and mods.</text>
 </g>

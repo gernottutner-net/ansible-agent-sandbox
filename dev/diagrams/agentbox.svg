@@ -163,6 +163,6 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <rect class="s-mu" x="220" y="908" width="12" height="12" rx="2"/>
   <text class="sub" x="238" y="918">a setting</text>
   <rect class="frame b-box opt" x="330" y="906" width="26" height="15" rx="3"/>
-  <text class="sub" x="364" y="918">dashed: only if the inventory sets it; for the editor and the broker, the role removes all but the editor&#39;s image when it no longer does</text>
+  <text class="sub" x="364" y="918">dashed: only if the inventory sets it; for the editor and the broker, the role removes all but the editor&#39;s image and state when it no longer does</text>
 </g>
 </svg>

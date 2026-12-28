@@ -105,7 +105,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <line class="x" x1="40" y1="518" x2="52" y2="530"/>
   <line class="x" x1="52" y1="518" x2="40" y2="530"/>
   <text class="h c-no" x="62" y="529">Without the wrapper</text>
-  <text x="40" y="554">Today: allowManagedHooksOnly drops a status line or hook from the user's or a project's settings; nothing runs.</text>
+  <text x="40" y="554">Today: allowManagedHooksOnly drops a status line or hook from the user's or a project's settings; nothing runs. YOLO projects leave it out: there they run.</text>
   <text x="40" y="574">Lifting it instead: the script runs outside bubblewrap, with the login readable, and mods Claude writes turn on again.</text>
   <text class="sub" x="40" y="594">Either way out: hooks that decide (PreToolUse allow, PermissionRequest, UserPromptSubmit, Stop block) and mods.</text>
 </g>

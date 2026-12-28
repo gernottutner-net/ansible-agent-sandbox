@@ -139,7 +139,7 @@ text{fill:#e3e8ef}
 <path class="l-mu" d="M326,505 L373,505" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <path class="l-mu" d="M626,505 L673,505" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
   <text class="bold" x="76" y="578" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Sees</text>
-  <text class="sub" x="150" y="578" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">/work, the project&#39;s directory; Claude Code&#39;s state for this project; its settings, read-only</text>
+  <text class="sub" x="150" y="578" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">/work, the project&#39;s directory; Claude Code&#39;s state for this project; its settings and repository tokens, read-only</text>
   <text class="bold" x="76" y="600" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Limits</text>
   <text class="sub" x="150" y="600" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">memory without swap, CPU time, number of processes: values from the inventory</text>
   <text class="bold" x="76" y="622" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" font-weight="600">Cannot</text>
