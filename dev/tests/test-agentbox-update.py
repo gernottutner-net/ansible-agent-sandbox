@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of examples/agentbox-update, with no VM and no Ansible.
 
-    python3 dev/test-agentbox-update.py
+    python3 dev/tests/test-agentbox-update.py
 
 Runs the script on a pseudo-terminal, in a temporary working directory, with
 stand-ins for ansible, ansible-galaxy and ansible-playbook on PATH that log
@@ -20,7 +20,7 @@ import tempfile
 import termios
 import time
 
-SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "examples", "agentbox-update"))
+SCRIPT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "agentbox-update"))
 EXAMPLE = "group_vars/agent_sandbox/00-example.yml"
 MINE = "group_vars/agent_sandbox/50-mine.yml"
 OLD, NEW = "limit: 1\n", "limit: 2\n"

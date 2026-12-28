@@ -65,7 +65,7 @@ not a workaround. Every step is a command from the README or from
 A release that changes the peer broker, or Claude Code's version, also
 repeats the table in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-1), and
-`python3 dev/test-peer-broker.py` passes. It takes a login in two projects.
+`python3 dev/tests/test-peer-broker.py` passes. It takes a login in two projects.
 
 Every playbook passes `--syntax-check` first. A release that changes a
 role an existing install runs also gets the
@@ -311,7 +311,7 @@ A release that changes only controller scripts from `examples/`
 version and its entry in `meta/updates.yml`, does not need steps 1 to 9:
 nothing it changes runs in them. It needs
 
-- the scripts' own tests in `dev/`, where they have some, both linters and
+- the scripts' own tests in `dev/tests/`, where they have some, both linters and
   `--syntax-check` ([dev/linting.md](linting.md#running-them));
 - the checks above for each changed script, on a VM built from the previous
   release;
@@ -342,10 +342,10 @@ Nothing at the moment.
 ## Not covered yet
 
 - Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):
-  tested with stand-ins for Ansible only (`dev/test-agentbox-update.py`).
+  tested with stand-ins for Ansible only (`dev/tests/test-agentbox-update.py`).
 - The summary of [`agentbox-update`](../README.md#with-one-command) with a
   release that needs another playbook first: tested with stand-ins for
-  Ansible only (`dev/test-agentbox-update.py`).
+  Ansible only (`dev/tests/test-agentbox-update.py`).
 - [`agentbox-update`](../README.md#with-one-command) with more than one VM:
   not tried at all. With a release that changes the session image's recipe:
   tried on a VM ([docs/design.md, "Decisions"](../docs/design.md#decisions) 29), but

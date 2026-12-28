@@ -37,7 +37,7 @@
 - Show that content in the message itself, not only in a dialog preview, which I can't see.
 - Issues get a type (Feature, Bug or Task), not the labels `bug` or `enhancement`. Labels only for what a type cannot say.
 - Never install or pull external resources, like NPM packages, automatically.
-- Before every commit check the consistency of the doc files. Also check the correctness of their TOCs. Also run both linters (dev/linting.md) when the commit touches roles, playbooks, examples or meta.
+- Before every commit check the consistency of the doc files. Also check the correctness of their TOCs, with `python3 dev/check-toc.py`. Also run both linters (dev/linting.md) when the commit touches roles, playbooks, examples or meta.
 - The doc files: directory docs/, directory dev/, README.md.
 - Before every commit update CHANGES.md. Create this file, if it doesn't exist.
 - Release proposals: every commit proposal also proposes the release, on the basis of dev/releasing.md, "When a release is due" and "Which version": whether one is due now, and if so the version (patch or minor, with the reason), a short release name drawn from the change (a few words, the thing that changed, not a sentence) and the tag message `vX.Y.Z — <name>`. A release is due at once only for something broken or insecure; other changes collect until I call one. When none is due, say so in one line, with the reason and the version the collected changes would make. I accept, rename or decline. A proposal is not a cut: nothing is renamed in CHANGES.md and nothing is tagged until I say yes (see Versioning); declined, the entries stay under `[Unreleased]`.

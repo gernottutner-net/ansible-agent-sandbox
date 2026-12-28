@@ -102,7 +102,7 @@
   become: false
   # The name and the address come from the first play; their default() is only
   # for --syntax-check. The defaults of the sizes are those of examples/host_vars/sandbox-vm.yml;
-  # dev/test-init.py compares them.
+  # dev/tests/test-init.py compares them.
   vars_prompt:
     - name: vm_name
       prompt: Name of the VM

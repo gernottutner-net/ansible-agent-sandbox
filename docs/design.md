@@ -1603,7 +1603,7 @@ through the launcher, with `agentbox_peer_budget: 6`; the same table
 passed on 2026-11-05 with 2.1.317, and on 2026-12-05 with 2.1.336, the
 version of the example policy, in the
 [release test of v0.8.0](../dev/release-test-runs.md#linked-sessions-tmux-and-the-editor-short),
-where `--auto` and the connectors were not tried with a link. `dev/test-peer-broker.py` covers the broker alone.
+where `--auto` and the connectors were not tried with a link. `dev/tests/test-peer-broker.py` covers the broker alone.
 
 | Question | Result |
 |---|---|
@@ -2611,7 +2611,7 @@ SSH and with `VBoxManage` anyway.
 
 ### What was tested
 
-`dev/test-agentbox-web.py`, without a VM: the refusals above, the headers,
+`dev/tests/test-agentbox-web.py`, without a VM: the refusals above, the headers,
 hostile and broken readings, the VM off, the idle stop, the one-time code and,
 with a stand-in for `xdg-open`, what the browser gets.
 

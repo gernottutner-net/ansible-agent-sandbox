@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of examples/agentbox-web, with no VM and no VirtualBox.
 
-    python3 dev/test-agentbox-web.py
+    python3 dev/tests/test-agentbox-web.py
 
 Runs the server in this process, with stand-ins for ssh, VBoxManage,
 ansible-galaxy and xdg-open on PATH. See dev/linting.md, "The dashboard".
@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 
-SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "agentbox-web")
+SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "agentbox-web")
 
 SSH = """#!/bin/sh
 for last; do :; done

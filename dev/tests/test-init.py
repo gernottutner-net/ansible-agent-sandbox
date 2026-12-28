@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of playbooks/init.yml, with no VM. Needs Ansible.
 
-    python3 dev/test-init.py
+    python3 dev/tests/test-init.py
 
 Runs the playbook in temporary directories, on a pseudo-terminal where it
 asks, with stand-ins for VBoxManage and ping on PATH. See dev/linting.md, "The init playbook".
@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXAMPLES = f"{ROOT}/examples"
 SCRIPTS = {"agentbox-remote", "agentbox-update", "agentbox-web"}
 NAMES = ("vm_name", "vm_hostonly_ip", "vm_memory_mb", "vm_cpus", "vm_disk_size")

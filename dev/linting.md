@@ -19,6 +19,7 @@ on `main`; a release needs them to pass, see
 - [The update script](#the-update-script)
 - [The init playbook](#the-init-playbook)
 - [The dashboard](#the-dashboard)
+- [Links and tables of contents](#links-and-tables-of-contents)
 
 ---
 
@@ -110,7 +111,7 @@ The broker is Python, which neither tool reads. Its tests need no VM, no
 container and no Claude, only Python 3:
 
 ```bash
-python3 dev/test-peer-broker.py
+python3 dev/tests/test-peer-broker.py
 ```
 
 It ends with `ok`. They start the broker on sockets in a temporary
@@ -124,7 +125,7 @@ a second connection and the budget. What only a real session can show is in
 tests need no VM and no Ansible, only Python 3:
 
 ```bash
-python3 dev/test-agentbox-update.py
+python3 dev/tests/test-agentbox-update.py
 ```
 
 It ends with `ok`. They run the script on a pseudo-terminal, in a temporary
@@ -142,7 +143,7 @@ Both tools read `playbooks/init.yml`, but not what it writes. Its tests need
 no VM, only Python 3 and Ansible, and take less than a minute:
 
 ```bash
-python3 dev/test-init.py
+python3 dev/tests/test-init.py
 ```
 
 It ends with `ok`. They run the playbook in temporary directories, with and
@@ -160,7 +161,7 @@ them back; a wrong one is refused with nothing written. A new file in
 VirtualBox, only Python 3.10 or newer:
 
 ```bash
-python3 dev/test-agentbox-web.py
+python3 dev/tests/test-agentbox-web.py
 ```
 
 It ends with `ok`. Where Node is installed, they also check the syntax of the
@@ -172,3 +173,15 @@ actions: which requests trigger one, in which state, what a failed one says,
 and which commands ran. What
 only a real VM and a browser can show is in
 [docs/design.md, "What was tested"](../docs/design.md#what-was-tested-8).
+
+## Links and tables of contents
+
+Neither tool reads the doc files. A script checks the links between them,
+and that each heading of level 2 or 3 is in its file's table of contents:
+
+```bash
+python3 dev/check-toc.py
+```
+
+It ends with `0 problems`. It reads `README.md`, `docs/*.md` and `dev/*.md`,
+needs only Python 3, and follows no link to the web.

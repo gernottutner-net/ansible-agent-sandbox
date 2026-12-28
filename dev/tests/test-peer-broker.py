@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the peer broker, with no VM, no container and no Claude.
 
-    python3 dev/test-peer-broker.py
+    python3 dev/tests/test-peer-broker.py
 
 Starts the broker on sockets in a temporary directory and talks MCP to it. See
 dev/linting.md, "The peer broker".
@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-BROKER = os.path.join(os.path.dirname(__file__), "..", "roles", "agentbox", "files", "agentbox-peer-broker")
+BROKER = os.path.join(os.path.dirname(__file__), "..", "..", "roles", "agentbox", "files", "agentbox-peer-broker")
 
 
 class Session:
