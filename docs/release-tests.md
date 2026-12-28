@@ -195,7 +195,10 @@ not a workaround. Every step is a command from the README or from
 - The collection installed from that commit: from the GitHub URL at the
   tag, as under [Install](../README.md#install); before a push, from a
   local clone with `git+file://…` and `--force`. Its roles must be
-  identical to the commit's.
+  identical to the commit's, and its top level holds only `CHANGES.md`,
+  `LICENSE`, `README.md`, `docs`, `examples`, `meta`, `playbooks`, `roles`
+  and Ansible's own `FILES.json` and `MANIFEST.json`. Anything else goes
+  into `build_ignore` in `galaxy.yml`, or into this list.
 - Room on the host for the VM's defaults: 6 GB RAM, 4 CPUs, 40 GB.
 - `ansible-lint` and `yamllint` pass on the commit under test, as
   [dev/linting.md](../dev/linting.md#running-them) says.

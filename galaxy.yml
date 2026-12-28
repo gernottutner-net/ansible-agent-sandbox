@@ -23,7 +23,22 @@ tags:
 dependencies: {}
 repository: https://github.com/gernottutner-net/ansible-agent-sandbox
 issues: https://github.com/gernottutner-net/ansible-agent-sandbox/issues
+# Left out of the installed collection: what only development, or verifying a
+# tag, needs, all of it in the repository; and local files. A build from a
+# clone's directory packs whatever is not listed here, also what git ignores.
 build_ignore:
   - .git
   - "*.tar.gz"
+  - dev
+  - security
+  - .claude
+  - .ansible-lint
+  - .yamllint
+  - .gitignore
+  - allowed_signers
   - tmp
+  - local
+  - CLAUDE.local.md
+  - .ansible
+  - .vscode
+  - examples/state
