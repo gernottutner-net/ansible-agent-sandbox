@@ -14,6 +14,7 @@ level.
 
 #### Changed
 
+- `docs/design.md`, "Tools the agent writes for itself", "What is open": there are up to four managed settings files, not one; whether the variants for YOLO projects need the list of agent tools is open.
 - Four diagrams corrected against the code; no behaviour changes. `docs/images/architecture.svg` lists all that is mounted into a session: the managed `CLAUDE.md`, the git ignore file, and the peer socket and MCP configuration of linked sessions were missing. It also says that Claude's settings are denied to Edit only, and not in YOLO projects, and that the roles of the playbook `sandbox` check what they set up, not every role. `docs/images/agent-tools.svg`: in YOLO projects, a status line or hook the agent wrote does run. `docs/images/agentbox.svg`: the editor's state stays too when the editor is removed. `docs/images/podman.svg`: a session sees its repository tokens. The text alternatives of the first two in `docs/design.md` follow.
 - `docs/design.md`, the dashboard's "What is open": an old path in a comment in `examples/agentbox-web`, to be corrected with the script's next change.
 - `.ansible-lint` leaves out `local/`, local files that it read although git ignores them.

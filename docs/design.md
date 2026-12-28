@@ -3296,9 +3296,14 @@ collection has no variable yet either (Decision 20).
 - **A status line can lie.** It could show something that looks like a
   notice from Claude Code, a wrong permission mode for one. Accepted if
   the README says so.
-- **One list for every project.** There is one managed settings file, so
-  a kind is on in every session or in none. Each project brings its own
-  tools in `/work`, so that is not expected to matter.
+- **One list for every project.** The managed settings are up to four
+  files, the usual one and variants for [YOLO projects](#yolo-projects)
+  and [Unix sockets](#unix-sockets), but all come from one template and
+  would get the same list, so a kind is on in every session or in none.
+  Each project brings its own tools in `/work`, so that is not expected
+  to matter. Open is whether the YOLO variants need the list at all:
+  without `allowManagedHooksOnly`, hooks the agent writes run there
+  already, outside the inner sandbox.
 - **Can the agent write `/work/.mcp.json`?** This matters with or without
   the wrapper. The managed settings deny Claude's Edit tool only
   `/work/.claude/**`, and sandboxed commands may write in `/work`;
