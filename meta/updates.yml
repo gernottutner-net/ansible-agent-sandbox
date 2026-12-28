@@ -14,6 +14,33 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.26.0"
+    run:
+      - playbook: sandbox
+        note: >-
+          without --tags, for the new role vm_updates: it writes
+          /etc/apt/apt.conf.d/52agent-sandbox-updates, with Debian's daily
+          updates on, stable-updates included, and automatic reboots off, and
+          checks what apt makes of it; the other roles change only the stamp.
+          Sessions keep running
+    image: false
+    variables:
+      - name: vm_updates_enabled
+        about: >-
+          Debian's daily updates on the VM, on by default, as Debian's cloud
+          image had them; false turns them off, also where the image had
+          enabled them
+      - name: vm_updates_now
+        about: >-
+          installs the pending updates during the run; for one run, as
+          -e vm_updates_now=true, not for the inventory
+    scripts: [agentbox-update, agentbox-web]
+    note: >-
+      agentbox-web opens its page in your browser, and can start, stop,
+      restart and update the VM; it is no longer read-only. See the README,
+      "The dashboard" and "Keeping the VM up to date"; update_check -e
+      install_scripts=true replaces the scripts.
+
   - version: "0.25.0"
     run: []
     image: false

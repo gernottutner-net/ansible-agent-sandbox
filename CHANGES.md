@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-28
+
+#### Added
+
+- `meta/updates.yml`: the entry for 0.26.0, with one run, `sandbox` without `--tags`, the new variables `vm_updates_enabled` and `vm_updates_now`, and the changed controller scripts `agentbox-update` and `agentbox-web`.
+
 ### 2026-12-27
 
 #### Added
@@ -13,7 +19,7 @@ level.
 - The dashboard `agentbox-web` has a second tab, "Manage & Control", issue #60: start, stop and restart the VM, see which of Debian's updates are pending or held back and whether a reboot is due, and install them. The page as it was is the tab "Monitor". README, "The dashboard"; `docs/design.md`, "The actions". **Action needed on an existing install:** `update_check -e install_scripts=true` for the new `agentbox-web`.
 - README, "The dashboard": a screenshot of the new tab, `docs/images/dashboard-manage.png`; the one of "Monitor" is new. The data in both is made up.
 - README, "Keeping the VM up to date": what to do about a package that is held back, such as Squid.
-- The role `vm_updates`, in the playbook `sandbox`, tag `updates`, issue #59: the VM installs Debian's updates daily with `unattended-upgrades`, and never reboots on its own. Until now this came with Debian's cloud image, and nothing checked it. `-e vm_updates_now=true` installs the pending updates during the run, also on battery, when Debian skips the daily one, and reports whether a reboot is due. `vm_updates_enabled: false` turns the daily updates off, also where the image had enabled them. README, "Keeping the VM up to date", new; Besides the updates `unattended-upgrades` takes by default, stable and its security updates, the role adds those of stable-updates, which Debian leaves out there but enables for `apt`. `docs/design.md`, "`vm_updates`: Debian's updates on the VM". **Action needed on an existing install:** run `sandbox` without `--tags`, until then `update_check` names the role as never stamped; `update_check -e install_scripts=true` for the `agentbox-update` below.
+- The role `vm_updates`, in the playbook `sandbox`, tag `updates`, issue #59: the VM installs Debian's updates daily with `unattended-upgrades`, and never reboots on its own. Until now this came with Debian's cloud image, and nothing checked it. `-e vm_updates_now=true` installs the pending updates during the run, also on battery, when Debian skips the daily one, and reports whether a reboot is due. `vm_updates_enabled: false` turns the daily updates off, also where the image had enabled them. Besides the updates `unattended-upgrades` takes by default, stable and its security updates, the role adds those of stable-updates, which Debian leaves out there but enables for `apt`. README, "Keeping the VM up to date", new; `docs/design.md`, "`vm_updates`: Debian's updates on the VM". **Action needed on an existing install:** run `sandbox` without `--tags`, until then `update_check` names the role as never stamped; `update_check -e install_scripts=true` for the `agentbox-update` below.
 - `agentbox-update` has plain words for what the role `vm_updates` changes.
 - `docs/design.md`, "`agentbox`: image, managed settings and launcher": a diagram, `docs/images/agentbox.svg`, of what the role makes from the inventory and where a session uses it; its layout in `dev/diagrams.md`.
 
