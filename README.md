@@ -713,6 +713,9 @@ VBoxManage startvm sandbox-vm --type headless
 ansible-playbook tutner.agent_sandbox.wait
 ```
 
+Or in the browser: [the dashboard](#the-dashboard) has a button for each,
+start, stop and restart.
+
 To stop it, shut the guest down cleanly, through its ACPI power button:
 
 ```bash
@@ -810,6 +813,8 @@ ansible-playbook tutner.agent_sandbox.sandbox --tags updates -e vm_updates_now=t
 It installs what the daily run would, also when the daily updates are off, and
 says at the end what it installed and whether a reboot is due. It does not
 reboot. Without the option, `sandbox` installs no updates.
+[The dashboard](#the-dashboard) shows what is pending, and has a button that
+does the same.
 
 **What does not update itself:**
 
@@ -822,6 +827,24 @@ reboot. Without the option, `sandbox` installs no updates.
   renew them is planned (issue #59).
 - **Claude Code and VS Code Server.** Both are pinned:
   [Updating Claude Code](#updating-claude-code), [The editor](#the-editor).
+
+**A package that is held back.** An update never overwrites a configuration
+file that was changed on the VM. If a new version of the package brings
+another one, the daily run leaves the whole package out, and says so only in
+its log. Squid is such a package, since the role `egress_proxy` changes
+`/etc/squid/squid.conf`. The dashboard names packages that are held back, and
+why. Update them by hand, on the VM as the account Ansible uses:
+
+```bash
+sudo apt full-upgrade
+```
+
+When it asks about a configuration file, keep the installed version, which is
+the default. Then run `sandbox`, which checks Squid's again:
+
+```bash
+ansible-playbook tutner.agent_sandbox.sandbox
+```
 
 **On a laptop**, the VM sees the host's power supply, and Debian skips the
 daily run while it is on battery. If yours is often on battery when the run is
@@ -1201,7 +1224,7 @@ container. That, what was tested and the rest are in
 
 ### The dashboard
 
-The state of the sandbox on one page in your browser, read-only:
+The sandbox in your browser: watch it, and start, stop and update its VM.
 [`examples/agentbox-web`](examples/agentbox-web), a script for the
 controller that needs Python 3.10 or newer and nothing else. Install it
 like [`agentbox-remote`](#from-the-controller), with
@@ -1212,15 +1235,27 @@ or copy it into a directory on your `PATH` yourself. Then:
 agentbox-web
 ```
 
-It prints a URL to open and runs until `Ctrl-C`:
+It opens the page in your browser, prints its URL and runs until `Ctrl-C`:
 
 ```text
 agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
 ```
 
-![The dashboard in a browser, amber on black. VM: sandbox-vm running, with its memory, disk and load. Projects: api and webshop with a session and an editor each, webshop also with a shell, with memory, CPUs and processes against their limits; docs is not running. Below: the hosts the egress rules refused, three messages between webshop and api, and the versions.](docs/images/dashboard.png)
+![The tab Monitor in a browser, amber on black. VM: sandbox-vm running, with its memory, disk and load. Projects: api and webshop with a session and an editor each, webshop also with a shell, with memory, CPUs and processes against their limits; docs is not running. Below: the hosts the egress rules refused, three messages between webshop and api, and the versions.](docs/images/dashboard.png)
 
-The projects, hosts and messages in the picture are made up.
+![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
+
+The projects, hosts, messages and updates in the pictures are made up.
+
+To print the URL and open nothing:
+
+```bash
+agentbox-web --no-open
+```
+
+Without a desktop, such as in an SSH session, it opens nothing either.
+
+The tab **Monitor**:
 
 | Panel | What it shows |
 |---|---|
@@ -1230,15 +1265,34 @@ The projects, hosts and messages in the picture are made up.
 | Agent Intercom | the latest messages and refusals, their text included |
 | Versions | the release that last applied each role on the VM, and the one installed here |
 
-- **It changes nothing.** It has no buttons but *Copy*, for commands you
-  run in a terminal yourself.
+The tab **Manage & Control**:
+
+| Panel | What it does |
+|---|---|
+| VM | *Start*, headless; *Stop*, a clean shutdown; *Restart*. *Stop* and *Restart* first name what they end, and ask |
+| Debian's updates on the VM | the pending updates, those held back and why, whether a reboot is due; *Check now* fetches the package lists, *Install* installs what [the daily run](#keeping-the-vm-up-to-date) would |
+
+- **One action at a time.** While an update runs, *Stop* and *Restart* wait.
+  An update runs on the VM by itself: it goes on when you close the page or
+  end `agentbox-web`, which shows its result the next time.
+- ***Start* does not apply new memory or CPU values.** `provision` does
+  ([Tuning the VM](#tuning-the-vm)).
+- ***Install* fetches the package lists first,** so it can install more than
+  the page showed. It does not reboot the VM.
+- **No hard power-off.** If the guest has not shut down after two minutes, the
+  page shows the command for it.
 - **Nothing to deploy.** Nothing is installed on the VM. While the page is
   open, one SSH connection runs a small reader there, through `sudo`; it
   ends a minute after the page is closed or hidden, and with `Ctrl-C`. A
   VM that is off gets no connection.
 - **The URL's token** is new at each start: after a restart, open the new
-  URL. Whoever has it, on this machine, can read the page while the script
-  runs.
+  URL. Whoever has it, on this machine, can read the page and use its buttons
+  while the script runs.
+- **The browser gets a one-time code,** not the token, because other accounts
+  on this machine can see a browser's command line. The page exchanges the
+  code for the token, once and within 30 seconds; if your browser took longer,
+  open the printed URL. If the code is used twice, the token is dropped, and
+  the terminal says to start again.
 - **Which project was refused** cannot be told: Squid sees every session
   at the VM's one address.
 - **Memory** leaves out the file cache, which the kernel takes back when a

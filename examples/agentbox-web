@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""agentbox-web: the state of the sandbox on one page, read-only.
+"""agentbox-web: the sandbox on one page: watch it, start, stop and update the VM.
 
-    agentbox-web
+    agentbox-web             opens the page in your browser
+    agentbox-web --no-open   only prints its URL
 
-Runs on the controller, listens on 127.0.0.1 only, and prints the URL to open,
-with a token that is new at each start. Ctrl-C ends it. It shows the VM, the
-projects and their containers, what Squid refused, the Agent Intercom and the
-versions, and changes nothing. Copy or link it into a directory on your PATH.
-See README.md, "The dashboard".
+Runs on the controller, listens on 127.0.0.1 only, and prints the page's URL,
+with a token that is new at each start. Without a desktop it opens nothing.
+Ctrl-C ends it. The tab "Monitor" shows the VM, the projects and their
+containers, what Squid refused, the Agent Intercom and the versions. The tab
+"Manage & Control" starts, stops and restarts the VM and installs Debian's
+updates on it. Copy or link it into a directory on your PATH. See README.md,
+"The dashboard".
 
   AGENTBOX_HOST      the VM as ssh reaches it, as the account Ansible uses:
                      a Host from ~/.ssh/config or user@address
@@ -21,7 +24,8 @@ the probe below goes there over ssh, on stdin, and ends with the connection.
 
 The VM is the untrusted side. An agent can choose host names in Squid's log,
 message texts and more, so what comes from there is checked here, field by
-field, and the page shows it as text only.
+field, and the page shows it as text only. What the page can trigger is a fixed
+list, ACTIONS: no part of a request ends up in a command.
 """
 import base64
 import collections
@@ -31,6 +35,7 @@ import math
 import os
 import re
 import secrets
+import shlex
 import signal
 import subprocess
 import sys
@@ -45,14 +50,19 @@ STALE = 90              # seconds without a line until the probe is restarted
 RETRY = 10              # seconds between two attempts to reach the VM
 MAX_LINE = 1024 * 1024  # bytes in one line of the probe
 MAX_ITEMS = 200         # entries of any list from the VM
+STOP_TIMEOUT = 120      # seconds for a clean shutdown
+BOOT_TIMEOUT = 300      # seconds for a restart, until ssh answers again
+UPDATE_TIMEOUT = 3600   # seconds to wait for an update; it goes on without us
+CODE_TIMEOUT = 30       # seconds the browser has to exchange the one-time code
+UNIT = "agentbox-web-update"    # the update's transient systemd unit on the VM
 
 # Runs on the VM as root, for Squid's log, the journal and the nftables
 # counter; what belongs to the sandbox account runs as that account. Prints
 # one JSON object per line. It names the fields it sends: no token, login,
 # transcript, environment or command line, which can hold a prompt, leaves
-# the VM through it. Preceded by USER and INTERVAL.
+# the VM through it. Preceded by USER, INTERVAL and UNIT.
 PROBE = r'''
-import collections, json, os, pwd, re, subprocess, sys, time
+import collections, json, os, pwd, re, subprocess, sys, threading, time
 
 SQUID_LOG = "/var/log/squid/access.log"
 PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -262,6 +272,119 @@ def intercom():
     return events[::-1]
 
 
+def pending(out, stable_updates):
+    """What apt-get -s names: the updates unattended-upgrade installs, those
+    from sources it does not take, and the packages apt keeps back."""
+    ours, others, kept, section = [], [], [], False
+    for line in out.splitlines():
+        if line.startswith("The following packages have been kept back:"):
+            section = True
+        elif section and line.startswith("  "):
+            kept += line.split()
+        else:
+            section = False
+        found = re.match(r"Inst (\S+)(?: \[([^\]]*)\])? \((\S+) (.*?) \[[^\]]*\]\)", line)
+        if not found:
+            continue
+        name, old, new, origins = found.groups()
+        taken = [o for o in origins.split(", ")
+                 if re.match(r"Debian(-Security)?:[^/]*/", o) and not re.search("backports|proposed", o)
+                 and (stable_updates or not o.endswith("-updates"))]
+        (ours if taken else others).append({"name": name, "old": old, "new": new, "origin": origins})
+    return ours, others, kept
+
+
+def asks(log):
+    """The packages the last run of unattended-upgrade left out, because their
+    update would ask about a changed configuration file."""
+    last = log.rsplit("Starting unattended upgrades script", 1)[-1]
+    return re.findall(r"Package (\S+) has conffile prompt", last)
+
+
+def update_run(journal, active):
+    """The last update started from the dashboard, from its unit's output."""
+    if "agentbox-web: update begins" not in journal:
+        return {"state": "running"} if active else None
+    last = journal.rsplit("agentbox-web: update begins", 1)[1]
+    end = re.search(r"agentbox-web: update ends (\d+)", last)
+    names = " ".join(re.findall(r"Packages that will be upgraded: (.*)", last)).split()
+    result = {"state": "running" if active else "done" if end and end.group(1) == "0"
+              else "failed" if end else "interrupted", "installed": names}
+    if result["state"] in ("done", "failed"):
+        lines = [l for l in last[:end.start()].splitlines() if l.strip()]
+        errors = [l for l in lines if re.match(r"E:|.*(\b[Ee]rror\b|exiting|aborting)", l)]
+        # A package left out for its configuration file: unattended-upgrade
+        # ends with 1 if it installed others, and with 0 if there were none.
+        if asks(last) and not errors:
+            result["state"] = "held"
+        elif result["state"] == "failed":
+            result["message"] = (errors or lines or [""])[-1][:300]
+    return result
+
+
+class Updates:
+    """Debian's updates. apt is asked again only when its lists, the installed
+    packages or its settings changed, in a thread: it takes seconds."""
+
+    watched = ("/var/lib/dpkg/status", "/var/lib/apt/lists", "/var/lib/apt/extended_states",
+               "/etc/apt/apt.conf.d", "/etc/apt/preferences.d", "/etc/apt/sources.list.d",
+               "/var/log/unattended-upgrades/unattended-upgrades.log")
+
+    def __init__(self):
+        self.key, self.found, self.thread = None, None, None
+
+    def look(self, key):
+        out = run(["apt-get", "-s", "--with-new-pkgs", "upgrade"])
+        if out is None:
+            self.found, self.key = None, key
+            return
+        settings = run(["apt-config", "dump"]) or ""
+        ours, others, kept = pending(out, bool(re.search(r'Origins-Pattern:: ".*-updates', settings)))
+        hold = (run(["apt-mark", "showhold"]) or "").split()
+        asking = asks(tail("/var/log/unattended-upgrades/unattended-upgrades.log"))
+        held = [{"name": u["name"], "reason": "config"} for u in ours if u["name"] in asking]
+        held += [{"name": n, "reason": "hold" if n in hold else "kept"} for n in kept]
+        self.found = {"pending": [u for u in ours if u["name"] not in asking], "others": others, "held": held}
+        self.key = key
+
+    def read(self):
+        active = (run(["systemctl", "show", "--property=ActiveState", "--value", UNIT]) or "").strip()
+        active = active in ("active", "activating", "deactivating")
+        journal = run(["journalctl", "--unit", UNIT, "--output", "cat", "--lines", "2000", "--no-pager"])
+        busy = self.thread and self.thread.is_alive()
+        if not active and not busy:
+            key = [os.stat(p).st_mtime_ns if os.path.exists(p) else 0 for p in self.watched]
+            if key != self.key:
+                self.thread = threading.Thread(target=self.look, args=(key,), daemon=True)
+                self.thread.start()
+        due = os.path.exists("/var/run/reboot-required")
+        return {"installer": os.path.exists("/usr/bin/unattended-upgrade"),
+                "asked": self.key is not None,
+                "lists": lists_time(),
+                "found": self.found,
+                "reboot": sorted(set((read("/var/run/reboot-required.pkgs") or "").split())) if due else None,
+                "run": update_run(journal or "", active)}
+
+
+def lists_time():
+    """When Debian published the package lists on the VM, from the two suites it
+    renews several times a day. apt gives the files that time, and nothing
+    records when they were last fetched: a failed fetch leaves traces too."""
+    folder = "/var/lib/apt/lists/"
+    times = [os.stat(folder + n).st_mtime for n in os.listdir(folder)
+             if re.search(r"-(security|updates)_InRelease$", n)]
+    return min(times) if times else None
+
+
+def tail(path, size=256 * 1024):
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(max(0, os.fstat(handle.fileno()).st_size - size))
+            return handle.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 def yolo(account):
     """The projects agentbox --list marks as YOLO."""
     out = run(["/usr/local/bin/agentbox", "--list"], account) or ""
@@ -275,7 +398,7 @@ def main():
         print(json.dumps({"error": "no account %s on the VM" % USER}), flush=True)
         return
     parent = os.getppid()
-    containers, squid, marked = Containers(account), Squid(), yolo(account)
+    containers, squid, updates, marked = Containers(account), Squid(), Updates(), yolo(account)
 
     def attempt(function):
         # One source that fails costs its panel, not the others.
@@ -305,6 +428,8 @@ def main():
             "intercom": attempt(intercom),
             "linked": os.path.exists("/etc/agentbox/peer-links.json"),
             "deployed": attempt(stamp),
+            "boot": (read("/proc/sys/kernel/random/boot_id") or "").strip(),
+            "updates": attempt(updates.read),
         }), flush=True)
         time.sleep(max(1.0, INTERVAL - (time.monotonic() - started)))
 
@@ -413,6 +538,27 @@ def check(raw):
     else:
         deployed = None
 
+    updates = raw.get("updates")
+    if isinstance(updates, dict):
+        found, done = updates.get("found"), updates.get("run")
+        updates = {
+            "installer": updates.get("installer") is True,
+            "asked": updates.get("asked") is True,
+            "lists": number(updates.get("lists")),
+            "found": {
+                **{k: [record(e, (), ("name", "old", "new", "origin")) for e in items(found.get(k))]
+                   for k in ("pending", "others")},
+                "held": [record(e, (), ("name", "reason")) for e in items(found.get("held"))],
+            } if isinstance(found, dict) else None,
+            "reboot": [text(n) for n in items(updates["reboot"]) if isinstance(n, str)]
+            if isinstance(updates.get("reboot"), list) else None,
+            "run": {**record(done, (), ("state",)), "message": text(done.get("message"), 300),
+                    "installed": [text(n) for n in items(done.get("installed")) if isinstance(n, str)]}
+            if isinstance(done, dict) else None,
+        }
+    else:
+        updates = None
+
     return {
         "guest": record(raw["guest"], ("load", "cpus", "uptime", "memory_total", "memory_used",
                                        "disk_total", "disk_used"))
@@ -424,6 +570,8 @@ def check(raw):
         "linked": raw.get("linked") is True,
         "intercom": intercom,
         "deployed": deployed,
+        "boot": text(raw.get("boot"), 40),
+        "updates": updates,
     }
 
 
@@ -472,6 +620,11 @@ def installed_version():
         return None
 
 
+# Nothing of the controller's goes along, whatever ~/.ssh/config says.
+SSH = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ForwardAgent=no",
+       "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes", "-o", "ServerAliveInterval=15", "--"]
+
+
 class Probe:
     """One ssh connection with the probe running at its other end."""
 
@@ -481,12 +634,9 @@ class Probe:
         self.at = None              # when it came, as time.time()
         self.error = None
         self.messages = collections.deque(maxlen=5)
-        script = f"USER = {user!r}\nINTERVAL = {INTERVAL!r}\n{PROBE}"
-        # Nothing of the controller's goes along, whatever ~/.ssh/config says.
+        script = f"USER = {user!r}\nINTERVAL = {INTERVAL!r}\nUNIT = {UNIT!r}\n{PROBE}"
         self.process = subprocess.Popen(
-            ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ForwardAgent=no",
-             "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes", "-o", "ServerAliveInterval=15",
-             "--", host, "exec sudo -n python3 -I -"],
+            [*SSH, host, "exec sudo -n python3 -I -"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         threading.Thread(target=self.feed, args=(script.encode(),), daemon=True).start()
         self.errors = threading.Thread(target=self.read_errors, daemon=True)
@@ -538,6 +688,173 @@ class Probe:
                 self.process.wait()
 
 
+# apt-get update succeeds with a warning when it reached no server; here that
+# is an error. The update runs in a unit of its own, so that nothing on this
+# side, not even a lost connection, ends it in the middle. One that runs is
+# never replaced: systemd-run refuses a unit's name while it is in use.
+APT_UPDATE = "apt-get update -q -o APT::Update::Error-Mode=any"
+REMOTE = {
+    "boot": "cat /proc/sys/kernel/random/boot_id",
+    "reboot": "sudo -n systemctl reboot",
+    "check": f"sudo -n env LC_ALL=C.UTF-8 {APT_UPDATE}",
+    "update": f"sudo -n systemctl reset-failed {UNIT} 2>/dev/null; "
+              f"exec sudo -n systemd-run --quiet --wait --unit={UNIT} --setenv=LC_ALL=C.UTF-8 sh -c '"
+              "echo agentbox-web: update begins; "
+              f"{APT_UPDATE} && unattended-upgrade -v; "
+              "code=$?; echo agentbox-web: update ends $code; exit $code'",
+}
+
+
+class Refused(Exception):
+    """The action does not fit the state the VM is in."""
+
+
+class Failed(Exception):
+    """The action did not work: what to say, and a command that may help."""
+
+    def __init__(self, message, hint=None):
+        super().__init__(message)
+        self.hint = hint
+
+
+class Controls:
+    """What the page can trigger, one action at a time, each in a thread that
+    ends by itself, also when nobody looks any more."""
+
+    def __init__(self, host, vm, reading, wake):
+        self.host, self.vm = host, vm
+        self.reading, self.wake = reading, wake     # the probe's last one; look again now
+        self.lock = threading.Lock()
+        self.last = None
+        self.process = None
+        self.closing = threading.Event()
+
+    def running(self):
+        return bool(self.last and self.last["state"] == "running")
+
+    def begin(self, name):
+        run, states = ACTIONS[name]
+        with self.lock:
+            if self.running():
+                raise Refused("another action is running")
+            state = virtualbox(self.vm)
+            if "error" in state:
+                raise Refused(state["error"])
+            if state["state"] not in states:
+                raise Refused(f"the VM is {state['state']}")
+            updates = (self.reading() or {}).get("updates") or {}
+            if name != "start" and (updates.get("run") or {}).get("state") == "running":
+                raise Refused("an update is running on the VM")
+            self.last = {"action": name, "state": "running", "at": time.time(),
+                         "ended": None, "message": None, "hint": None}
+        threading.Thread(target=self.carry_out, args=(run, self.last), daemon=True).start()
+
+    def carry_out(self, run, job):
+        result = {"state": "done"}
+        try:
+            run(self)
+        except Failed as err:
+            result = {"state": "failed", "message": text(str(err), 300), "hint": err.hint}
+        except Exception as err:    # pylint: disable=broad-except
+            result = {"state": "failed", "message": text(f"{type(err).__name__}: {err}", 300)}
+        self.last = {**job, **result, "ended": time.time()}
+        self.wake()
+
+    def call(self, argv, seconds):
+        """(exit code, output, last line of the errors) of a command."""
+        try:
+            # A session of its own: Ctrl-C here is not for a VM just started.
+            process = self.process = subprocess.Popen(
+                argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True, env={**os.environ, "LC_ALL": "C.UTF-8"})
+        except OSError as err:
+            raise Failed(f"{argv[0]} did not run: {err.strerror}") from None
+        try:
+            out, errors = process.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise Failed(f"{argv[0]} did not finish within {seconds} seconds") from None
+        lines = [line.strip() for line in errors.decode("utf-8", "replace").splitlines() if line.strip()]
+        told = [line for line in lines if re.match(r"E:|VBoxManage: error:", line)]
+        return process.returncode, out.decode("utf-8", "replace").strip(), (told or lines or [""])[0 if told else -1]
+
+    def ssh(self, name, seconds=30):
+        return self.call([*SSH, self.host, REMOTE[name]], seconds)
+
+    def until(self, condition, seconds, pause=1):
+        end = time.monotonic() + seconds
+        while not condition():
+            if time.monotonic() > end or self.closing.wait(pause):
+                return False
+        return True
+
+    def start(self):
+        code, _, error = self.call(["VBoxManage", "startvm", self.vm, "--type", "headless"], 120)
+        if code != 0:
+            raise Failed(error or "VirtualBox did not start the VM")
+        if not self.until(lambda: virtualbox(self.vm).get("state") == "running", 30):
+            raise Failed("VirtualBox does not say that the VM is running")
+
+    def stop(self):
+        code, _, error = self.call(["VBoxManage", "controlvm", self.vm, "acpipowerbutton"], 30)
+        if code != 0:
+            raise Failed(error or "VirtualBox did not press the power button")
+        # While the VM stops, VirtualBox can fail to answer: look again.
+        if not self.until(lambda: virtualbox(self.vm).get("state") in ("poweroff", "aborted"), STOP_TIMEOUT):
+            raise Failed(f"The VM did not shut down within {STOP_TIMEOUT} seconds. It may still do so. If it "
+                         "never gets there, this turns it off hard, like pulling the plug:",
+                         f"VBoxManage controlvm {shlex.quote(self.vm)} poweroff")
+
+    def restart(self):
+        code, before, error = self.ssh("boot")
+        if code != 0 or not before:
+            raise Failed(error or "The VM did not answer")
+        code, _, error = self.ssh("reboot")
+        if code not in (0, 255):        # 255: the connection went with the VM
+            raise Failed(error or "The VM did not accept the restart")
+
+        def back():
+            try:
+                code, now, _ = self.ssh("boot")
+            except Failed:
+                return False
+            return code == 0 and now not in ("", before)
+
+        if not self.until(back, BOOT_TIMEOUT, 3):
+            raise Failed(f"The VM did not answer within {BOOT_TIMEOUT} seconds after the restart")
+
+    def check(self):
+        code, _, error = self.ssh("check", 300)
+        if code != 0:
+            raise Failed(error or "apt-get update failed")
+
+    def update(self):
+        code, _, error = self.ssh("update", UPDATE_TIMEOUT)
+        if code == 255:
+            raise Failed("The connection to the VM ended. An update that had begun goes on without it.")
+        # Without an error of ssh's, sudo's or systemd-run's it is the update's
+        # own exit code: the probe reads what it means.
+        if code != 0 and error:
+            raise Failed(error)
+
+    def close(self):
+        self.closing.set()
+        if self.running() and self.process and self.process.poll() is None:
+            self.process.terminate()
+
+
+# The whole of what a request can ask for: its function, and the states of the
+# VM it is for.
+ACTIONS = {
+    "start": (Controls.start, ("poweroff", "aborted", "saved", "aborted-saved")),
+    "stop": (Controls.stop, ("running",)),
+    "restart": (Controls.restart, ("running",)),
+    "check": (Controls.check, ("running",)),
+    "update": (Controls.update, ("running",)),
+}
+
+
 class Collector:
     """Reads while somebody looks: the first request starts it, IDLE seconds
     without one stop it."""
@@ -554,6 +871,7 @@ class Collector:
         self.host_at = None
         self.installed = None
         self.retry_at = -math.inf
+        self.controls = Controls(host, vm, lambda: self.probe.reading if self.probe else None, self.look)
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
 
@@ -575,7 +893,10 @@ class Collector:
             if not active:
                 active = True
                 threading.Thread(target=self.read_version, daemon=True).start()
-            self.host_state, self.host_at = virtualbox(self.vm), time.time()
+            state = virtualbox(self.vm)
+            # In the middle of a start or stop VirtualBox can fail to answer.
+            if "error" not in state or not self.controls.running() or not self.host_state:
+                self.host_state, self.host_at = state, time.time()
             # Off by VirtualBox's word: no ssh. Where VirtualBox cannot tell,
             # the VM may still answer.
             if self.host_state.get("state", "running") != "running":
@@ -585,6 +906,11 @@ class Collector:
                 self.keep_probe()
             self.wake.wait(INTERVAL)
             self.wake.clear()
+
+    def look(self):
+        """Read now, not at the next interval."""
+        self.wanted = time.monotonic()
+        self.wake.set()
 
     def read_version(self):
         self.installed = installed_version()
@@ -632,10 +958,12 @@ class Collector:
                       "at": probe.at if probe else None},
             "reading": probe.reading if probe else None,
             "installed": self.installed,
+            "control": self.controls.last,
         }
 
     def close(self):
         self.closing = True
+        self.controls.close()
         self.wake.set()
         self.drop()
 
@@ -658,12 +986,22 @@ PAGE = r'''<!DOCTYPE html>
   <h1>Agent sandbox</h1>
   <p id="connection" role="status">Connecting</p>
 </header>
+<nav role="tablist" aria-label="Views">
+  <button type="button" role="tab" id="tab-monitor" aria-controls="monitor" aria-selected="true">Monitor</button>
+  <button type="button" role="tab" id="tab-manage" aria-controls="manage" aria-selected="false" tabindex="-1">Manage &amp; Control</button>
+</nav>
 <main>
-  <section id="machine"><h2>VM</h2><div class="body"></div></section>
-  <section id="projects"><h2>Projects</h2><div class="body"></div></section>
-  <section id="egress"><h2>Refused by the egress rules</h2><div class="body"></div></section>
-  <section id="intercom"><h2>Agent Intercom</h2><div class="body"></div></section>
-  <section id="versions"><h2>Versions</h2><div class="body"></div></section>
+  <div role="tabpanel" id="monitor" aria-labelledby="tab-monitor">
+    <section id="machine"><h2>VM</h2><div class="body"></div></section>
+    <section id="projects"><h2>Projects</h2><div class="body"></div></section>
+    <section id="egress"><h2>Refused by the egress rules</h2><div class="body"></div></section>
+    <section id="intercom"><h2>Agent Intercom</h2><div class="body"></div></section>
+    <section id="versions"><h2>Versions</h2><div class="body"></div></section>
+  </div>
+  <div role="tabpanel" id="manage" aria-labelledby="tab-manage" hidden>
+    <section id="power"><h2>VM</h2><div class="body"></div></section>
+    <section id="updates"><h2>Debian's updates on the VM</h2><div class="body"></div></section>
+  </div>
 </main>
 <noscript>This page needs JavaScript.</noscript>
 </body>
@@ -688,7 +1026,7 @@ body { margin: 0; min-height: 100vh; color: var(--ink); overflow-wrap: anywhere;
     radial-gradient(ellipse at 50% 35%, rgba(255,179,71,.05), transparent 60%) fixed,
     linear-gradient(to right, var(--deep), transparent 18%, transparent 82%, var(--deep)) fixed,
     var(--ground); }
-header, main { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+header, nav, main { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; padding-top: 32px; }
 h1 { font-size: 25px; font-weight: 600; line-height: 1.2; margin: 0; color: var(--amber);
   text-shadow: 0 0 12px rgba(255,179,71,.35), 0 0 2px rgba(255,179,71,.6); }
@@ -697,7 +1035,11 @@ h1::after { content: ""; display: inline-block; width: .5em; height: .95em; marg
 h2 { font-size: 13.5px; font-weight: 600; margin: 0 0 12px; color: var(--amber); }
 h2::before { content: "$ "; content: "$ " / ""; color: var(--dim); font-weight: 400; }
 p { margin: 0 0 8px; }
-main { padding-top: 24px; padding-bottom: 40px; }
+main { padding-top: 0; padding-bottom: 40px; }
+nav { display: flex; gap: 4px; margin-top: 24px; }
+nav button { font-size: 13.5px; padding: 6px 16px; border-bottom: 0; color: var(--soft); }
+nav button[aria-selected="true"] { color: var(--amber); border-color: var(--dim); background: var(--track); }
+[hidden] { display: none; }
 section { border-top: 1px solid var(--line); padding: 18px 0 24px; min-width: 0; }
 .stale .body { opacity: .55; }
 #connection { margin: 0; }
@@ -733,6 +1075,13 @@ button { flex: none; font: inherit; font-size: 11.5px; color: var(--dim); backgr
   border: 1px solid var(--line); padding: 0 8px; cursor: pointer; }
 button:hover { color: var(--amber); border-color: var(--dim); }
 button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+button:disabled { color: var(--soft); opacity: .55; cursor: default; border-color: var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
+.actions button { font-size: 12.5px; padding: 5px 16px; color: var(--amber); border-color: var(--dim); }
+.actions button:disabled { color: var(--soft); border-color: var(--line); }
+.scroll + p { margin-top: 20px; }
+.ask { border: 1px solid var(--warn); padding: 12px 16px; margin: 16px 0 12px; }
+.ask .actions { margin-bottom: 0; }
 .message { border-top: 1px solid var(--line); padding: 8px 0; }
 .message p { margin: 0; }
 .message pre { margin: 4px 0 0; font: inherit; white-space: pre-wrap; }
@@ -745,13 +1094,20 @@ SCRIPT = r'''"use strict";
 
 // The token comes in the URL's fragment, which the browser sends to nobody,
 // and stays in this tab. Not a cookie: one for 127.0.0.1 goes to every port
-// there, also to the editor's tunnel, which ends on the VM.
-if (location.hash.length > 1) {
-  sessionStorage.setItem("token", location.hash.slice(1));
+// there, also to the editor's tunnel, which ends on the VM. The browser that
+// agentbox-web opens gets a one-time code instead, "code=" and no token has a
+// "=", and exchanges it here.
+const given = location.hash.slice(1);
+const code = given.startsWith("code=") ? given.slice(5) : null;
+if (given) {
+  if (code === null) sessionStorage.setItem("token", given);
+  else sessionStorage.removeItem("token");
   history.replaceState(null, "", "/");
 }
-const token = sessionStorage.getItem("token") || "";
-const POLL = 5000, OLD = 30;
+let token = sessionStorage.getItem("token") || "";
+// A URL pasted into this tab changes only the fragment, which loads nothing.
+addEventListener("hashchange", () => location.reload());
+const POLL = 5000, OLD = 30, OLD_LISTS = 36 * 3600;
 
 function el(tag, content, className) {
   const node = document.createElement(tag);
@@ -805,7 +1161,9 @@ function panel(id, data, draw, old) {
   const key = JSON.stringify(data);
   if (drawn[id] === key) return;
   drawn[id] = key;
+  const focused = section.contains(document.activeElement) && document.activeElement.id;
   section.querySelector(".body").replaceChildren(...[draw(data)].flat());
+  if (focused) document.getElementById(focused)?.focus();
 }
 
 function machine({ vm, box, guest }) {
@@ -823,7 +1181,8 @@ function machine({ vm, box, guest }) {
         return el("div", s.name + (notes ? " (" + notes + ")" : ""));
       }) : "none"],
     ]));
-    if (!on) parts.push(el("p", "To start it, in your Ansible working directory:", "soft"),
+    if (!on) parts.push(el("p", "To start it: the tab Manage & Control. Or, to apply new memory and CPU values too, "
+      + "in your Ansible working directory:", "soft"),
       command("ansible-playbook tutner.agent_sandbox.provision"));
   }
   if (guest) {
@@ -923,11 +1282,156 @@ function versions({ deployed, installed }) {
   return parts;
 }
 
+// ---- Manage & Control ----
+
+const NAMES = { start: "Start", stop: "Stop", restart: "Restart", check: "Check now", update: "Install" };
+const DOING = { start: "Starting the VM", stop: "Shutting the VM down", restart: "Restarting the VM",
+  check: "Fetching the package lists", update: "Installing updates" };
+const DONE = { start: "The VM was started", stop: "The VM was shut down", restart: "The VM was restarted",
+  check: "The package lists were fetched", update: "The update ended" };
+let asking = null, refused = null, shown = null;
+
+function button(id, label, off, onclick) {
+  const node = el("button", label);
+  node.type = "button";
+  node.id = id;
+  node.disabled = Boolean(off);
+  node.addEventListener("click", onclick);
+  return node;
+}
+function ask(name) {
+  asking = name;
+  refused = null;
+  show(shown);
+  document.getElementById(name ? "ask-no" : "do-stop")?.focus();
+}
+async function act(name) {
+  asking = refused = null;
+  try {
+    const answer = await fetch("/api/" + name, { method: "POST", headers: { Authorization: "Bearer " + token } });
+    if (!answer.ok) refused = { action: name, message: (await answer.text()).trim() };
+  } catch { refused = { action: name, message: "agentbox-web does not answer" }; }
+  if (shown) show(shown);
+  soon();
+}
+// What the last action came to, for the panel it belongs to.
+function outcome(control, no, mine) {
+  const parts = [];
+  if (no && mine.includes(no.action)) parts.push(el("p", NAMES[no.action] + " was refused: " + no.message + ".", "warn"));
+  if (!control || !mine.includes(control.action)) return parts;
+  if (control.state === "running") parts.push(el("p", DOING[control.action] + ", since " + time(control.at), "warn"));
+  else if (control.state === "done") parts.push(el("p", DONE[control.action] + ", " + time(control.ended), "good"));
+  else {
+    parts.push(el("p", NAMES[control.action] + " failed, " + time(control.ended) + ": " + control.message, "bad"));
+    if (control.hint) parts.push(command(control.hint));
+  }
+  return parts;
+}
+
+function power({ vm, state, error, control, no, busy, updating, ask: wanted, inside }) {
+  const mine = outcome(control, no, ["start", "stop", "restart"]);
+  if (error) return [el("p", error, "warn"), ...mine];
+  if (!state) return el("p", "Reading", "soft");
+  const on = state === "running", off = ["poweroff", "aborted", "saved", "aborted-saved"].includes(state);
+  const parts = [facts([[vm, el("span", state === "poweroff" ? "off" : state, on ? "good" : "warn")]])];
+  if (wanted && on && !busy) {
+    parts.push(el("div", [
+      el("p", (wanted === "stop" ? "Shut " : "Restart ") + vm + (wanted === "stop" ? " down?" : "?")),
+      el("p", inside == null ? "What runs on it is not known now. Whatever does, ends."
+        : inside.length ? "This ends: " + inside.join(", ") + "." : "No project is running."),
+      el("p", 'Every "session" repository token is cleared too.', "soft"),
+      el("div", [button("ask-yes", wanted === "stop" ? "Shut down" : "Restart", false, () => act(wanted)),
+        button("ask-no", "Cancel", false, () => ask(null))], "actions"),
+    ], "ask"));
+  } else {
+    parts.push(el("div", [
+      button("do-start", "Start", !off || busy, () => act("start")),
+      button("do-stop", "Stop", !on || busy, () => ask("stop")),
+      button("do-restart", "Restart", !on || busy, () => ask("restart")),
+    ], "actions"));
+    if (updating) parts.push(el("p", "Stop and Restart wait for the update.", "soft"));
+  }
+  return [...parts, ...mine];
+}
+
+const WHY = {
+  config: "Its configuration file was changed on the VM, and the update brings another one",
+  hold: "Marked as held on the VM (apt-mark hold)",
+  kept: "Would remove another package, or misses one",
+};
+function run(r) {
+  const names = r.installed.length ? r.installed.join(", ") : "nothing";
+  if (r.state === "running") return el("p", "An update is running" + (r.installed.length ? ": " + names : ""), "warn");
+  if (r.state === "done") return el("p", "Last update from here installed: " + names + ".", "soft");
+  if (r.state === "held") return el("p", "Last update from here installed: " + names + ". Not all: see Held back, below.", "warn");
+  if (r.state === "interrupted") return el("p", "The last update from here did not end by itself.", "bad");
+  return el("p", "The last update from here did not install everything. " + (r.message || ""), "warn");
+}
+function updates({ u, stale, control, no, busy }) {
+  const mine = outcome(control, no, ["check", "update"]);
+  if (!u) return [el("p", "Could not be read on the VM.", "warn"), ...mine];
+  const f = u.found, count = f ? f.pending.length : 0;
+  const lists = u.lists ? time(u.lists) : "never";
+  const parts = [facts([
+    ["Pending", f ? el("span", count ? String(count) : "none", count ? "warn" : stale ? "" : "good")
+      : u.asked ? el("span", "apt gave no answer", "warn") : "Reading"],
+    ["Package lists as published", stale ? el("span", lists + ", old: use Check now", "warn") : lists],
+    ["Reboot", u.reboot ? el("span", "due" + (u.reboot.length ? " for " + u.reboot.join(", ") : ""), "warn") : "not needed"],
+  ]), el("div", [
+    button("do-check", "Check now", busy, () => act("check")),
+    button("do-update", count ? "Install " + count + (count === 1 ? " update" : " updates") : "Install",
+      busy || !count || !u.installer, () => act("update")),
+  ], "actions"), ...mine];
+  if (u.run) parts.push(run(u.run));
+  if (!u.installer) parts.push(el("p", "The VM has no unattended-upgrades, which installs the updates. From v0.26.0 on, "
+    + "this brings it, in your Ansible working directory:", "warn"),
+    command("ansible-playbook tutner.agent_sandbox.sandbox --tags updates -e vm_updates_now=true"));
+  const row = (cells) => el("tr", cells.map((c) => el("td", c)));
+  if (count) parts.push(table(["Package", "Installed", "New"],
+    f.pending.map((p) => row([p.name, p.old || "not yet", p.new]))));
+  if (f && f.held.length) parts.push(
+    el("p", "Held back, not installed from here nor by the daily run. Update them by hand on the VM:", "warn"),
+    command("sudo apt full-upgrade"),
+    el("p", "Keep your version of a configuration file when it asks. Then run the playbook sandbox, which checks it.", "soft"),
+    table(["Held back", "Why"], f.held.map((p) => row([p.name, WHY[p.reason] || p.reason]))));
+  if (f && f.others.length) parts.push(
+    el("p", "From sources that are not updated from here, nor by the daily run:", "soft"),
+    table(["Package", "New", "Source"], f.others.map((p) => row([p.name, p.new, p.origin]))));
+  return parts;
+}
+
+const tabs = [...document.querySelectorAll("[role=tab]")];
+function choose(tab, focus) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  sessionStorage.setItem("tab", tab.id);
+  if (focus) tab.focus();
+}
+for (const tab of tabs) {
+  tab.addEventListener("click", () => choose(tab));
+  tab.addEventListener("keydown", (e) => {
+    const to = { ArrowRight: tabs.indexOf(tab) + 1, ArrowLeft: tabs.indexOf(tab) - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    choose(tabs[(to + tabs.length) % tabs.length], true);
+  });
+}
+choose(document.getElementById(sessionStorage.getItem("tab")) || tabs[0]);
+
 function show(s) {
+  shown = s;
   const box = s.virtualbox, off = box && box.state && box.state !== "running";
   const age = s.probe.at ? Math.round(s.now - s.probe.at) : null;
+  const control = s.control, doing = control && control.state === "running" ? control.action : null;
+  const up = box && box.since ? s.now - Date.parse(box.since + "Z") / 1000 : Infinity;
   let line, tone = "soft";
-  if (off) line = "The VM is off";
+  if (["start", "stop", "restart"].includes(doing)) { line = DOING[doing]; tone = "warn"; }
+  else if (off) line = "The VM is off";
+  else if (s.probe.error && up < 120) { line = "The VM is booting"; tone = "warn"; }
   else if (s.probe.error) { line = "No connection to the VM: " + s.probe.error; tone = "bad"; }
   else if (age == null) line = "Connecting to the VM";
   else if (age > OLD) { line = "Last reading " + duration(age) + " ago"; tone = "warn"; }
@@ -942,6 +1446,15 @@ function show(s) {
   draw("projects", r && r.projects, projects);
   draw("egress", r && { squid: r.squid, bypasses: r.bypasses }, egress);
   draw("intercom", r && { linked: r.linked, events: r.intercom }, intercom);
+
+  const u = r && r.updates, updating = Boolean(u && u.run && u.run.state === "running");
+  const busy = Boolean(doing) || updating;
+  if (!box || box.state !== "running" || busy) asking = null;
+  const inside = r && !old && r.projects ? r.projects.filter((p) => p.containers.length)
+    .map((p) => p.name + " (" + p.containers.map((c) => c.kind).join(", ") + ")") : null;
+  panel("power", { vm: s.vm, state: box && box.state, error: box && box.error, control, no: refused, busy, updating,
+    ask: asking, inside }, power);
+  draw("updates", r && { u, stale: Boolean(u) && s.now - (u.lists || 0) > OLD_LISTS, control, no: refused, busy }, updates);
   draw("versions", r && { deployed: r.deployed, installed: s.installed }, versions);
 }
 function say(line, tone) {
@@ -954,6 +1467,7 @@ function dim() {
 }
 
 async function poll() {
+  timer = null;     // none waits while this one asks
   let next = POLL;
   // A page nobody sees does not keep the probe running.
   if (!document.hidden) {
@@ -961,12 +1475,12 @@ async function poll() {
       const answer = await fetch("/api/status", { headers: { Authorization: "Bearer " + token } });
       if (answer.status === 401) {
         dim();
-        return say("Open the URL agentbox-web printed when it started; this one is not valid any more.", "bad");
+        return say("This page is not valid any more. Open the URL that agentbox-web printed last, or see what its terminal says.", "bad");
       }
       if (!answer.ok) throw new Error();
       const status = await answer.json();
       show(status);
-      if (!status.reading) next = 1000;
+      if (!status.reading || (status.control && status.control.state === "running")) next = 1000;
     } catch {
       dim();
       say("agentbox-web does not answer. Is it still running?", "bad");
@@ -975,10 +1489,27 @@ async function poll() {
   timer = setTimeout(poll, next);
 }
 let timer;
+// Look again at once, for what an action has just changed.
+function soon() {
+  if (timer) { clearTimeout(timer); timer = null; poll(); }
+}
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && timer) { clearTimeout(timer); timer = null; poll(); }
 });
-poll();
+// Also in a tab nobody sees yet: the code runs out.
+async function exchange() {
+  try {
+    const answer = await fetch("/api/open", { method: "POST", headers: { Authorization: "Code " + code } });
+    if (answer.status === 409) {
+      return say("The one-time code was used twice, so this start of agentbox-web is closed. Its terminal says why.", "bad");
+    }
+    if (!answer.ok) return say("The one-time code is not valid any more. Open the URL that agentbox-web printed.", "bad");
+    token = await answer.text();
+    sessionStorage.setItem("token", token);
+  } catch { return say("agentbox-web does not answer. Is it still running?", "bad"); }
+  poll();
+}
+if (code === null) poll(); else exchange();
 '''
 
 HEADERS = {
@@ -1000,24 +1531,68 @@ class Handler(BaseHTTPRequestHandler):
     }
 
     def do_GET(self):
-        # The exact name in the URL, or another site's name could be pointed
-        # at 127.0.0.1 and read the answers (DNS rebinding).
-        if self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]:
-            return self.answer(403, "text/plain", b"wrong host\n")
+        if not self.named():
+            return
         if self.path in self.files:
             return self.answer(200, *self.files[self.path])
+        if self.path == "/api/open" or self.path.removeprefix("/api/") in ACTIONS:
+            return self.refuse()
         if self.path != "/api/status":
             return self.answer(404, "text/plain", b"not found\n")
+        if self.allowed():
+            body = json.dumps(self.server.collector.status()).encode()
+            self.answer(200, "application/json", body)
+
+    def do_POST(self):
+        """An action. The path names it, and nothing else in the request counts.
+        Or the one-time code, for the token."""
+        if not self.named():
+            return
+        if self.path == "/api/open":
+            if self.own():
+                self.answer(*self.server.redeem(self.headers.get("Authorization", "")))
+            return
+        name = self.path.removeprefix("/api/")
+        if name not in ACTIONS or self.path != f"/api/{name}":
+            return self.refuse()
+        if not self.allowed() or not self.own():
+            return
+        try:
+            self.server.collector.controls.begin(name)
+        except Refused as err:
+            return self.answer(409, "text/plain; charset=utf-8", f"{err}\n".encode())
+        self.server.collector.look()
+        self.answer(202, "text/plain", b"started\n")
+
+    def own(self):
+        """From this page itself, and with no body."""
+        if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
+            self.answer(403, "text/plain", b"wrong origin\n")
+            return False
+        if self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers:
+            self.answer(400, "text/plain", b"no body expected\n")
+            return False
+        return True
+
+    def named(self):
+        # The exact name in the URL, or another site's name could be pointed
+        # at 127.0.0.1 and read the answers (DNS rebinding).
+        if self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_port}"]:
+            return True
+        self.answer(403, "text/plain", b"wrong host\n")
+        return False
+
+    def allowed(self):
         given = self.headers.get("Authorization", "").encode("utf-8", "replace")
-        if not hmac.compare_digest(given, f"Bearer {self.server.token}".encode()):
-            return self.answer(401, "text/plain", b"wrong token\n")
-        body = json.dumps(self.server.collector.status()).encode()
-        return self.answer(200, "application/json", body)
+        if hmac.compare_digest(given, f"Bearer {self.server.token}".encode()):
+            return True
+        self.answer(401, "text/plain", b"wrong token\n")
+        return False
 
     def refuse(self):
-        self.answer(405, "text/plain", b"read-only\n")
+        self.answer(405, "text/plain", b"not for this method\n")
 
-    do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = refuse
+    do_HEAD = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = refuse
 
     def answer(self, code, kind, body):
         self.send_response(code)
@@ -1039,6 +1614,48 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.collector = collector
         self.token = secrets.token_urlsafe(32)
+        self.lock = threading.Lock()
+        self.code = None            # the one-time code, once there is one
+        self.code_used = False
+        self.code_ends = -math.inf
+
+    def new_code(self):
+        with self.lock:
+            self.code, self.code_used = secrets.token_urlsafe(32), False
+            self.code_ends = time.monotonic() + CODE_TIMEOUT
+            return self.code
+
+    def redeem(self, given):
+        """The answer to a one-time code: the token, once. Other accounts here
+        can read the code in the process list. If one is faster, the browser
+        comes second, so a second use, however late, ends the first one's."""
+        with self.lock:
+            if not self.code or not hmac.compare_digest(given.encode("utf-8", "replace"),
+                                                        f"Code {self.code}".encode()):
+                return 401, "text/plain", b"wrong code\n"
+            if self.code_used:
+                self.shut("the one-time code for the browser was used twice")
+                return 409, "text/plain", b"used twice\n"
+            if time.monotonic() > self.code_ends:
+                return 401, "text/plain", b"too late\n"
+            self.code_used = True
+            return 200, "text/plain", self.token.encode()
+
+    def not_opened(self):
+        """The browser did not start, so nobody should have used the code."""
+        with self.lock:
+            if self.code_used and time.monotonic() <= self.code_ends:
+                self.shut("no browser opened, but the one-time code for it was used")
+            elif self.code and not self.code_used:
+                self.code = None
+                tell("no browser opened; open the URL above yourself")
+
+    def shut(self, why):
+        """Drop the token, for whoever has it. Called with the lock held."""
+        self.code = None
+        self.token = secrets.token_urlsafe(32)      # one that nobody gets
+        tell(f"{why}. Another account on this computer may have opened the page, so its URL "
+             "is not valid any more. End this with Ctrl-C and start again; --no-open uses no code")
 
     def handle_error(self, request, client_address):
         # A browser that hangs up is no error worth a traceback.
@@ -1050,8 +1667,32 @@ def die(message):
     sys.exit(f"agentbox-web: {message}")
 
 
+def tell(message):
+    print(f"agentbox-web: {message}", file=sys.stderr, flush=True)
+
+
+def open_browser(server):
+    """The page in the desktop's browser. Its command line shows in the process
+    list, to every account here, so it gets a one-time code, not the token."""
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return
+    url = f"http://127.0.0.1:{server.server_port}/#code={server.new_code()}"
+    try:
+        # In a session of its own, or Ctrl-C here would end the browser too.
+        opener = subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return server.not_opened()
+
+    def wait():     # it can last as long as the browser
+        if opener.wait() != 0:
+            server.not_opened()
+
+    threading.Thread(target=wait, daemon=True).start()
+
+
 def main():
-    if len(sys.argv) > 1:
+    if sys.argv[1:] not in ([], ["--no-open"]):
         print(__doc__.strip())
         sys.exit(0 if sys.argv[1] in ("-h", "--help") else 2)
     host = os.environ.get("AGENTBOX_HOST") or "sandbox-vm"
@@ -1076,10 +1717,10 @@ def main():
     signal.signal(signal.SIGINT, end)       # ignored by default when started with &
     signal.signal(signal.SIGTERM, end)
     signal.signal(signal.SIGHUP, end)
-    # Printed, not opened: a browser's command line shows in the process list.
-    print(f"agentbox-web: {vm} at http://127.0.0.1:{port}/#{server.token}  (Ctrl-C ends it)",
-          file=sys.stderr, flush=True)
+    tell(f"{vm} at http://127.0.0.1:{port}/#{server.token}  (Ctrl-C ends it)")
     try:
+        if not sys.argv[1:]:
+            open_browser(server)
         server.serve_forever()
     except KeyboardInterrupt:
         pass

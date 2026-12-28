@@ -3,8 +3,8 @@
 
     python3 dev/test-agentbox-web.py
 
-Runs the server in this process, with stand-ins for ssh, VBoxManage and
-ansible-galaxy on PATH. See dev/linting.md, "The dashboard".
+Runs the server in this process, with stand-ins for ssh, VBoxManage,
+ansible-galaxy and xdg-open on PATH. See dev/linting.md, "The dashboard".
 """
 import hashlib
 import http.client
@@ -12,6 +12,11 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -20,6 +25,16 @@ import time
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "agentbox-web")
 
 SSH = """#!/bin/sh
+for last; do :; done
+case $last in
+  *python3*) ;;
+  *) echo "$last" >>"$FAKE/actions.log"
+     case $last in
+       *boot_id) cat "$FAKE/boot"; exit ;;
+       *reboot) echo after >"$FAKE/boot"; exit 255 ;;
+     esac
+     cat "$FAKE/errors" >&2 2>/dev/null; exit "$(cat "$FAKE/code")" ;;
+esac
 echo "$$ $*" >>"$FAKE/ssh.log"
 cat >"$FAKE/ssh.stdin"
 cat "$FAKE/lines"
@@ -29,6 +44,11 @@ exec sleep 600
 VBOX = """#!/bin/sh
 case $1 in
   showvminfo) printf 'name="sandbox-vm"\\nmemory=4096\\ncpus=4\\nVMState="%s"\\nVMStateChangeTime="2026-12-21T21:33:02.000000000"\\n' "$(cat "$FAKE/state")" ;;
+  startvm|controlvm)
+    echo "$*" >>"$FAKE/actions.log"
+    [ -e "$FAKE/broken" ] && { echo "Progress 0%" >&2; echo "VBoxManage: error: no <b>memory</b>" >&2; echo "more" >&2; exit 1; }
+    [ -e "$FAKE/stuck" ] && exit 0
+    [ "$1" = startvm ] && echo running >"$FAKE/state" || echo poweroff >"$FAKE/state" ;;
   snapshot) printf 'SnapshotName="base"\\nSnapshotUUID="a"\\nSnapshotName-1="pre"\\nSnapshotUUID-1="b"\\nCurrentSnapshotUUID="b"\\n' ;;
 esac
 """
@@ -36,6 +56,13 @@ GALAXY = """#!/bin/sh
 # As the real one: it refuses a locale that is not UTF-8.
 case $LC_ALL in *UTF-8) ;; *) exit 1 ;; esac
 echo '{"/x": {"tutner.agent_sandbox": {"version": "0.18.0"}}}'
+"""
+
+OPENER = """#!/bin/sh
+echo "$*" >"$FAKE/opened.new"; mv "$FAKE/opened.new" "$FAKE/opened"
+[ -e "$FAKE/no-browser" ] && exit 3
+echo $$ >"$FAKE/browser.pid"
+exec sleep 600
 """
 
 READING = {
@@ -54,6 +81,11 @@ READING = {
     "intercom": [{"at": 3, "event": "sent", "sender": "alpha", "to": "x", "text": "one\ntwo\x07"}],
     "deployed": {"agentbox": "0.18.0"},
     "extra": "dropped",
+    "boot": "0b1c",
+    "updates": {"installer": True, "asked": True, "lists": 5, "extra": "dropped", "reboot": ["linux-image-amd64", 7],
+                "found": {"pending": [{"name": "su\u202edo<b>", "old": "1", "new": "2", "origin": "Debian:13/stable"}, 3],
+                          "others": [], "held": [{"name": "squid", "reason": "config"}]},
+                "run": {"state": "done", "installed": ["tzdata", None], "message": None}},
 }
 
 # IBM's files, as published in @ibm/plex-mono@2.5.0.
@@ -90,17 +122,29 @@ class Site:
         self.port = self.server.server_port
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def request(self, path, method="GET", token=None, host=None):
+    def request(self, path, method="GET", token=None, host=None, headers=()):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         connection.putrequest(method, path, skip_host=True)
         connection.putheader("Host", host or f"127.0.0.1:{self.port}")
         if token:
             connection.putheader("Authorization", f"Bearer {token}")
+        for name, value in headers:
+            connection.putheader(name, value)
         connection.endheaders()
         answer = connection.getresponse()
         body = answer.read()
         connection.close()
         return answer, body
+
+    def act(self, name, origin=None, headers=(), token=None):
+        own = f"http://127.0.0.1:{self.port}"
+        answer, body = self.request(f"/api/{name}", "POST", token=token or self.server.token,
+                                    headers=[("Origin", origin or own), *headers])
+        return answer.status, body.decode()
+
+    def ended(self):
+        until("the action to end", lambda: self.collector.controls.last["state"] != "running")
+        return self.collector.controls.last
 
     def status(self):
         answer, body = self.request("/api/status", token=self.server.token)
@@ -168,6 +212,273 @@ def test_http(site):
         assert unsafe not in site.web.SCRIPT, unsafe
 
 
+def actions(base):
+    try:
+        with open(f"{base}/actions.log", encoding="utf-8") as handle:
+            return handle.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def test_refused_actions(site):
+    """Nothing but the page itself, with the token, triggers an action."""
+    own = ("Origin", f"http://127.0.0.1:{site.port}")
+    for name in site.web.ACTIONS:
+        path = f"/api/{name}"
+        assert site.request(path, "POST", headers=[own])[0].status == 401
+        assert site.request(path, "POST", token="wrong", headers=[own])[0].status == 401
+        assert site.request(path, "POST", token=site.server.token, host="evil.example", headers=[own])[0].status == 403
+        assert site.request(path, "POST", token=site.server.token)[0].status == 403, "without an origin"
+        for origin in ("null", "http://evil.example", "http://127.0.0.1:1", f"http://localhost:{site.port}"):
+            assert site.act(name, origin)[0] == 403, origin
+        assert site.act(name, headers=[("Content-Length", "2")])[0] == 400
+        assert site.act(name, headers=[("Transfer-Encoding", "chunked")])[0] == 400
+        for method in ("GET", "PUT", "DELETE", "HEAD", "OPTIONS"):
+            assert site.request(path, method, token=site.server.token, headers=[own])[0].status == 405, method
+    for name in ("poweroff", "", "start/", "start?x", "../api/start", "status"):
+        assert site.act(name)[0] == 405, name
+    assert site.request("start", "POST", token=site.server.token, headers=[own])[0].status == 405
+    # The VM is off: only a start fits.
+    for name in ("stop", "restart", "check", "update"):
+        assert site.act(name) == (409, "the VM is poweroff\n"), name
+    assert not actions(site.base) and site.collector.controls.last is None
+
+
+def test_code(web, base):
+    """The one-time code gives the token once; a second use ends it."""
+    said = []
+    tell, web.tell = web.tell, said.append
+    site = Site(web, base)
+    own = ("Origin", f"http://127.0.0.1:{site.port}")
+
+    def redeem(code, *headers, method="POST", host=None):
+        answer, body = site.request("/api/open", method, host=host,
+                                    headers=[("Authorization", f"Code {code}"), *(headers or [own])])
+        return answer.status, body.decode()
+
+    token = site.server.token
+    for code in ("", "None", token):
+        assert redeem(code)[0] == 401, "without a code"
+    code = site.server.new_code()
+    assert code != token
+    for wrong in ("", "None", token, code[:-1], "w\xf6rng"):
+        assert redeem(wrong)[0] == 401, wrong
+    assert redeem(code, own, host="evil.example")[0] == 403
+    assert redeem(code, ("Origin", "http://evil.example"))[0] == 403
+    assert redeem(code, ("X-None", ""))[0] == 403, "without an origin"
+    assert redeem(code, own, ("Content-Length", "2"))[0] == 400
+    for method in ("GET", "PUT", "DELETE", "HEAD", "OPTIONS"):
+        assert redeem(code, method=method)[0] == 405, method
+    assert site.request("/api/status", token=code)[0].status == 401, "the code is no token"
+
+    assert redeem(code) == (200, token), "a refused request used the code up"
+    site.status()
+    site.server.code_ends = 0       # late or not, a second use counts
+    assert not said
+    assert redeem(code)[0] == 409
+    assert len(said) == 1 and "used twice" in said[0], said
+    assert site.request("/api/status", token=token)[0].status == 401
+    assert site.server.token not in said[0]
+    assert redeem(code)[0] == 401 and len(said) == 1
+
+    # Too late, and never used.
+    token = site.server.token
+    code = site.server.new_code()
+    site.server.code_ends = 0
+    assert redeem(code)[0] == 401 and site.server.token == token
+
+    # No browser: the code goes, and the token too if somebody had the code.
+    code = site.server.new_code()
+    site.server.not_opened()
+    assert redeem(code)[0] == 401 and site.server.token == token and len(said) == 2
+    code = site.server.new_code()
+    assert redeem(code)[0] == 200
+    site.server.not_opened()
+    assert site.server.token != token and len(said) == 3
+    # A browser that ends badly later on is none of this.
+    token = site.server.token
+    assert redeem(site.server.new_code())[0] == 200
+    site.server.code_ends = 0
+    site.server.not_opened()
+    assert site.server.token == token and len(said) == 3
+    site.close()
+    web.tell = tell
+
+
+def test_open(base):
+    """The script itself: what the browser gets, and when none is opened."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    bare = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    bare["AGENTBOX_WEB_PORT"] = str(port)
+    opened, log = f"{base}/opened", f"{base}/web.log"
+
+    def printed():
+        with open(log, encoding="utf-8") as handle:
+            return handle.read()
+
+    def start(*args, **env):
+        for name in ("opened", "browser.pid"):
+            if os.path.exists(f"{base}/{name}"):
+                os.unlink(f"{base}/{name}")
+        with open(log, "w", encoding="utf-8") as handle:
+            script = subprocess.Popen([sys.executable, SOURCE, *args], env={**bare, **env}, stderr=handle)
+        until("the URL", lambda: "Ctrl-C ends it" in printed())
+        return script, re.search(r"/#(\S+)", printed()).group(1)
+
+    def end(script):
+        script.send_signal(signal.SIGINT)
+        assert script.wait(10) == 0
+
+    for display in ("DISPLAY", "WAYLAND_DISPLAY"):
+        script, token = start(**{display: ":7"})
+        until("the browser", lambda: os.path.exists(f"{base}/browser.pid"))
+        with open(opened, encoding="utf-8") as handle:
+            url = handle.read().strip()
+        assert re.fullmatch(rf"http://127\.0\.0\.1:{port}/#code=[\w-]{{43}}", url), url
+        assert token not in url and url not in printed()
+        with open(f"{base}/browser.pid", encoding="utf-8") as handle:
+            pid = int(handle.read())
+        end(script)
+        assert alive(pid), "Ctrl-C ended the browser too"
+        os.kill(pid, signal.SIGTERM)
+
+    for args, env in ((("--no-open",), {"DISPLAY": ":7"}), ((), {}), ((), {"DISPLAY": ""})):
+        script, _ = start(*args, **env)
+        time.sleep(0.5)
+        end(script)
+        assert not os.path.exists(opened), (args, env)
+        assert printed().count("\n") == 1, printed()
+
+    put(base, "no-browser", "")
+    script, _ = start(DISPLAY=":7")
+    until("the hint", lambda: "no browser opened; open the URL" in printed())
+    end(script)
+    os.unlink(f"{base}/no-browser")
+
+    for args, code in ((["-h"], 0), (["--open"], 2), (["--no-open", "x"], 2)):
+        done = subprocess.run([sys.executable, SOURCE, *args], env=bare, stdout=subprocess.DEVNULL, timeout=10)
+        assert done.returncode == code, args
+
+
+def test_actions(web, base):
+    put(base, "state", "poweroff")
+    put(base, "boot", "before\n")
+    put(base, "code", "0")
+    site = Site(web, base)
+    controls = site.collector.controls
+
+    put(base, "broken", "")
+    assert site.act("start")[0] == 202
+    last = site.ended()
+    assert last["state"] == "failed" and last["message"] == "VBoxManage: error: no <b>memory</b>", last
+    os.unlink(f"{base}/broken")
+
+    assert site.act("start")[0] == 202
+    assert site.ended()["state"] == "done"
+    assert site.act("start") == (409, "the VM is running\n")
+    until("a reading", lambda: site.status()["reading"])
+
+    assert site.act("restart")[0] == 202
+    assert site.ended()["state"] == "done", controls.last
+    assert site.act("check")[0] == 202
+    assert site.ended()["state"] == "done"
+
+    put(base, "errors", "Hit: x\nE: Could not resolve 'deb.debian.org'\nlast\n")
+    put(base, "code", "100")
+    assert site.act("check")[0] == 202
+    assert site.ended()["message"] == "E: Could not resolve 'deb.debian.org'"
+    put(base, "code", "255")
+    assert site.act("update")[0] == 202
+    assert "goes on without it" in site.ended()["message"]
+    assert site.status()["control"]["state"] == "failed"
+
+    # While an update runs on the VM, nothing else.
+    reading = json.loads(json.dumps(READING))
+    reading["updates"]["run"]["state"] = "running"
+    put(base, "lines", json.dumps(reading) + "\n")
+    site.collector.drop()
+    until("the update", lambda: (r := site.status()["reading"]) and r["updates"]["run"]["state"] == "running")
+    for name in ("stop", "restart", "check", "update"):
+        assert site.act(name) == (409, "an update is running on the VM\n"), name
+    put(base, "lines", json.dumps(READING) + "\n")
+    site.collector.drop()
+    until("its end", lambda: (r := site.status()["reading"]) and r["updates"]["run"]["state"] == "done")
+
+    # A guest that does not shut down, and a second action meanwhile.
+    put(base, "stuck", "")
+    web.STOP_TIMEOUT = 1.5
+    assert site.act("stop")[0] == 202
+    assert site.act("restart") == (409, "another action is running\n")
+    last = site.ended()
+    assert last["state"] == "failed" and last["hint"] == "VBoxManage controlvm sandbox-vm poweroff", last
+    os.unlink(f"{base}/stuck")
+    assert site.act("stop")[0] == 202
+    assert site.ended()["state"] == "done"
+    assert until("off", lambda: site.status()["virtualbox"]["state"] == "poweroff")
+
+    done = actions(base)
+    assert done[:3] == ["startvm sandbox-vm --type headless"] * 2 + [web.REMOTE["boot"]], done
+    assert set(done) <= {*web.REMOTE.values(), "startvm sandbox-vm --type headless",
+                         "controlvm sandbox-vm acpipowerbutton"}, done
+    site.close()
+
+
+def test_script(web, base):
+    """The page's script parses. Only where Node is installed."""
+    if not shutil.which("node"):
+        print("no node: the page's script is not checked")
+        return
+    put(base, "app.js", web.SCRIPT)
+    subprocess.run(["node", "--check", f"{base}/app.js"], check=True)
+
+
+def test_updates(web):
+    """What the probe makes of apt's and unattended-upgrade's output."""
+    probe = {"__name__": "probe"}
+    exec(compile(web.PROBE, "probe", "exec"), probe)   # pylint: disable=exec-used
+    out = """Reading package lists...
+The following packages have been kept back:
+  podman
+  crun
+The following packages will be upgraded:
+  sudo tzdata
+Inst sudo [1.9-3+deb13u5] (1.9-3+deb13u9 Debian:13.8/stable, Debian-Security:13/stable-security [amd64]) []
+Inst linux-image-6.12-amd64 (6.12-1 Debian-Security:13/stable-security [amd64])
+Inst tzdata [2026a] (2026f Debian:13-updates/stable-updates [all])
+Inst curl [8.14] (8.23 Debian Backports:13/stable-backports [amd64])
+Inst tool [1] (2 vendor.example:1/any [amd64])
+Conf sudo (1.9-3+deb13u9 Debian:13.8/stable [amd64])
+"""
+    ours, others, kept = probe["pending"](out, True)
+    assert [u["name"] for u in ours] == ["sudo", "linux-image-6.12-amd64", "tzdata"], ours
+    assert ours[0]["old"] == "1.9-3+deb13u5" and ours[0]["new"] == "1.9-3+deb13u9" and ours[1]["old"] is None
+    assert [u["name"] for u in others] == ["curl", "tool"] and kept == ["podman", "crun"]
+    ours, others, _ = probe["pending"](out, False)
+    assert "tzdata" in [u["name"] for u in others], "stable-updates without the role's line"
+    log = ("Starting unattended upgrades script\nPackage old has conffile prompt and needs to be upgraded manually\n"
+           "Starting unattended upgrades script\nPackage squid has conffile prompt and needs to be upgraded manually\n")
+    assert probe["asks"](log) == ["squid"] and probe["asks"]("") == []
+    begin, run = "agentbox-web: update begins\n", probe["update_run"]
+    assert run("", False) is None and run("", True)["state"] == "running"
+    ended = begin + "Packages that will be upgraded: sudo tzdata\nagentbox-web: update ends 0\n"
+    assert run(ended, False) == {"state": "done", "installed": ["sudo", "tzdata"]}
+    assert run(ended + begin, True) == {"state": "running", "installed": []}
+    assert run(ended + begin, False)["state"] == "interrupted"
+    failed = run(begin + "E: Failed to fetch x\nW: old\nagentbox-web: update ends 100\n", False)
+    assert failed["state"] == "failed" and failed["message"] == "E: Failed to fetch x", failed
+
+
+    held = ("Package squid has conffile prompt and needs to be upgraded manually\n"
+            "failed to read deb file /x/mirrors_debian.list (E:Invalid archive signature)\n")
+    ran = begin + held + "Packages that will be upgraded: sudo\nAll upgrades installed\nagentbox-web: update ends 1\n"
+    assert run(ran, False) == {"state": "held", "installed": ["sudo"]}, run(ran, False)
+    assert run(begin + held + "No packages found\nagentbox-web: update ends 0\n", False)["state"] == "held"
+    ran = begin + held + "dpkg: error processing sudo\nagentbox-web: update ends 1\n"
+    assert run(ran, False)["message"] == "dpkg: error processing sudo"
+
+
 def test_off(site):
     status = until("VirtualBox", lambda: (s := site.status())["virtualbox"] and s)
     assert status["virtualbox"]["state"] == "poweroff"
@@ -193,6 +504,10 @@ def test_reading(site):
     assert reading["squid"]["recent"][0]["host"] == "<script>alert(1)</script>"
     assert reading["squid"]["hosts"][0]["host"] == "evil[31m.example"
     assert reading["intercom"][0]["text"] == "one\ntwo"
+    updates = reading["updates"]
+    assert updates["found"]["pending"][0]["name"] == "sudo<b>" and updates["reboot"] == ["linux-image-amd64"]
+    assert updates["found"]["held"] == [{"name": "squid", "reason": "config"}] and "extra" not in updates
+    assert updates["run"]["installed"] == ["tzdata"]
     assert "extra" not in reading and "secret prompt" not in json.dumps(status)
 
     calls = site.calls()
@@ -254,7 +569,11 @@ def test_check(web):
             for name in entry:
                 json.dumps(web.check({**raw, key: {**entry, name: value} if key == "squid"
                                       else [{**entry, name: value}]}), allow_nan=False)
+    for key in READING["updates"]:
+        for value in junk:
+            json.dumps(web.check({**READING, "updates": {**READING["updates"], key: value}}), allow_nan=False)
     empty = web.check({})
+    assert empty["updates"] is None
     assert empty["projects"] is None and empty["squid"] is None and empty["bypasses"] is None
 
 
@@ -289,7 +608,8 @@ def main():
     web.INTERVAL, web.RETRY = 0.1, 0.2
     with tempfile.TemporaryDirectory() as base:
         os.mkdir(f"{base}/bin")
-        for name, content in (("ssh", SSH), ("VBoxManage", VBOX), ("ansible-galaxy", GALAXY)):
+        for name, content in (("ssh", SSH), ("VBoxManage", VBOX), ("ansible-galaxy", GALAXY),
+                              ("xdg-open", OPENER)):
             put(base, f"bin/{name}", content, 0o755)
         os.environ["PATH"] = f"{base}/bin:{os.environ['PATH']}"
         os.environ["FAKE"] = base
@@ -298,12 +618,19 @@ def main():
 
         test_check(web)
         test_probe(web, base)
+        test_updates(web)
+        test_script(web, base)
         site = Site(web, base)
         test_http(site)
         test_off(site)
+        test_refused_actions(site)
+        test_code(web, base)
+        test_open(base)
         test_reading(site)
         test_idle(site)
         test_bad_lines(web, base)
+        put(base, "lines", json.dumps(READING) + "\n")
+        test_actions(web, base)
     print("ok")
 
 

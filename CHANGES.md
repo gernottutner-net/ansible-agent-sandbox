@@ -9,20 +9,30 @@ level.
 
 #### Added
 
+- `agentbox-web` opens its page in your browser; `--no-open` only prints the URL, as before, and so does a start without a desktop. The browser gets a one-time code instead of the token, since its command line shows in the process list. README, "The dashboard"; `docs/design.md`, "What it keeps out". **Action needed on an existing install:** as for the second tab, below.
+- The dashboard `agentbox-web` has a second tab, "Manage & Control", issue #60: start, stop and restart the VM, see which of Debian's updates are pending or held back and whether a reboot is due, and install them. The page as it was is the tab "Monitor". README, "The dashboard"; `docs/design.md`, "The actions". **Action needed on an existing install:** `update_check -e install_scripts=true` for the new `agentbox-web`.
+- README, "The dashboard": a screenshot of the new tab, `docs/images/dashboard-manage.png`; the one of "Monitor" is new. The data in both is made up.
+- README, "Keeping the VM up to date": what to do about a package that is held back, such as Squid.
 - The role `vm_updates`, in the playbook `sandbox`, tag `updates`, issue #59: the VM installs Debian's updates daily with `unattended-upgrades`, and never reboots on its own. Until now this came with Debian's cloud image, and nothing checked it. `-e vm_updates_now=true` installs the pending updates during the run, also on battery, when Debian skips the daily one, and reports whether a reboot is due. `vm_updates_enabled: false` turns the daily updates off, also where the image had enabled them. README, "Keeping the VM up to date", new; Besides the updates `unattended-upgrades` takes by default, stable and its security updates, the role adds those of stable-updates, which Debian leaves out there but enables for `apt`. `docs/design.md`, "`vm_updates`: Debian's updates on the VM". **Action needed on an existing install:** run `sandbox` without `--tags`, until then `update_check` names the role as never stamped; `update_check -e install_scripts=true` for the `agentbox-update` below.
 - `agentbox-update` has plain words for what the role `vm_updates` changes.
 - `docs/design.md`, "`agentbox`: image, managed settings and launcher": a diagram, `docs/images/agentbox.svg`, of what the role makes from the inventory and where a session uses it; its layout in `dev/diagrams.md`.
 
 #### Changed
 
+- The dashboard takes a new URL pasted into a tab that is already open on it. Before, only a reload did.
 - `docs/images/sandbox.svg` and `docs/images/architecture.svg` show the role `vm_updates`; it has a colour of its own in `dev/diagrams.md`.
 - `docs/design.md`, "Possible features": "Updates of the VM and its images" is now "Updates of the images", with what was decided for them.
 - `docs/design.md`, "`agentbox`: image, managed settings and launcher", rewritten to be easier to follow: the role's jobs, the image and the managed settings as tables, the four settings files, the steps in order, the traps. New in it: the managed `CLAUDE.md` and the git ignore file, which it did not mention. README, "What you get", links to it.
 
 #### Decisions
 
+- The dashboard is no longer read-only: a fixed list of actions without parameters. `docs/design.md`, "Decisions" 36, which replaces a part of 28.
 - The VM's updates are a role of their own, with Debian's own list of updates plus stable-updates, and no automatic reboot: `docs/design.md`, "Decisions" 35.
 - The images will be named by the role `agentbox`, and `sandbox_image_tag` becomes optional; not built yet. `docs/design.md`, "Updates of the images".
+
+#### Notes
+
+- `agentbox-web` opening the browser was tried with Firefox, running and not running yet. `docs/design.md`, "What was tested".
 
 ### 2026-12-26
 

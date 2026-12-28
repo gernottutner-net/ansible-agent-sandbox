@@ -430,7 +430,20 @@ each as `agentbox --list` and `podman stats` do, and a message between the
 linked sessions; a refused `curl` to `example.com` and a connection past
 Squid show in the egress panel; the URL without its token shows no data;
 after `Ctrl-C`, `pgrep -f '^python3 -I -$'` on the VM finds nothing; with
-the VM off, the page says so.
+the VM off, the page says so. On a desktop, it opens the page in the browser
+by itself, once with the browser running and once without; with `--no-open` it
+opens nothing. In the tab "Manage & Control":
+
+- *Stop*, *Start* and *Restart*, beside `VBoxManage showvminfo` and the guest's
+  `/proc/sys/kernel/random/boot_id`; after *Start*, `Ctrl-C` in the terminal of
+  `agentbox-web` leaves the VM running.
+- With a package downgraded, it shows as pending; *Install* installs it, and
+  nothing is pending then. `agentbox-web` ended in the middle of an update: the
+  update finishes, and the next start shows its result. *Stop* is refused
+  meanwhile.
+- A package whose update brings another version of a configuration file changed
+  on the VM shows as held back after *Install*, and its file is as before.
+- A reboot that is due shows, and is gone after *Restart*.
 
 ### A smaller run
 
@@ -3197,6 +3210,18 @@ that ran earlier counts only if nothing it tests has changed since.
     new, as [The steps](#the-steps) say: its summary names the VM's daily
     updates.
   - The role's own checks, as [The steps](#the-steps) say.
+- [The dashboard's](../README.md#the-dashboard) tab "Manage & Control", new
+  after `v0.25.0`. Tried on 2026-12-27 on a new VM, from the uncommitted tree
+  ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run:
+  the dashboard's checks, as [The steps](#the-steps) say, with the installed
+  `agentbox-web`.
+- `agentbox-web` [opening the browser](design.md#what-it-keeps-out), new after
+  `v0.25.0`. Tested on 2026-12-27 from the working tree, with the real
+  `xdg-open` and Firefox, and the one-time code in Chromium
+  ([docs/design.md, "What was tested"](design.md#what-was-tested-8)). To run,
+  with the installed `agentbox-web`: as [The steps](#the-steps) say; the URL in the browser's command line
+  (`ps -eo args`) holds `#code=`, and opening it a second time closes the page
+  and says so in the terminal.
 
 ## Not covered yet
 
