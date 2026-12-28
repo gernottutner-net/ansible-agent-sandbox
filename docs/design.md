@@ -246,7 +246,7 @@ A run, in order:
    up. Checks the inventory's values before it changes anything, and the
    finished image at the end.
 6. **Writes the stamp**, for the roles this run applied.
-   [`update_check`](../README.md#what-an-update-needs) reads it. A run that
+   [`update_check`](../README.md#update-check) reads it. A run that
    fails on the way does not get here, so the stamp stays as it was.
 
 The order matters: `egress_proxy` writes its rule for the uid of the
@@ -4031,7 +4031,7 @@ decision that is revised keeps its number and says so.
     [One run policy](#the-launcher-contract)).
 23. **An update is reported, not applied, beyond what the roles own**
     (`update_check`, README,
-    [What an update needs](../README.md#what-an-update-needs)). The roles
+    [Update Check](../README.md#update-check)). The roles
     already bring a new release to the VM on the next `sandbox` run; what
     no run changes is the user's inventory and the scripts copied from
     `examples/`. The playbook says what an update means for those, and

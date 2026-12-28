@@ -44,7 +44,7 @@ on: a Debian 13 guest under VirtualBox 7.0, on an Ubuntu 22.04 host.
 - [Install](#install)
 - [Updating the collection](#updating-the-collection)
   - [With one command](#with-one-command)
-  - [What an update needs](#what-an-update-needs)
+  - [Update Check](#update-check)
 - [Configure](#configure)
   - [Your own values in a file of their own](#your-own-values-in-a-file-of-their-own)
   - [Moving from one file to two](#moving-from-one-file-to-two)
@@ -119,7 +119,7 @@ options.
 | [`sandbox`](docs/design.md#the-playbook-sandbox) | Applies the roles `vm_updates`, `podman`, `egress_proxy` and `agentbox` to the running VM, and checks the result | After `provision`, after a change to your policy, and for an update |
 | [`git_token`](#repository-tokens) | Writes the repository tokens of one project to the VM, or removes them | When a project needs its tokens |
 | [`snapshot`](#snapshots-and-teardown) | Lists, takes, restores or deletes snapshots of the VM | Before something risky, and to go back |
-| [`update_check`](#what-an-update-needs) | Reports what a new release needs. Changes nothing, unless you ask it to install the controller scripts | After installing a new release |
+| [`update_check`](#update-check) | Reports what a new release needs. Changes nothing, unless you ask it to install the controller scripts | After installing a new release |
 | [`destroy`](docs/virtualbox.md#destroying-a-vm) | Deletes the VM with its disks and snapshots | To remove the VM, or before rebuilding it |
 
 ## Requirements
@@ -203,7 +203,7 @@ one command, for a working directory with the policy in two files.
    ```
 
 4. Ask what the update needs, on the VM and on the controller
-   ([below](#what-an-update-needs)), and change your files where it says.
+   ([below](#update-check)), and change your files where it says.
    The VM must be running: `update_check` reads over SSH which release
    last applied it, and of a VM that is off it reports only that it is not
    reachable. Start it as
@@ -345,7 +345,7 @@ VM has this release already, the script says so and ends without the question.
   yourself what you changed in `50-mine.yml` for the update, such as a tag.
   A second run, after a stop, points to what the first one printed.
 
-### What an update needs
+### Update Check
 
 Everything the roles put on the VM reaches it with the next `sandbox` run:
 the launcher, the managed settings, new packages. What no playbook run
@@ -435,7 +435,7 @@ get the three scripts for the controller.
 
 By hand, copy the contents of `examples/` from this repository instead,
 without the three scripts, `agentbox-remote`, `agentbox-update` and
-`agentbox-web`, which belong [on your `PATH`](#what-an-update-needs). Either
+`agentbox-web`, which belong [on your `PATH`](#update-check). Either
 way, it is the whole working directory, no playbooks of your own needed. What
 is in it:
 
@@ -1076,7 +1076,7 @@ over SSH, so a session is one command on the controller. Install it into
 `~/.local/bin`, or the directory `agent_sandbox_bin_dir` names, with
 `ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`;
 the same command replaces it after an update
-([What an update needs](#what-an-update-needs)). Or copy it into a
+([Update Check](#update-check)). Or copy it into a
 directory on your `PATH` yourself. Then:
 
 ```bash

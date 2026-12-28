@@ -16,6 +16,7 @@ level.
 
 #### Changed
 
+- README: the section "What an update needs" is now "Update Check"; the links to it follow, in `docs/design.md` and in a comment of `examples/group_vars/agent_sandbox/00-example.yml` too. Older entries here name the old heading.
 - The licence is GPL-3.0-or-later, no longer MIT: `LICENSE`, `galaxy.yml` and README, "Licence". The releases up to `v0.26.0` stay under MIT. The font in `examples/agentbox-web` stays under the SIL Open Font License.
 - The three controller scripts in `examples/`, the launcher, the peer broker and `vm-addresses.py` name their copyright and licence at the top; nothing they do changes. In `examples/agentbox-web`, a comment also names the current path of its tests.
 - README, "Repository tokens", names git-credential-pass-agent as one credential helper that fits, for tokens kept in `pass`.
