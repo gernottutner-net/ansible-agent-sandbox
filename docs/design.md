@@ -2691,6 +2691,10 @@ Opening the browser, on 2026-12-27:
   session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address
   for all.
+- **An old path in a comment** in `examples/agentbox-web`: its tests are now
+  `dev/tests/test-agentbox-web.py`. To be corrected with the script's next
+  change, since `update_check` would report the script as changed for the
+  comment alone.
 
 ---
 

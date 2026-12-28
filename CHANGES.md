@@ -14,6 +14,7 @@ level.
 
 #### Changed
 
+- `docs/design.md`, the dashboard's "What is open": an old path in a comment in `examples/agentbox-web`, to be corrected with the script's next change.
 - `.ansible-lint` leaves out `local/`, local files that it read although git ignores them.
 - The tests that need no VM moved from `dev/` to `dev/tests/`, under the same names; `dev/linting.md` has the commands.
 - `docs/release-tests.md` is now `dev/release-tests.md`, and holds only how to run the release tests, what the next release owes and what is not covered yet. The runs so far moved, unchanged but for their links, to `dev/release-test-runs.md`, new. Older entries here name the old file.
