@@ -27,6 +27,8 @@ A release is tested on a new VM, from the release's commit, and with the
 public docs alone: what a run needs and the docs do not say is a finding,
 not a workaround. Every step is a command from the README or from
 `docs/virtualbox.md`, run word for word; they are not repeated here.
+Scripts for most of it are in
+[dev/release-test](release-test/README.md).
 
 ### Before
 
@@ -337,7 +339,10 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-Nothing at the moment.
+- The scripts in [dev/release-test](release-test/README.md): rewritten from
+  the ones that ran the earlier release tests, and in this form not yet run on
+  a VM. The next run is their first; compare what they print with the
+  [record](release-test-runs.md) of the last one.
 
 ## Not covered yet
 

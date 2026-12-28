@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `dev/release-test/`: the scripts that run most of the release tests on a VirtualBox host, until now only on the maintainer's computer, rewritten to be readable. What differs per release and per machine is in a file git does not see. In this form they have not run on a VM yet: `dev/release-tests.md`, "To test before the next release".
 - `dev/check-toc.py`: checks the links between the doc files, and their tables of contents; `dev/linting.md`, "Links and tables of contents", new.
 
 #### Changed

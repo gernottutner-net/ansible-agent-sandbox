@@ -183,5 +183,5 @@ and that each heading of level 2 or 3 is in its file's table of contents:
 python3 dev/check-toc.py
 ```
 
-It ends with `0 problems`. It reads `README.md`, `docs/*.md` and `dev/*.md`,
-needs only Python 3, and follows no link to the web.
+It ends with `0 problems`. It reads `README.md`, `docs/*.md` and every
+`.md` file under `dev/`, needs only Python 3, and follows no link to the web.

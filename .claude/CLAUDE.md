@@ -10,6 +10,7 @@
 - docs/virtualbox.md
 - dev/release-tests.md
 - dev/release-test-runs.md
+- dev/release-test/README.md
 - dev/releasing.md
 - dev/diagrams.md
 - dev/linting.md

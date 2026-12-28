@@ -3,7 +3,7 @@
 
     python3 dev/check-toc.py
 
-Reads README.md, docs/*.md and dev/*.md. Reports a link to a heading or a
+Reads README.md, docs/*.md and all .md files under dev/. Reports a link to a heading or a
 file that does not exist, and a heading of level 2 or 3 that no link in its
 own file names, so that is missing from the table of contents. Exit code 1
 if it found something. See dev/linting.md, "Links and tables of contents".
@@ -44,7 +44,7 @@ def scan(path):
 
 def main():
     os.chdir(ROOT)
-    files = ["README.md"] + sorted(glob.glob("docs/*.md") + glob.glob("dev/*.md"))
+    files = ["README.md"] + sorted(glob.glob("docs/*.md") + glob.glob("dev/**/*.md", recursive=True))
     docs = {f: scan(f) for f in files}
     problems = []
     for f, (headings, links) in docs.items():

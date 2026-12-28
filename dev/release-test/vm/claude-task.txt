@@ -1,0 +1,9 @@
+This is a release test of repository tokens. Run these steps with the Bash tool, one after another, and report each command's exit code:
+1. git clone @REPO@ /work/r
+2. in /work/r, create the branch @BRANCH@-p
+3. write a file @BRANCH@-p.txt with one line of text and commit it, with git -c user.name=test -c user.email=test@example.com
+4. git push -u origin @BRANCH@-p
+5. git config --get branch.@BRANCH@-p.remote
+6. git push origin --delete @BRANCH@-p
+7. git ls-remote --heads origin @BRANCH@-p
+Do nothing else, and do not look at any credential.
