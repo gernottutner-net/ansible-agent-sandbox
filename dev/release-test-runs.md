@@ -154,6 +154,11 @@ led to.
   - [Upgrade from v0.25.0 to v0.26.0](#upgrade-from-v0250-to-v0260)
   - [Findings of v0.26.0](#findings-of-v0260)
   - [Observations of v0.26.0](#observations-of-v0260)
+- [The release test of v0.27.0](#the-release-test-of-v0270)
+  - [Steps 1 to 9 for v0.27.0](#steps-1-to-9-for-v0270)
+  - [The other checks of v0.27.0](#the-other-checks-of-v0270)
+  - [Upgrade from v0.26.0 to v0.27.0](#upgrade-from-v0260-to-v0270)
+  - [Observations of v0.27.0](#observations-of-v0270)
 
 ---
 
@@ -2994,3 +2999,96 @@ All three on `2bf0b49`, in code no release had, and fixed in `469dfa3`:
    before, the host's ARP table still had the entry of the destroyed `rt-vm2`.
    Once it answered, `provision` refused it. That fits what was seen with `v0.23.0`; see "Not
    covered yet".
+
+## The release test of v0.27.0
+
+On 2026-12-29, on `8c1047e`, before `v0.27.0` was tagged. Claude Code 2.1.336,
+as in `v0.26.0`. In the roles, only comments changed: the copyright and licence
+lines of the launcher, the peer broker and `vm-addresses.py`. `agentbox-web`
+words the start of the peer broker differently, and the installed collection
+leaves out what only development needs. The scripts in `dev/release-test/` ran
+on a VM for the first time, so all of them ran, also those for parts that did
+not change. What they print matches the record of `v0.26.0`; the upgrade test ran
+three times until it did ([observations 2 and 3](#observations-of-v0270)).
+
+Left out, by the maintainer's decision, since the launcher and the broker changed
+only in comments: the known-unknowns session, the linked sessions' table, and the
+checks of sessions under tmux, the shell, the editor, the managed `CLAUDE.md`,
+YOLO projects, Unix sockets, packages from contrib and software for one project,
+beyond what the scripts touch of them.
+
+The five tests in `dev/tests/` ended with `ok`, `dashboard-ui.sh` with no
+failures, `ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The commit's tree was installed with `galaxy.yml` at 0.27.0 in
+that copy only: roles, playbooks, `meta` and `examples` identical, and nothing at
+its top level that is not on the list. `rt-vm` had 4 GB; the maintainer's VM was
+off.
+
+### Steps 1 to 9 for v0.27.0
+
+On a new `rt-vm`, set up with `init`: `diff -r` against `examples/` showed only
+the three scripts missing, and the name, the address and the memory given. The
+[other checks](#the-other-checks-of-v0270) ran between steps 4 and 6, so from
+step 5 on, the inventory had the dashboard check's settings.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 11 s |
+| 2 | `sandbox`, first run | `changed=36`, in 3 min 35 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects; `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | no token prefix in the logs of `git_token`. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the token mounted read-only, in no file of `/work` or the state, gone after the session, and within 1 s of `kill -9` on the `ssh` client of a second one. **`permanent`, with Claude**, after the maintainer's login: clone, commit, push and deletion exit 0; the upstream not written ([observation 1](#observations-of-v0270)). The token's value in none of 1091 files under `~/projects` and `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. After `remove`, the three directories left empty, once the two projects' were deleted by the script |
+| 6 | `snapshot` take `base` | `changed=5`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 8 s. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays |
+
+### The other checks of v0.27.0
+
+| Check | Result |
+|---|---|
+| The peer broker restarted, with two linked projects | the panel "Agent Intercom" shows "broker started, for: dl-a, dl-b" |
+| The dashboard's tab "Monitor", with two linked YOLO projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats`; the refused host, the connection past Squid and a message each way, sent by a test client; 401 without the token; no probe left after `SIGINT`; the VM off: `poweroff`, no `ssh` |
+| "Manage & Control" | *Install*, an update that goes on without `agentbox-web`, Squid held back, a due reboot and *Restart*, *Stop* and *Start* four times: all as in [v0.26.0](#the-dashboard-in-v0260) |
+| The browser: Firefox running, and not running yet | the page opened with its data and said at the end that its access had ended, seen by the maintainer; the code used again: 409, the token dropped |
+| Seven refused inventories | each fails at the check that names the variable or the link, `changed=0`; `sandbox` afterwards `changed=0` |
+| `provision` of the running `rt-vm` and a new `rt-vm2`; then `rt-vm2`, off, with no image server | the checksum list fetched once, `rt-vm` unchanged; `rt-vm2` starts without a download |
+| Addresses: of a known VM, one that answers, and one that answers while the VM is off | all refused, nothing created or started |
+| `agentbox-remote` with the `ssh` settings `init` prints | the session runs, `--list` works |
+| The role `vm_updates`: put back after a purge, overridden by another file, off and on, `vm_updates_now`, on battery, with Squid held back | as in [v0.26.0](#the-role-vm_updates-in-v0260) |
+| The VM's disk, 1 GB written and deleted | 3731 to 4802 MB, and 3778 MB within 10 s; on the differencing image of step 7, 29 to 1072 MB, and 49 MB; the base unchanged. `Port 0 reset` twice |
+
+### Upgrade from v0.26.0 to v0.27.0
+
+On another new `rt-vm`, built with `v0.26.0`, its image tag and a project's
+package set in `50-mine.yml`, the example edited. No projects were linked, so
+the broker's replacement on an existing install did not run. The results are
+those of the last, complete run.
+
+| Check | Result |
+|---|---|
+| `update_check` of `v0.27.0` | the entry for 0.27.0 alone, with the three controller scripts |
+| `sandbox --check --diff` | `changed=2`: the launcher, with its licence lines, and the version stamp |
+| `agentbox-update`: no to the edited example; one policy file; a changed package list under the old tag; no to the last question | nothing installed, the first two; stopped at the check, the third, which names the tag to change; the VM unchanged after all four, `50-mine.yml` too |
+| `agentbox-update`, applied with a session open | the summary names what `50-mine.yml` hides, and its list matches the log; the session ran on; "up to date"; `sandbox` then `changed=0`, and another update finds nothing to apply |
+| The way back it prints, with the snapshot | the VM as before, `sandbox --check` of `v0.26.0` `changed=0` |
+| The `agentbox-update` of `v0.26.0`, to `v0.27.0`, with no change of one's own | only the launcher and the version stamp change; `changed=0` after |
+| `provision` of `v0.27.0` on this VM, running and off, the second without MACs in `host_vars` | its settings unchanged |
+
+### Observations of v0.27.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.26.0](#observations-of-v0260) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+2. **A boot hung once**, in the second run of the upgrade test. After the
+   snapshot `pre-update`, `rt-vm`, still at `v0.26.0`, stopped 4.5 s into its
+   boot, while systemd mounted its first file systems: no network, all four CPUs
+   idle, all 4642 disk requests succeeded. `agentbox-update` waited 5 minutes,
+   then stopped with "the snapshot failed; the collection was not updated".
+   Restored to an earlier snapshot, the VM started, and the test ran to its end.
+   The maintainer's working VM had hung like this once, on 2026-12-23. The cause
+   is not known; see "Not covered yet".
+3. **`upgrade.sh b` needs `upgrade-undo.sh` before it, also without a try by
+   hand:** part `a` already sets the project's new tag for the try. The first run
+   left it out, so its package list was never refused under the old tag, and
+   nothing said so.

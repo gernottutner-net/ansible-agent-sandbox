@@ -339,13 +339,7 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-- The scripts in [dev/release-test](release-test/README.md): rewritten from
-  the ones that ran the earlier release tests, and in this form not yet run on
-  a VM. The next run is their first; compare what they print with the
-  [record](release-test-runs.md) of the last one.
-- The dashboard with linked projects, on a VM: after a restart of the peer
-  broker, the panel "Agent Intercom" shows "broker started, for:" and the
-  linked projects. So far tested with stand-ins only.
+Nothing at the moment.
 
 ## Not covered yet
 
@@ -423,6 +417,10 @@ that ran earlier counts only if nothing it tests has changed since.
   (issue #19);
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
+- Why a VM's boot can hang after 4 to 5 s, with idle CPUs, no network and every
+  disk request done: seen twice, on the maintainer's working VM on 2026-12-23
+  and in the [release test of v0.27.0](release-test-runs.md#observations-of-v0270) 2.
+  Powered off and started again, both came up.
 - `provision` starting a VM right after another machine took over its
   address: the ping can go unanswered then, and the VM is started. Seen in the
   release tests of [v0.23.0](release-test-runs.md#observations-of-v0230) 1 and
@@ -432,7 +430,8 @@ that ran earlier counts only if nothing it tests has changed since.
   inventory: every inventory tested so far set them all. A VM without a
   stamp and an upgrade with a role change were tested in the
   [release test of v0.7.0](release-test-runs.md#upgrade-from-v060).
-- Linked sessions: a broker restart with sessions open, and logins other
+- Linked sessions: a broker restart with sessions open, also by a `sandbox`
+  run that replaces the broker on an existing install, and logins other
   than Pro, which probably need `channelsEnabled: true`
   ([docs/design.md, "What is open"](../docs/design.md#what-is-open)).
 - Which status line shows when a project's settings set one beside the
@@ -463,8 +462,9 @@ that ran earlier counts only if nothing it tests has changed since.
   [`v0.22.0`](release-test-runs.md#observations-of-v0220),
   [`v0.23.0`](release-test-runs.md#observations-of-v0230),
   [`v0.24.0`](release-test-runs.md#observations-of-v0240),
-  [`v0.25.0`](release-test-runs.md#observations-of-v0250) and
-  [`v0.26.0`](release-test-runs.md#observations-of-v0260):
+  [`v0.25.0`](release-test-runs.md#observations-of-v0250),
+  [`v0.26.0`](release-test-runs.md#observations-of-v0260) and
+  [`v0.27.0`](release-test-runs.md#observations-of-v0270):
   [observation 1](release-test-runs.md#observations) and [finding 1](release-test-runs.md#what-it-found) of
   `v0.4.0`, [finding 1](release-test-runs.md#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](release-test-runs.md#observations-of-v0110) of `v0.11.0`,

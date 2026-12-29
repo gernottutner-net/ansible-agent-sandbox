@@ -19,7 +19,7 @@ level.
 
 - `dev/diagrams.md`, "Checking it against the code": which files each diagram depends on, and how to find the diagrams a release has to check. `dev/releasing.md`, "How to release", has it as a step of its own, before the release tests.
 - `dev/tests/test-diagrams.py`: checks that each diagram's published file is what its source makes; `dev/linting.md`, "The diagrams", new.
-- `dev/release-test/`: the scripts that run most of the release tests on a VirtualBox host, until now only on the maintainer's computer, rewritten to be readable. What differs per release and per machine is in a file git does not see. In this form they have not run on a VM yet: `dev/release-tests.md`, "To test before the next release".
+- `dev/release-test/`: the scripts that run most of the release tests on a VirtualBox host, until now only on the maintainer's computer, rewritten to be readable. What differs per release and per machine is in a file git does not see. They ran on a VM for the first time in the release test of `v0.27.0`.
 - `dev/check-toc.py`: checks the links between the doc files, and their tables of contents; `dev/linting.md`, "Links and tables of contents", new.
 
 #### Changed
