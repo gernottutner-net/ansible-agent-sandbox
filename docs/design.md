@@ -2692,6 +2692,8 @@ Opening the browser, on 2026-12-27:
   It would be the dashboard's first request to the internet. Issue #58.
 - **Unsaved work and the temp directory of each project:** what a snapshot
   restore would lose, and what fills the disk. Issue #6.
+- **A due reboot on every tab, and whether the daily updates are on:** the
+  first shows only in "Manage & Control", the second nowhere. Issue #61.
 - **More actions**, such as stopping a session or taking a snapshot. Starting a
   session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address

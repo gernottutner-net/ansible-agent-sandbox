@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- `docs/design.md`, "The dashboard", "What is open": showing a due reboot on every tab, and whether the daily updates are on, issue #61.
 - `agentbox-web`, panel "Agent Intercom": the start of the peer broker reads "broker started, for: `<linked projects>`", no longer a bare "up".
 
 ### 2026-12-28
