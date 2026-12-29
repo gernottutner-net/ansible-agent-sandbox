@@ -79,6 +79,7 @@ READING = {
         message(610, "api", "webshop", 'Done: GET /cart now returns "total" as a number. The tests pass.'),
         message(980, "webshop", "api",
                 'The cart endpoint returns "total" as a string. Can you make it a number?'),
+        {"at": NOW - 14400, "event": "up", "projects": ["api", "webshop"]},
     ],
     "deployed": {role: VERSION for role in ("agentbox", "egress_proxy", "podman", "vm_updates")},
     "boot": "x",

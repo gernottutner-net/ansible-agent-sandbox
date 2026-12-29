@@ -81,7 +81,8 @@ READING = {
     "squid": {"since": 1, "recent": [{"at": 2, "method": "CONNECT", "host": "<script>alert(1)</script>"}],
               "hosts": [{"host": "evil\u202e\x1b[31m.example", "count": 3}]},
     "bypasses": 4, "linked": True,
-    "intercom": [{"at": 3, "event": "sent", "sender": "alpha", "to": "x", "text": "one\ntwo\x07"}],
+    "intercom": [{"at": 3, "event": "sent", "sender": "alpha", "to": "x", "text": "one\ntwo\x07"},
+                 {"at": 2, "event": "up", "projects": ["alpha", "../etc", 7, "x"]}],
     "deployed": {"agentbox": "0.18.0"},
     "extra": "dropped",
     "boot": "0b1c",
@@ -525,7 +526,8 @@ def test_reading(site):
     assert projects["my.app"]["tmux"] and not projects["alpha"]["tmux"]
     assert reading["squid"]["recent"][0]["host"] == "<script>alert(1)</script>"
     assert reading["squid"]["hosts"][0]["host"] == "evil[31m.example"
-    assert reading["intercom"][0]["text"] == "one\ntwo"
+    assert reading["intercom"][0]["text"] == "one\ntwo" and reading["intercom"][0]["projects"] == []
+    assert reading["intercom"][1]["event"] == "up" and reading["intercom"][1]["projects"] == ["alpha", "x"]
     updates = reading["updates"]
     assert updates["found"]["pending"][0]["name"] == "sudo<b>" and updates["reboot"] == ["linux-image-amd64"]
     assert updates["found"]["held"] == [{"name": "squid", "reason": "config"}] and "extra" not in updates
@@ -591,6 +593,9 @@ def test_check(web):
             for name in entry:
                 json.dumps(web.check({**raw, key: {**entry, name: value} if key == "squid"
                                       else [{**entry, name: value}]}), allow_nan=False)
+    for value in junk:
+        event = web.check({**READING, "intercom": [{"event": "up", "projects": value}]})["intercom"][0]
+        assert event["projects"] == [], event
     for key in READING["updates"]:
         for value in junk:
             json.dumps(web.check({**READING, "updates": {**READING["updates"], key: value}}), allow_nan=False)

@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-29
+
+#### Changed
+
+- `agentbox-web`, panel "Agent Intercom": the start of the peer broker reads "broker started, for: `<linked projects>`", no longer a bare "up".
+
 ### 2026-12-28
 
 #### Added

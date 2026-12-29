@@ -1266,7 +1266,7 @@ The tab **Monitor**:
 | VM | on or off, its memory and CPUs, its snapshots; the guest's memory, disk and load |
 | Projects | session, editor and shell of each, with memory, CPUs and processes against their limits; `tmux` and `YOLO`; the `agentbox-remote` command to get there |
 | Refused by the egress rules | the hosts Squid refused, counted, and the latest requests; how many packets nftables rejected on the way past Squid |
-| Agent Intercom | the latest messages and refusals, their text included |
+| Agent Intercom | the latest messages and refusals, their text included; when the broker started, and for which projects |
 | Versions | the release that last applied each role on the VM, and the one installed here |
 
 The tab **Manage & Control**:

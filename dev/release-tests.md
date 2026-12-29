@@ -343,6 +343,9 @@ that ran earlier counts only if nothing it tests has changed since.
   the ones that ran the earlier release tests, and in this form not yet run on
   a VM. The next run is their first; compare what they print with the
   [record](release-test-runs.md) of the last one.
+- The dashboard with linked projects, on a VM: after a restart of the peer
+  broker, the panel "Agent Intercom" shows "broker started, for:" and the
+  linked projects. So far tested with stand-ins only.
 
 ## Not covered yet
 

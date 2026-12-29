@@ -98,6 +98,7 @@ async function tabs(once) {
   await wait(500);
   ok("monitor first", await js(
     '!document.getElementById("monitor").hidden && document.getElementById("manage").hidden'));
+  ok("broker's start names its projects", (await text("intercom")).includes("broker started, for: api, webshop"));
   await fitHeight();
   await picture("monitor");
 

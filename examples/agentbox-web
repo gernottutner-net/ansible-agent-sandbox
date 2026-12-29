@@ -271,6 +271,8 @@ def intercom():
                     if isinstance(event.get(k), str)}
             if len(item.get("text", "")) > 2000:
                 item["text"] = item["text"][:2000] + " [...]"
+            if isinstance(event.get("projects"), list):
+                item["projects"] = event["projects"]
             events.append({"at": at, **item})
     return events[::-1]
 
@@ -532,7 +534,8 @@ def check(raw):
     intercom = raw.get("intercom")
     if isinstance(intercom, list):
         intercom = [{**record(e, ("at",), ("event", "sender", "to", "project", "reason")),
-                     "text": text(e.get("text"), 2100, newlines=True)}
+                     "text": text(e.get("text"), 2100, newlines=True),
+                     "projects": [n for n in map(project_name, items(e.get("projects"))) if n]}
                     for e in items(intercom) if isinstance(e, dict)]
     else:
         intercom = None
@@ -1284,8 +1287,11 @@ function intercom({ linked, events }) {
   return el("div", events.map((e) => {
     const between = [e.sender ?? e.project, e.to].filter(Boolean).join(" to ");
     const bad = ["refused", "budget", "dropped", "bad-json"].includes(e.event);
+    // The broker is one service for all linked projects: it names whom it serves, not who started it.
+    const what = e.event !== "up" ? e.event
+      : "broker started" + (e.projects.length ? ", for: " + e.projects.join(", ") : "");
     return el("div", [
-      el("p", [el("span", time(e.at) + "  ", "soft"), el("span", e.event, bad ? "warn" : ""),
+      el("p", [el("span", time(e.at) + "  ", "soft"), el("span", what, bad ? "warn" : ""),
         between ? " " + between : "", e.reason ? ": " + e.reason : ""]),
       e.text ? el("pre", e.text) : "",
     ], "message");
