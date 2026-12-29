@@ -74,8 +74,9 @@ In this order, on one `rt-vm`:
 Then the upgrade, on a second new `rt-vm`, when a role, `agentbox-update` or
 `update_check` changes: `upgrade.sh a` creates it with the old release, and
 `upgrade.sh b` updates it and destroys it. Between the two, `$S/try` runs the
-update by hand, and `upgrade-undo.sh` takes that back. The old release has to be
-`v0.21.0` or later, the first with `agentbox-update`.
+update by hand, and `upgrade-undo.sh` takes that back; without a try, `b` can
+follow `a` directly, and after one that was not taken back it stops. The old
+release has to be `v0.21.0` or later, the first with `agentbox-update`.
 
 `destroy.sh run` or `destroy.sh up` destroys an `rt-vm` that a failed step left.
 

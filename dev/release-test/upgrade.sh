@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # upgrade.sh a|b: the upgrade from OLD to NEW with agentbox-update. a creates
 # rt-vm with OLD, and $S/try, to run the update by hand (upgrade-undo.sh takes
-# that back). b runs the update in every way, the way back, and destroys rt-vm.
+# that back; without a try, b can follow a directly). b runs the update in every
+# way, the way back, and destroys rt-vm.
 . "$(dirname "$0")/config.sh"
 cd "$S/up" || exit 1
 policy=group_vars/agent_sandbox
@@ -36,17 +37,25 @@ Y
   play first sandbox
   play second sandbox
 
-  # the update by hand, with a snapshot to come back to
+  # The update by hand, with a snapshot to come back to. The try changes the
+  # settings itself, so that part b finds them as they are now.
   play trysnap snapshot -e snapshot_action=take -e snapshot_name=before-try
   cp -r $policy "$S/policy.try"
-  sed -i 's/{tag: "1", apt_packages: \[tree\]}/{tag: "2", apt_packages: [tree, less]}/' $mine
   cat > "$S/try" <<T
 #!/bin/sh
-cd "$S/up" && ANSIBLE_COLLECTIONS_PATH="$S/cup" PATH="$S/bin-galaxy:\$PATH" \\
+cd "$S/up" || exit 1
+sed -i 's/{tag: "1", apt_packages: \[tree\]}/{tag: "2", apt_packages: [tree, less]}/' $mine
+ANSIBLE_COLLECTIONS_PATH="$S/cup" PATH="$S/bin-galaxy:\$PATH" \\
   AGENTBOX_UPDATE_SOURCE="git+file://$S/clone" exec "$updater" v$NEW
 T
   chmod +x "$S/try"
   echo "To try the update by hand: $S/try, then bash $RT/upgrade-undo.sh"
+}
+
+# Whether the settings and the collection are as part a left them.
+as_left_by_a() {
+  diff -r "$S/policy.try" $policy &&
+    ansible-galaxy collection list tutner.agent_sandbox | grep -qE "^tutner\.agent_sandbox +$OLD *$"
 }
 
 # What the roles leave on the VM, to compare before and after.
@@ -80,6 +89,7 @@ update() {
 }
 
 part_b() {
+  as_left_by_a || { echo "FAIL not as part a left it: after a try, run upgrade-undo.sh first" >&2; exit 1; }
   export PATH=$S/bin-galaxy:$PATH AGENTBOX_UPDATE_SOURCE=git+file://$S/clone
   lines=48
   cp $example "$S/example.orig"; state > "$S/state0"
@@ -107,6 +117,8 @@ part_b() {
   ansible-galaxy collection list tutner.agent_sandbox | tail -1       # still OLD
 
   update stop y --snapshot
+  check "stopped at the old tag" grep -qa 'sandbox cannot run yet' stop.log
+  check "names the image" grep -qa 'localhost/agentbox-pre:0.21.0-rt-1 was built' stop.log
   state > "$S/state1"; same "VM unchanged" "$S/state0" "$S/state1"
   same "50-mine.yml unchanged" $mine "$S/mine.1"
   same "the backup is the old example" $example.*~ "$S/example.edited"

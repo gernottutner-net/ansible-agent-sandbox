@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- `dev/release-test/upgrade.sh`: part `b` no longer needs `upgrade-undo.sh` when there was no try by hand, stops when a try was not taken back, and reports `FAIL` when `agentbox-update` does not stop at a changed image recipe under the old tag.
 - `dev/release-tests.md`, "Not covered yet": the boot that hung twice is issue #62.
 
 ## [0.27.0] - 2026-12-29 — Open Source Forever

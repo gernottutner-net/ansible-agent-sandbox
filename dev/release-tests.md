@@ -339,7 +339,10 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-Nothing at the moment.
+- `dev/release-test/upgrade.sh`, changed since its last run: part `b` right after
+  part `a`, without a try by hand, reports "stopped at the old tag" and "names
+  the image"; and after `$S/try` without `upgrade-undo.sh`, it stops at once. So
+  far tested without a VM only, with the logs of the release test of `v0.27.0`.
 
 ## Not covered yet
 
