@@ -9,6 +9,7 @@ level.
 
 #### Changed
 
+- `.claude/CLAUDE.md`: related issues are looked for before a new one is opened, and when one is finished.
 - `docs/design.md`, "The dashboard", "What is open": showing a due reboot on every tab, and whether the daily updates are on, issue #61.
 - `agentbox-web`, panel "Agent Intercom": the start of the peer broker reads "broker started, for: `<linked projects>`", no longer a bare "up".
 
