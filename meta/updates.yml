@@ -14,6 +14,19 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.27.0"
+    run: []
+    image: false
+    variables: []
+    scripts: [agentbox-remote, agentbox-update, agentbox-web]
+    note: >-
+      Nothing you have to run on the VM. The licence is now
+      GPL-3.0-or-later, and the launcher, the peer broker and the controller
+      scripts name it; update_check -e install_scripts=true replaces the
+      scripts. This entry stays listed until the next sandbox run, which
+      replaces the launcher and, where sessions are linked, restarts the peer
+      broker: start linked sessions again afterwards.
+
   - version: "0.26.0"
     run:
       - playbook: sandbox

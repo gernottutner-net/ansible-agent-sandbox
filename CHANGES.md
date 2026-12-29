@@ -43,7 +43,7 @@ level.
 #### Notes
 
 - `roles/agentbox/files/git-credential-agentbox` has no licence line yet: it is part of the image's build hash, so a comment alone would need a new `sandbox_image_tag`. To be added with the next change of the image recipe: `docs/design.md`, "`agentbox`: image, managed settings and launcher", "What is open".
-- On an existing install, the next release's `sandbox` run replaces the launcher and, where sessions are linked, the peer broker, which restarts; `update_check` reports the controller scripts as changed.
+- On an existing install, nothing has to be run. The next `sandbox` run replaces the launcher and, where sessions are linked, the peer broker, which restarts: start linked sessions again afterwards. `update_check` reports the controller scripts as changed, and `-e install_scripts=true` replaces them.
 
 ## [0.26.0] - 2026-12-28 — Manage & Control
 
