@@ -420,7 +420,7 @@ Nothing at the moment.
 - Why a VM's boot can hang after 4 to 5 s, with idle CPUs, no network and every
   disk request done: seen twice, on the maintainer's working VM on 2026-12-23
   and in the [release test of v0.27.0](release-test-runs.md#observations-of-v0270) 2.
-  Powered off and started again, both came up.
+  Powered off and started again, both came up. Issue #62, after issue #50.
 - `provision` starting a VM right after another machine took over its
   address: the ping can go unanswered then, and the VM is started. Seen in the
   release tests of [v0.23.0](release-test-runs.md#observations-of-v0230) 1 and

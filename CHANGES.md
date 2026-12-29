@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-29
+
+#### Changed
+
+- `dev/release-tests.md`, "Not covered yet": the boot that hung twice is issue #62.
+
 ## [0.27.0] - 2026-12-29 — Open Source Forever
 
 ### 2026-12-29
