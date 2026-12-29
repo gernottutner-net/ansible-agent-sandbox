@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-29 — Open Source Forever
+
 ### 2026-12-29
 
 #### Changed
