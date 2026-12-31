@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The dashboard's five actions against rt-vm, through its HTTP interface.
+"""The dashboard's six actions against rt-vm, through its HTTP interface.
 
     dashboard-control.py <run's directory> <vm/lib.sh>
 
@@ -104,11 +104,11 @@ class Web:
         self.end()
         sys.exit("FAIL agentbox-web printed no URL")
 
-    def post(self, action, **headers):
+    def post(self, action, body=None, **headers):
         headers = {"Authorization": "Bearer " + self.token, "Origin": BASE, **headers}
         try:
             return urllib.request.urlopen(urllib.request.Request(
-                BASE + "/api/" + action, method="POST", headers=headers), timeout=20).status
+                BASE + "/api/" + action, method="POST", headers=headers, data=body and body.encode()), timeout=20).status
         except urllib.error.HTTPError as e:
             return e.code
 
@@ -132,10 +132,10 @@ class Web:
             lambda s: updates_of(s).get("found") and condition(updates_of(s)), timeout)
         return updates_of(status) if status else None
 
-    def act(self, action, timeout):
+    def act(self, action, timeout, body=None):
         """Asks for an action and waits for its end."""
         start = time.time()
-        code = self.post(action)
+        code = self.post(action, body)
         ok(f"{action}: accepted", code == 202, code)
         status = self.wait(lambda s: s["control"] and s["control"]["action"] == action
                            and s["control"]["state"] != "running", timeout)
@@ -243,6 +243,90 @@ def check_stop_and_start(web, boot):
     ok("the VM answers, a new boot", boot_id_when_up() not in ("", boot))
 
 
+def snapshots():
+    """The names, root first."""
+    out = subprocess.run(["VBoxManage", "snapshot", "rt-vm", "list", "--machinereadable"],
+                         capture_output=True, text=True).stdout
+    return re.findall(r'^SnapshotName[-0-9]*="(.*)"$', out, re.M)
+
+
+def playbook(*args):
+    done = subprocess.run(["ansible-playbook", "tutner.agent_sandbox.snapshot", "--limit", "rt-vm", *args],
+                          cwd=S + "/run", capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return done.returncode == 0
+
+
+def check_snapshots(web):
+    """On a VM without snapshots, which it is again afterwards."""
+    print("== Take snapshot")
+    if not ok("no snapshots yet", not snapshots(), snapshots()):
+        return
+    state = S + "/run/state/rt-vm-snapshot.yml"
+    before = boot_id_when_up()
+    web.act("snapshot", 900, "dash-base")
+    ok("the baseline, as named", snapshots() == ["dash-base"], snapshots())
+    with open(state) as f:
+        ok("recorded in the state file", 'snapshot_baseline: "dash-base"' in f.read())
+    after = boot_id_when_up()
+    ok("running, a new boot", vm_state() == "running" and after not in ("", before))
+    ok("a reading again", web.updates(lambda u: True) is not None)
+
+    ok("a name in use refused", web.post("snapshot", "dash-base") == 409)
+    ok("a name with a space refused", web.post("snapshot", "a b") == 409)
+    ok("the VM runs on", boot_id() == after)
+
+    ssh("touch /home/ansible/dash-before; sync")
+    web.act("snapshot", 900)
+    auto = snapshots()[-1]
+    ok("without a name: auto-<time>", re.fullmatch(r"auto-\d{8}-\d{6}", auto) is not None, auto)
+    boot_id_when_up()
+    ssh("touch /home/ansible/dash-after; sync")
+    ok("restored with the page's command", playbook("-e", "snapshot_action=restore", "-e", "snapshot_name=" + auto))
+    boot_id_when_up()
+    left = ssh("ls /home/ansible | grep dash-")
+    ok("back at the snapshot", left == "dash-before", left)
+
+    print("== Take snapshot, with agentbox-web ended in the middle")
+    before = boot_id()
+    ok("snapshot: accepted", web.post("snapshot", "dash-third") == 202)
+    time.sleep(4)
+    print("     ended, exit code", web.end())
+    web.start()
+    ok("started again, it shows it running", web.wait(
+        lambda s: s["control"] and s["control"]["action"] == "snapshot" and s["control"]["state"] == "running",
+        20, .3) is not None)
+    ok("Stop refused meanwhile", web.post("stop") == 409)
+    status = web.wait(lambda s: s["control"] and s["control"]["state"] != "running", 900)
+    ok("then done", bool(status) and status["control"]["state"] == "done", status and status["control"])
+    ok("the baseline and the newest are left", snapshots() == ["dash-base", "dash-third"], snapshots())
+    ok("running, a new boot", vm_state() == "running" and boot_id_when_up() not in ("", before))
+
+    print("== Take snapshot of a VM that is off")
+    web.wait(lambda s: s["virtualbox"], 30)
+    web.act("stop", 150)
+    web.act("snapshot", 900, "dash-off")
+    ok("still off", vm_state() == "poweroff")
+    ok("taken", snapshots() == ["dash-base", "dash-off"], snapshots())
+    web.act("start", 160)
+    boot_id_when_up()
+
+    print("== without the inventory")
+    web.end()
+    inventory = os.environ.pop("AGENTBOX_DIR")
+    web.start()
+    status = web.wait(lambda s: s["ansible"], 30)
+    ok("says why", bool(status) and not status["ansible"]["host"], status and status["ansible"])
+    ok("Take snapshot refused", web.post("snapshot") == 409)
+    web.end()
+    os.environ["AGENTBOX_DIR"] = inventory
+    web.start()
+
+    for name in ("dash-off", "dash-base"):
+        ok("deleted " + name, playbook("-e", "snapshot_action=delete", "-e", "snapshot_name=" + name))
+    ok("no snapshots left", not snapshots())
+    os.unlink(state)
+
+
 def main():
     web = Web()
     try:
@@ -252,6 +336,7 @@ def main():
         web.act("check", 300)
         package = check_update(web)
         check_interrupted_update(web, *package)
+        check_snapshots(web)
         boot = check_restart(web)
         check_stop_and_start(web, boot)
     finally:

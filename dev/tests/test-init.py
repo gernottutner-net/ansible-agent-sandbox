@@ -149,7 +149,7 @@ def new_directory():
         return
     subprocess.run(["git", "init", "-q", work], check=True)
     os.makedirs(f"{work}/state")
-    for name in ("state/sandbox-vm-snapshot.yml", "agentbox-update.log", "ansible.log",
+    for name in ("state/sandbox-vm-snapshot.yml", "agentbox-update.log", "agentbox-web-snapshot.log", "ansible.log",
                  "group_vars/agent_sandbox/00-example.yml.20261223-101500~"):
         with open(f"{work}/{name}", "w") as f:
             f.write("x\n")

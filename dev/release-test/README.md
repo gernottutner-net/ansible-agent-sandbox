@@ -65,7 +65,7 @@ In this order, on one `rt-vm`:
 | `refuse.sh` | refused inventories | `check_inventory.yml` changes |
 | `address.sh`, `address-off.sh` | refused addresses, with `rt-vm2`; `agentbox-remote` | `init`, `provision` or `agentbox-remote` changes |
 | `dashboard-setup.sh`, `dashboard.sh keep`, `dashboard-off.sh` | the page against the VM, and with the VM off | `agentbox-web`, or what it reads, changes |
-| `dashboard-control.sh` | "Manage & Control", after those; restarts the VM | the same |
+| `dashboard-control.sh` | "Manage & Control", after those; restarts the VM, and needs it without snapshots | the same |
 | `dashboard-open.sh running`, then `closed` | the page in the desktop's browser; someone looks at it | the same |
 | `step5-session.sh`, `step5-cut.sh`, `step5-claude.sh` | repository tokens | always |
 | `disk.sh` | the VM's disk; then `DISK=1` for `steps6-9.sh` | the role `virtualbox_vm` changes |

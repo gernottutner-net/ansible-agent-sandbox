@@ -2510,8 +2510,8 @@ tried with LibreOffice 7.3 under `bubblewrap`.
 `examples/agentbox-web` shows the state of the sandbox on one page:
 the VM, the projects and their containers, what the egress rules refused,
 the [Agent Intercom](#agent-intercom) and the versions. A second tab starts,
-stops, restarts and updates the VM. On the controller, optional
-([Decisions](#decisions) 28 and 36). Issues #52 and #60.
+stops, restarts and updates the VM, and takes snapshots. On the controller,
+optional ([Decisions](#decisions) 28, 36 and 37). Issues #52, #60 and #63.
 Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) and
 [v0.26.0](../dev/release-test-runs.md#the-dashboard-in-v0260).
 
@@ -2545,6 +2545,7 @@ Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) a
 | Restart | `systemctl reboot`, over SSH | the guest's boot ID is another one |
 | Check now | `apt-get update`, over SSH; a server that does not answer is an error | it ends |
 | Install | `apt-get update`, then `unattended-upgrade -v`, over SSH | it ends |
+| Take snapshot | `ansible-playbook tutner.agent_sandbox.snapshot --limit <host> -e snapshot_action=take`, with `-e snapshot_name=<name>` if one was typed, in the Ansible working directory | it ends |
 
 - **One at a time,** and only in a state of the VM that fits; the server
   checks both, not only the page.
@@ -2555,6 +2556,17 @@ Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) a
   `agentbox-web-update`. Nothing on the controller ends it in the middle: not a
   closed page, `Ctrl-C` or a lost connection. Its output is in the VM's
   journal, where the probe finds it again.
+- **The snapshot's playbook runs in a session of its own** on the controller and
+  writes to a file, `agentbox-web-snapshot.log`, mode 0600. `Ctrl-C` does not
+  reach it, and nothing puts a time limit on it: cut in the middle, it would
+  leave the VM off or a disk merge half done. It holds a lock on that file, by
+  which a restarted `agentbox-web` sees that it still runs, shows it and refuses
+  other actions.
+- **No query of VirtualBox during a snapshot.** The role starts the VM without a
+  second try, so the page asks `VBoxManage` nothing until the playbook has ended.
+- **The snapshot's host** is the one in the inventory's group `agent_sandbox`
+  whose `vm_name`, or else its own name, is `AGENTBOX_VM`, from
+  `ansible-inventory --list`. A `vm_name` written as a template is not resolved.
 - **What is pending** comes from `apt-get -s --with-new-pkgs upgrade`, which
   only simulates. Not from `unattended-upgrade --dry-run`: on Debian 13 it
   downloads the packages first. apt names each package's source, so what
@@ -2597,17 +2609,24 @@ page: host names in Squid's log, the text of Intercom messages.
   the browser then comes second, and a second use, however late, drops the
   token for everybody; the terminal says to start again. The same if
   `xdg-open` fails and the code was used all the same. What is left: until the
-  browser comes, that account can read the page and trigger the five actions;
+  browser comes, that account can read the page and trigger the six actions;
   and one that repeats a used code can end the page's access, no more. The URL with
   the token is only printed. `--no-open` opens nothing and makes no code, and
   neither does a start without `DISPLAY` and `WAYLAND_DISPLAY`.
 - **Other names for `127.0.0.1`.** A request whose `Host` is not exactly
   `127.0.0.1:<port>` is refused, against DNS rebinding.
-- **Five actions, and nothing else to trigger.** A `POST` to one of five fixed
-  paths, with the token and with this page's own `Origin`. An action takes no
-  parameters, and a request with a body is refused, so nothing from a request
-  reaches a command. What a flaw in the page could do at worst is stop, start
-  or update the VM. The commands that end up on the VM are fixed strings.
+- **Six actions, and nothing else to trigger.** A `POST` to one of six fixed
+  paths, with the token and with this page's own `Origin`. One takes a
+  parameter, the snapshot's name; a request with a body is refused for the
+  others. What a flaw in the page could do at worst is stop, start or update the
+  VM, or take snapshots, which ends the sessions and merges older snapshots
+  away. The commands that end up on the VM are fixed strings.
+- **The snapshot's name is checked by the server:** a letter or digit, then up
+  to 62 of `A-Z a-z 0-9 . _ -`. So no space, quote, `{{ }}` or leading `-` gets to
+  Ansible or `VBoxManage`, and no shell is involved. Not a UUID, which
+  `VBoxManage` would take for a snapshot's ID, and not a name in use: the role
+  prunes by name, and could delete the wrong one. The host comes from the
+  inventory, not from the request.
 - **The controller's SSH side:** no agent, X11 or port forwarding for this
   connection, whatever `~/.ssh/config` says.
 
@@ -2668,6 +2687,23 @@ run from the uncommitted tree:
 | The tab "Monitor", with two linked projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats` |
 | Chromium, 1240 and 500 px wide, with stand-in data: the tabs by keyboard, the question before *Stop* | works, nothing in the console |
 
+Snapshots, on a new VM with 2 GB on 2026-12-31, the script run from the
+uncommitted tree:
+
+| Test | Result |
+|---|---|
+| *Take snapshot* with a name, the first one | taken in 71 s, the wait for the guest included; a new boot ID; recorded as the baseline |
+| Without a name | `auto-<date>-<time>`, in 54 s |
+| A name in use, and one with a space | refused; the VM ran on |
+| The page's restore command | a file made after the snapshot gone, one made before it there |
+| `SIGINT` to the script in the middle | the playbook finished; the script, started again, showed it as running, refused *Stop*, and then showed it as done |
+| Three in a row; with one of four names in `snapshot_pinned` | the baseline and the newest left; the pinned one too |
+| With the VM off | taken in 5 to 6 s, the VM still off |
+| `snapshot_poweroff: false`, the VM running | taken in 29 s, the same boot ID |
+| `snapshot_poweroff_timeout: 5`, too short for the guest | failed, with the role's reason on the page; no snapshot |
+| Started in a directory without the inventory; in the one with it, without `AGENTBOX_DIR` | the reason shown and the action refused; the host found |
+| Chromium, 1240 and 500 px wide, with stand-in data: the question, a name typed while readings come in, a refused name, *Cancel* | works, nothing in the console but the refusal |
+
 Opening the browser, on 2026-12-27:
 
 | Test | Result |
@@ -2694,8 +2730,9 @@ Opening the browser, on 2026-12-27:
   restore would lose, and what fills the disk. Issue #6.
 - **A due reboot on every tab, and whether the daily updates are on:** the
   first shows only in "Manage & Control", the second nowhere. Issue #61.
-- **More actions**, such as stopping a session or taking a snapshot. Starting a
-  session would need a launcher change, since `--tmux` wants a terminal.
+- **Restoring a snapshot from the page.** It would throw away work that the page
+  cannot show yet, so it waits for issue #6. Until then it is a command to copy.
+- **More actions**, such as stopping a session. Starting a session would need a launcher change, since `--tmux` wants a terminal.
 - **Which project a refused request came from.** Squid sees one address
   for all.
 
@@ -4297,4 +4334,13 @@ decision that is revised keeps its number and says so.
     `sandbox` need the Ansible working directory, and a stop has no playbook;
     so *Start* does not apply new memory or CPU values. A hard power-off stays
     a command to copy, since it can damage the guest's file system. Issue #60
-    (decided 2026-12-27).
+    (decided 2026-12-27). One playbook and one parameter came with 37.
+37. **The dashboard takes snapshots, and does not restore them**
+    ([The actions](#the-actions)). Two exceptions to 36. It runs the playbook
+    `snapshot`, not `VBoxManage`, so that what the inventory says about pruning,
+    pinned names and the shutdown applies as by hand; so this one action needs
+    the Ansible working directory. And it takes a parameter, the name, since a
+    name is what tells a snapshot worth keeping from the rolling one; the server
+    allows only characters that mean nothing to Ansible or `VBoxManage`. No
+    restore, which discards work the page cannot show yet, and no delete.
+    Issue #63 (decided 2026-12-31).

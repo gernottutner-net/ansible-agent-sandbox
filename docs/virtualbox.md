@@ -175,7 +175,8 @@ ansible-playbook tutner.agent_sandbox.snapshot --limit sandbox-vm \
 ```
 
 Actions: `list` (the default), `take`, `restore`, `delete`,
-`restorecurrent`.
+`restorecurrent`. [The dashboard](../README.md#the-dashboard) has a button that
+runs `take`.
 
 ### Retention: one rolling snapshot plus the baseline
 

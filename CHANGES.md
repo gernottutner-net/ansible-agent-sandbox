@@ -5,6 +5,18 @@ level.
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Added
+
+- `agentbox-web`, tab "Manage & Control": the panel "Snapshots" lists the VM's snapshots, each with the command to go back to it, and *Take snapshot* takes one, with a name if you type one. It runs the playbook `snapshot` in your Ansible working directory: the one `agentbox-web` was started in, or `AGENTBOX_DIR`. Issue #63.
+- `examples/.gitignore`: `agentbox-web-snapshot.log`, the output of that playbook. If your working directory is a Git repository, add the line there: the log can hold values of your inventory.
+- `dev/release-test/dashboard-control.sh` and `dashboard-ui.sh`: checks of the snapshots.
+
+#### Decisions
+
+- `docs/design.md`, Decision 37: the dashboard takes snapshots, through the playbook and with a name as its only parameter, and does not restore or delete them.
+
 ### 2026-12-29
 
 #### Changed

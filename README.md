@@ -690,7 +690,8 @@ restore also brings back the memory and CPUs the VM had when the snapshot
 was taken ([Tuning the VM](#tuning-the-vm)).
 `take` restarts a VM that was running too; both return once it answers
 over SSH again. `destroy` deletes the VM with all its disks and
-snapshots. With more than one VM, add `--limit <vm>`. Details in
+snapshots. With more than one VM, add `--limit <vm>`.
+[The dashboard](#the-dashboard) has a button for `take`. Details in
 [docs/virtualbox.md](docs/virtualbox.md#snapshots).
 
 ## Starting and stopping the VM
@@ -1228,12 +1229,14 @@ container. That, what was tested and the rest are in
 
 ### The dashboard
 
-The sandbox in your browser: watch it, and start, stop and update its VM.
+The sandbox in your browser: watch it, start, stop and update its VM, and take
+snapshots.
 [`examples/agentbox-web`](examples/agentbox-web), a script for the
 controller that needs Python 3.10 or newer and nothing else. Install it
 like [`agentbox-remote`](#from-the-controller), with
 `ansible-playbook tutner.agent_sandbox.update_check -e install_scripts=true`,
-or copy it into a directory on your `PATH` yourself. Then:
+or copy it into a directory on your `PATH` yourself. Then, in your Ansible
+working directory, which only snapshots need:
 
 ```bash
 agentbox-web
@@ -1247,7 +1250,7 @@ agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
 
 ![The tab Monitor in a browser, amber on black. VM: sandbox-vm running, with its memory, disk and load. Projects: api and webshop with a session and an editor each, webshop also with a shell, with memory, CPUs and processes against their limits; docs is not running. Below: the hosts the egress rules refused, three messages between webshop and api, and the versions.](docs/images/dashboard.png)
 
-![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
+![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Snapshots: the button Take snapshot, and the snapshot base, baseline and current, with the command to go back to it. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
 
 The projects, hosts, messages and updates in the pictures are made up.
 
@@ -1274,11 +1277,28 @@ The tab **Manage & Control**:
 | Panel | What it does |
 |---|---|
 | VM | *Start*, headless; *Stop*, a clean shutdown; *Restart*. *Stop* and *Restart* first name what they end, and ask |
+| Snapshots | the snapshots, each with the command to go back to it; *Take snapshot* runs the playbook [`snapshot`](#snapshots-and-teardown), after it has named what that ends, and asked |
 | Debian's updates on the VM | the pending updates, those held back and why, whether a reboot is due; *Check now* fetches the package lists, *Install* installs what [the daily run](#keeping-the-vm-up-to-date) would |
 
 - **One action at a time.** While an update runs, *Stop* and *Restart* wait.
   An update runs on the VM by itself: it goes on when you close the page or
   end `agentbox-web`, which shows its result the next time.
+- **A snapshot** shuts a running VM down and starts it again, and merges older
+  snapshots away, both as [your inventory says](docs/virtualbox.md#snapshots).
+  A VM that is off stays off. Its name is optional: up to 63 letters, digits and
+  `.` `_` `-`, beginning with a letter or digit, and not in use yet. Without one
+  it is `auto-<date>-<time>`.
+- **Where the snapshot's playbook runs:** in the directory you started
+  `agentbox-web` in, or the one `AGENTBOX_DIR` names. If the inventory there has
+  no host for the VM, the button is off and the page says why; the rest works.
+- **A snapshot goes on without the page** too, also after `Ctrl-C`;
+  `agentbox-web`, started again with the same directory, shows it. Ansible's
+  output is in `agentbox-web-snapshot.log` there, replaced by the next one. It
+  can hold values of your inventory: if the directory is a Git repository, its
+  `.gitignore` needs a line `agentbox-web-snapshot.log`; the one from
+  `examples/` has it.
+- **Going back to a snapshot** is a command to copy, not a button: it throws
+  away everything since, in every project.
 - ***Start* does not apply new memory or CPU values.** `provision` does
   ([Tuning the VM](#tuning-the-vm)).
 - ***Install* fetches the package lists first,** so it can install more than
@@ -1303,7 +1323,8 @@ The tab **Manage & Control**:
   session needs the room.
 - **Settings**, as environment variables: `AGENTBOX_HOST` and
   `AGENTBOX_USER` as for `agentbox-remote`; `AGENTBOX_VM`, the VM's name in
-  VirtualBox (default `sandbox-vm`); `AGENTBOX_WEB_PORT` (default `8770`).
+  VirtualBox (default `sandbox-vm`); `AGENTBOX_WEB_PORT` (default `8770`);
+  `AGENTBOX_DIR`, your Ansible working directory (default: the current one).
   It shows one VM; for a second one, start it again with another port.
 - **Not over the network:** it listens on `127.0.0.1` only, without TLS.
   Do not put a proxy in front of it.

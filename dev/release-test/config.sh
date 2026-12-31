@@ -84,5 +84,5 @@ Host rt-vm
 C
   printf '#!/bin/sh\nexec /usr/bin/ssh -F "%s" "$@"\n' "$S/ssh-rt/config" > "$S/ssh-rt/ssh"
   chmod 755 "$S/ssh-rt/ssh"
-  export PATH=$S/ssh-rt:$PATH AGENTBOX_HOST=rt-vm AGENTBOX_VM=rt-vm AGENTBOX_WEB_PORT=$1
+  export PATH=$S/ssh-rt:$PATH AGENTBOX_HOST=rt-vm AGENTBOX_VM=rt-vm AGENTBOX_WEB_PORT=$1 AGENTBOX_DIR=$S/run
 }

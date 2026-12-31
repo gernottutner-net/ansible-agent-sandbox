@@ -113,15 +113,25 @@ def main():
                             ('CurrentSnapshotUUID="b"', 'CurrentSnapshotUUID="a"'),
                             ("2026-12-21T21:33:02",
                              time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(NOW - 9000)))),
+        "ansible-inventory": tests.INVENTORY,
+        # a snapshot that takes a moment
+        "ansible-playbook": adapt(tests.PLAYBOOK, ('while [ -e "$FAKE/hold" ]; do sleep 0.05; done', "sleep 2")),
         "ansible-galaxy": adapt(tests.GALAXY, ("0.18.0", VERSION)),
     }
     for name, script in stand_ins.items():
         tests.put(base, "bin/" + name, script, 0o755)
+    os.mkdir(base + "/work")
+    tests.put(base, "work/inventory.json",
+              json.dumps({"_meta": {"hostvars": {}}, "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
     os.environ["PATH"] = base + "/bin:" + os.environ["PATH"]
     os.environ["FAKE"] = base
-    for name, content in (("lines", json.dumps(READING) + "\n"), ("state", "running"), ("boot", "a"), ("code", "0")):
+    for name, content in (("lines", json.dumps(READING) + "\n"), ("state", "running"), ("boot", "a"), ("code", "0"),
+                          ("output", tests.RECAP % 0), ("playbook.code", "0")):
         tests.put(base, name, content)
 
+    text = web.text     # the pictures name a directory like a user's
+    web.text = lambda value, *rest, **named: text(
+        "/home/you/sandbox" if value == base + "/work" else value, *rest, **named)
     site = tests.Site(web, base)
     web.CODE_TIMEOUT = 600
     page = f"http://127.0.0.1:{site.port}/#"

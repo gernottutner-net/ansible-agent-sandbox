@@ -10,8 +10,8 @@ Runs on the controller, listens on 127.0.0.1 only, and prints the page's URL,
 with a token that is new at each start. Without a desktop it opens nothing.
 Ctrl-C ends it. The tab "Monitor" shows the VM, the projects and their
 containers, what Squid refused, the Agent Intercom and the versions. The tab
-"Manage & Control" starts, stops and restarts the VM and installs Debian's
-updates on it. Copy or link it into a directory on your PATH. See README.md,
+"Manage & Control" starts, stops and restarts the VM, installs Debian's updates
+on it and takes snapshots. Copy or link it into a directory on your PATH. See README.md,
 "The dashboard".
 
   AGENTBOX_HOST      the VM as ssh reaches it, as the account Ansible uses:
@@ -20,6 +20,9 @@ updates on it. Copy or link it into a directory on your PATH. See README.md,
   AGENTBOX_USER      the sandbox account, sandbox_user (default: agent)
   AGENTBOX_VM        the VM's name in VirtualBox (default: sandbox-vm)
   AGENTBOX_WEB_PORT  the local port (default: 8770)
+  AGENTBOX_DIR       your Ansible working directory, the one with ansible.cfg
+                     and the inventory (default: the current directory). Only
+                     snapshots need it: they run the playbook there
 
 Python 3.10 or newer, standard library only. Nothing is installed on the VM:
 the probe below goes there over ssh, on stdin, and ends with the connection.
@@ -27,10 +30,12 @@ the probe below goes there over ssh, on stdin, and ends with the connection.
 The VM is the untrusted side. An agent can choose host names in Squid's log,
 message texts and more, so what comes from there is checked here, field by
 field, and the page shows it as text only. What the page can trigger is a fixed
-list, ACTIONS: no part of a request ends up in a command.
+list, ACTIONS. One part of a request ends up in a command: a snapshot's name,
+which has to pass snapshot_label.
 """
 import base64
 import collections
+import fcntl
 import hmac
 import json
 import math
@@ -58,6 +63,8 @@ BOOT_TIMEOUT = 300      # seconds for a restart, until ssh answers again
 UPDATE_TIMEOUT = 3600   # seconds to wait for an update; it goes on without us
 CODE_TIMEOUT = 30       # seconds the browser has to exchange the one-time code
 UNIT = "agentbox-web-update"    # the update's transient systemd unit on the VM
+SNAPSHOT_LOG = "agentbox-web-snapshot.log"  # the playbook's output, in the working directory
+MAX_LABEL = 63          # characters in a snapshot's name
 
 # Runs on the VM as root, for Squid's log, the journal and the nftables
 # counter; what belongs to the sandbox account runs as that account. Prints
@@ -585,11 +592,12 @@ def check(raw):
 
 # ---- the controller's side ------------------------------------------------------
 
-def command(argv):
+def command(argv, directory=None):
     """(exit code, output) of a local command; code None if it did not run."""
     try:
         done = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, timeout=30, env={**os.environ, "LC_ALL": "C.UTF-8"})
+                              stderr=subprocess.DEVNULL, timeout=30, cwd=directory,
+                              env={**os.environ, "LC_ALL": "C.UTF-8"})
     except (OSError, subprocess.SubprocessError):
         return None, ""
     return done.returncode, done.stdout.decode("utf-8", "replace")
@@ -629,13 +637,79 @@ def ask_virtualbox(vm):
     }
 
 
-def installed_version():
+def installed_version(directory):
     """The collection's version on the controller, or None."""
-    code, out = command(["ansible-galaxy", "collection", "list", "tutner.agent_sandbox", "--format", "json"])
+    code, out = command(["ansible-galaxy", "collection", "list", "tutner.agent_sandbox", "--format", "json"],
+                        directory)
     try:
         return text(next(iter(json.loads(out).values()))["tutner.agent_sandbox"]["version"]) if code == 0 else None
     except (ValueError, KeyError, StopIteration, TypeError, AttributeError):
         return None
+
+
+def find_host(directory, vm):
+    """(the VM's host in the inventory of that directory, None), or (None, why not)."""
+    code, out = command(["ansible-inventory", "--list"], directory)
+    if code is None:
+        return None, "ansible-inventory did not run"
+    if code != 0:
+        return None, "ansible-inventory could not read the inventory"
+    try:
+        inventory = json.loads(out)
+        hosts, groups, seen = set(), ["agent_sandbox"], set()
+        while groups:
+            name = groups.pop()
+            if name not in seen:
+                seen.add(name)
+                hosts.update(inventory.get(name, {}).get("hosts", []))
+                groups += inventory.get(name, {}).get("children", [])
+        known = inventory["_meta"]["hostvars"]
+        found = [h for h in hosts if known.get(h, {}).get("vm_name", h) == vm]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, "ansible-inventory gave no inventory"
+    if len(found) != 1:
+        return None, f"{'more than one' if found else 'no'} host for the VM {vm} in the group agent_sandbox"
+    if not PROJECT.match(found[0]):     # it goes into --limit, which takes patterns
+        return None, "the host's name has characters that --limit reads as a pattern"
+    return found[0], None
+
+
+def snapshot_label(label, taken):
+    """Refuses a name that Ansible or VBoxManage could read as more than one,
+    and one in use: the role prunes by name, and could delete the wrong one."""
+    if len(label) > MAX_LABEL or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
+        raise Refused(f"a name has up to {MAX_LABEL} of A-Z a-z 0-9 . _ - and begins with a letter or digit")
+    if re.fullmatch(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", label):
+        raise Refused("VirtualBox would read this name as a snapshot's ID")
+    if label in taken:
+        raise Refused(f"there is a snapshot {label} already")
+
+
+def playbook_failure(log):
+    """Why the playbook failed, from its output; None if it says it did not."""
+    recap = log.rpartition("\nPLAY RECAP ")[2] if "\nPLAY RECAP " in log else ""
+    if re.search(r"\bok=\d", recap) and not re.search(r"\b(?:failed|unreachable)=[1-9]", recap):
+        return None
+    at = log.rfind("\nfatal: ")
+    if at >= 0:
+        try:
+            result = json.JSONDecoder().raw_decode(log, log.index("=> ", at) + 3)[0]
+            told = [line for line in str(result.get("stderr") or "").splitlines()
+                    if line.startswith("VBoxManage: error:")]
+            return (told or [str(result.get("msg") or "a task failed")])[0]
+        except (ValueError, AttributeError):
+            return "a task failed"
+    errors = re.findall(r"^(?:ERROR!|\[ERROR\]:) *(.+)", log, re.M)
+    return errors[-1] if errors else "the playbook did not run to its end"
+
+
+def tail(path, size=256 * 1024):
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(max(0, os.fstat(handle.fileno()).st_size - size))
+            return handle.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
 
 
 # Nothing of the controller's goes along, whatever ~/.ssh/config says.
@@ -739,8 +813,10 @@ class Controls:
     """What the page can trigger, one action at a time, each in a thread that
     ends by itself, also when nobody looks any more."""
 
-    def __init__(self, host, vm, reading, wake):
-        self.host, self.vm = host, vm
+    def __init__(self, host, vm, directory, reading, wake):
+        self.host, self.vm, self.directory = host, vm, directory
+        self.log = os.path.join(directory, SNAPSHOT_LOG)
+        self.where = None       # the working directory and the VM's host in its inventory
         self.reading, self.wake = reading, wake     # the probe's last one; look again now
         self.lock = threading.Lock()
         self.last = None
@@ -750,8 +826,17 @@ class Controls:
     def running(self):
         return bool(self.last and self.last["state"] == "running")
 
-    def begin(self, name):
+    def snapshotting(self):
+        return self.running() and self.last["action"] == "snapshot"
+
+    def locate(self):
+        host, error = find_host(self.directory, self.vm)
+        self.where = {"directory": text(self.directory, 1000), "host": host, "error": error}
+        return host
+
+    def begin(self, name, label=None):
         run, states = ACTIONS[name]
+        self.adopt()
         with self.lock:
             if self.running():
                 raise Refused("another action is running")
@@ -763,6 +848,15 @@ class Controls:
             updates = (self.reading() or {}).get("updates") or {}
             if name != "start" and (updates.get("run") or {}).get("state") == "running":
                 raise Refused("an update is running on the VM")
+            if name == "snapshot":
+                if label is not None:
+                    snapshot_label(label, [s["name"] for s in state["snapshots"]])
+                host = self.locate()
+                if not host:
+                    raise Refused(f"{self.where['error']}, in {self.directory}")
+
+                def run(controls):
+                    controls.snapshot(host, label, state["state"])
             self.last = {"action": name, "state": "running", "at": time.time(),
                          "ended": None, "message": None, "hint": None}
         threading.Thread(target=self.carry_out, args=(run, self.last), daemon=True).start()
@@ -864,20 +958,98 @@ class Controls:
         if code != 0 and error:
             raise Failed(error)
 
+    def snapshot(self, host, label, before):
+        """The playbook, so that the inventory's settings apply. It gets a
+        session of its own and writes to a file, so it goes on without us: cut
+        in the middle, it would leave the VM off or a disk merge half done."""
+        argv = ["ansible-playbook", "tutner.agent_sandbox.snapshot", "--limit", host, "-e", "snapshot_action=take"]
+        if label is not None:
+            argv += ["-e", f"snapshot_name={label}"]
+        # Its start of the VM is tried only once: no query meanwhile.
+        with VBOXMANAGE:
+            try:
+                log = os.open(self.log, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            except OSError as err:
+                raise Failed(f"{self.log}: {err.strerror}") from None
+            try:
+                # The playbook inherits the lock and holds it to its end.
+                fcntl.flock(log, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.fchmod(log, 0o600)
+                os.ftruncate(log, 0)
+                os.write(log, f"agentbox-web: {int(time.time())} {shlex.join(argv)}\n".encode())
+                playbook = subprocess.Popen(
+                    argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=self.directory,
+                    start_new_session=True,
+                    env={**os.environ, "LC_ALL": "C.UTF-8", "ANSIBLE_NOCOLOR": "1", "ANSIBLE_FORCE_COLOR": "0",
+                         "ANSIBLE_STDOUT_CALLBACK": "default", "ANSIBLE_CALLBACK_RESULT_FORMAT": "json"})
+            except BlockingIOError:
+                raise Failed("another snapshot is being taken") from None
+            except OSError as err:
+                raise Failed(f"ansible-playbook did not run: {err.strerror}") from None
+            finally:
+                os.close(log)
+            code = playbook.wait()
+        self.judge(code, before)
+
+    def judge(self, code=0, before=None):
+        """What the playbook that ended came to, from its log."""
+        why = playbook_failure(tail(self.log))
+        if code == 0 and not why:
+            return
+        message = (why or f"ansible-playbook ended with {code}")[:200].rstrip(". ") + "."
+        if before not in ("poweroff", "aborted") and virtualbox(self.vm).get("state") in ("poweroff", "aborted"):
+            message += " The VM is off now: Start starts it."
+        raise Failed(message, f"less {shlex.quote(self.log)}")
+
+    def locked(self):
+        """Whether a playbook writes to the log."""
+        try:
+            log = os.open(self.log, os.O_RDONLY | os.O_NOFOLLOW)
+        except OSError:
+            return False
+        try:
+            fcntl.flock(log, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError:
+            return False
+        finally:
+            os.close(log)
+        return False
+
+    def adopt(self):
+        """Takes over a snapshot that an agentbox-web before this one began."""
+        with self.lock:
+            if self.running() or not self.locked():
+                return
+            began = re.match(r"agentbox-web: (\d{1,12}) ", tail(self.log))
+            self.last = {"action": "snapshot", "state": "running", "message": None, "hint": None,
+                         "at": int(began[1]) if began else time.time(), "ended": None}
+        threading.Thread(target=self.carry_out, args=(Controls.follow, self.last), daemon=True).start()
+
+    def follow(self):
+        while self.locked():
+            if self.closing.wait(1):
+                return
+        self.judge()
+
     def close(self):
         self.closing.set()
-        if self.running() and self.process and self.process.poll() is None:
+        if self.snapshotting():
+            tell(f"the snapshot goes on without this; its output is in {self.log}")
+        elif self.running() and self.process and self.process.poll() is None:
             self.process.terminate()
 
 
 # The whole of what a request can ask for: its function, and the states of the
-# VM it is for.
+# VM it is for. Only a snapshot takes something from the request, its name.
 ACTIONS = {
     "start": (Controls.start, ("poweroff", "aborted", "saved", "aborted-saved")),
     "stop": (Controls.stop, ("running",)),
     "restart": (Controls.restart, ("running",)),
     "check": (Controls.check, ("running",)),
     "update": (Controls.update, ("running",)),
+    "snapshot": (Controls.snapshot, ("running", "poweroff", "aborted")),    # begin adds its arguments
 }
 
 
@@ -885,8 +1057,8 @@ class Collector:
     """Reads while somebody looks: the first request starts it, IDLE seconds
     without one stop it."""
 
-    def __init__(self, host, user, vm):
-        self.host, self.user, self.vm = host, user, vm
+    def __init__(self, host, user, vm, directory):
+        self.host, self.user, self.vm, self.directory = host, user, vm, directory
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.closing = False
@@ -897,7 +1069,8 @@ class Collector:
         self.host_at = None
         self.installed = None
         self.retry_at = -math.inf
-        self.controls = Controls(host, vm, lambda: self.probe.reading if self.probe else None, self.look)
+        self.controls = Controls(host, vm, directory, lambda: self.probe.reading if self.probe else None,
+                                 self.look)
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
 
@@ -919,6 +1092,12 @@ class Collector:
             if not active:
                 active = True
                 threading.Thread(target=self.read_version, daemon=True).start()
+                threading.Thread(target=self.controls.locate, daemon=True).start()
+            self.controls.adopt()
+            if self.controls.snapshotting():    # VirtualBox is the playbook's now
+                self.wake.wait(INTERVAL)
+                self.wake.clear()
+                continue
             state = virtualbox(self.vm)
             # In the middle of a start or stop VirtualBox can fail to answer.
             if "error" not in state or not self.controls.running() or not self.host_state:
@@ -939,7 +1118,7 @@ class Collector:
         self.wake.set()
 
     def read_version(self):
-        self.installed = installed_version()
+        self.installed = installed_version(self.directory)
 
     def keep_probe(self):
         now = time.monotonic()
@@ -985,6 +1164,7 @@ class Collector:
             "reading": probe.reading if probe else None,
             "installed": self.installed,
             "control": self.controls.last,
+            "ansible": self.controls.where,
         }
 
     def close(self):
@@ -1026,6 +1206,7 @@ PAGE = r'''<!DOCTYPE html>
   </div>
   <div role="tabpanel" id="manage" aria-labelledby="tab-manage" hidden>
     <section id="power"><h2>VM</h2><div class="body"></div></section>
+    <section id="snapshots"><h2>Snapshots</h2><div class="body"></div></section>
     <section id="updates"><h2>Debian's updates on the VM</h2><div class="body"></div></section>
   </div>
 </main>
@@ -1088,6 +1269,7 @@ thead th { border-top: 0; padding-top: 0; }
 tbody th { font-weight: 600; font-size: 12.5px; color: var(--ink); }
 tbody th .soft { font-weight: 400; }
 #projects table { min-width: 1080px; overflow-wrap: break-word; }
+#snapshots table { overflow-wrap: break-word; }
 .figure, .time, #projects code { white-space: nowrap; }
 .meter { height: 4px; min-width: 90px; background: var(--track); margin-top: 5px; }
 .meter div { height: 100%; background: var(--dim); }
@@ -1108,6 +1290,9 @@ button:disabled { color: var(--soft); opacity: .55; cursor: default; border-colo
 .scroll + p { margin-top: 20px; }
 .ask { border: 1px solid var(--warn); padding: 12px 16px; margin: 16px 0 12px; }
 .ask .actions { margin-bottom: 0; }
+input { font: inherit; color: var(--ink); background: var(--deep); border: 1px solid var(--dim); padding: 4px 8px;
+  width: 100%; max-width: 420px; display: block; margin: 4px 0; }
+input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .message { border-top: 1px solid var(--line); padding: 8px 0; }
 .message p { margin: 0; }
 .message pre { margin: 4px 0 0; font: inherit; white-space: pre-wrap; }
@@ -1187,9 +1372,11 @@ function panel(id, data, draw, old) {
   const key = JSON.stringify(data);
   if (drawn[id] === key) return;
   drawn[id] = key;
-  const focused = section.contains(document.activeElement) && document.activeElement.id;
+  const active = document.activeElement, focused = section.contains(active) && active.id;
+  const caret = focused && active.tagName === "INPUT" ? [active.selectionStart, active.selectionEnd] : null;
   section.querySelector(".body").replaceChildren(...[draw(data)].flat());
   if (focused) document.getElementById(focused)?.focus();
+  if (caret) document.getElementById(focused)?.setSelectionRange(...caret);
 }
 
 function machine({ vm, box, guest }) {
@@ -1313,12 +1500,15 @@ function versions({ deployed, installed }) {
 
 // ---- Manage & Control ----
 
-const NAMES = { start: "Start", stop: "Stop", restart: "Restart", check: "Check now", update: "Install" };
+const NAMES = { start: "Start", stop: "Stop", restart: "Restart", check: "Check now", update: "Install",
+  snapshot: "Take snapshot" };
 const DOING = { start: "Starting the VM", stop: "Shutting the VM down", restart: "Restarting the VM",
-  check: "Fetching the package lists", update: "Installing updates" };
+  check: "Fetching the package lists", update: "Installing updates", snapshot: "Taking a snapshot" };
 const DONE = { start: "The VM was started", stop: "The VM was shut down", restart: "The VM was restarted",
-  check: "The package lists were fetched", update: "The update ended" };
+  check: "The package lists were fetched", update: "The update ended",
+  snapshot: "The snapshot was taken" };
 let asking = null, refused = null, shown = null;
+let label = "";     // the snapshot's name as typed, which a redraw must not lose
 
 function button(id, label, off, onclick) {
   const node = el("button", label);
@@ -1329,16 +1519,31 @@ function button(id, label, off, onclick) {
   return node;
 }
 function ask(name) {
+  const before = asking;
   asking = name;
   refused = null;
+  label = "";
   show(shown);
-  document.getElementById(name ? "ask-no" : "do-stop")?.focus();
+  document.getElementById(name === "snapshot" ? "ask-name" : name ? "ask-no" : "do-" + before)?.focus();
 }
+// The question before an action, in the panel it belongs to.
+function question(name, yes, lines) {
+  return el("div", [...lines, el("div", [button("ask-yes", yes, false, () => act(name)),
+    button("ask-no", "Cancel", false, () => ask(null))], "actions")], "ask");
+}
+const ends = (inside) => el("p", inside == null ? "What runs on it is not known now. Whatever does, ends."
+  : inside.length ? "This ends: " + inside.join(", ") + "." : "No project is running.");
+const TOKENS = 'Every "session" repository token is cleared too.';
 async function act(name) {
   asking = refused = null;
+  const request = { method: "POST", headers: { Authorization: "Bearer " + token } };
+  if (name === "snapshot" && label) request.body = label;
   try {
-    const answer = await fetch("/api/" + name, { method: "POST", headers: { Authorization: "Bearer " + token } });
-    if (!answer.ok) refused = { action: name, message: (await answer.text()).trim() };
+    const answer = await fetch("/api/" + name, request);
+    if (!answer.ok) {
+      refused = { action: name, message: (await answer.text()).trim() };
+      if (name === "snapshot") asking = name;     // to correct the name
+    }
   } catch { refused = { action: name, message: "agentbox-web does not answer" }; }
   if (shown) show(shown);
   soon();
@@ -1364,14 +1569,9 @@ function power({ vm, state, error, control, no, busy, updating, ask: wanted, ins
   const on = state === "running", off = ["poweroff", "aborted", "saved", "aborted-saved"].includes(state);
   const parts = [facts([[vm, el("span", state === "poweroff" ? "off" : state, on ? "good" : "warn")]])];
   if (wanted && on && !busy) {
-    parts.push(el("div", [
+    parts.push(question(wanted, wanted === "stop" ? "Shut down" : "Restart", [
       el("p", (wanted === "stop" ? "Shut " : "Restart ") + vm + (wanted === "stop" ? " down?" : "?")),
-      el("p", inside == null ? "What runs on it is not known now. Whatever does, ends."
-        : inside.length ? "This ends: " + inside.join(", ") + "." : "No project is running."),
-      el("p", 'Every "session" repository token is cleared too.', "soft"),
-      el("div", [button("ask-yes", wanted === "stop" ? "Shut down" : "Restart", false, () => act(wanted)),
-        button("ask-no", "Cancel", false, () => ask(null))], "actions"),
-    ], "ask"));
+      ends(inside), el("p", TOKENS, "soft")]));
   } else {
     parts.push(el("div", [
       button("do-start", "Start", !off || busy, () => act("start")),
@@ -1381,6 +1581,50 @@ function power({ vm, state, error, control, no, busy, updating, ask: wanted, ins
     if (updating) parts.push(el("p", "Stop and Restart wait for the update.", "soft"));
   }
   return [...parts, ...mine];
+}
+
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+function snapshots({ vm, state, error, list, where, control, no, busy, ask: wanted, inside }) {
+  const mine = outcome(control, no, ["snapshot"]);
+  if (error) return [el("p", error, "warn"), ...mine];
+  if (!state) return mine.length ? mine : el("p", "Reading", "soft");
+  const parts = [], on = state === "running", host = where && where.host;
+  if (wanted && !busy) {
+    const name = el("input");
+    name.id = "ask-name";
+    name.maxLength = 63;
+    name.value = label;
+    name.autocomplete = "off";
+    name.spellcheck = false;
+    name.addEventListener("input", () => { label = name.value; });
+    parts.push(question("snapshot", "Take snapshot", [
+      el("p", "Take a snapshot of " + vm + "?"),
+      ...(on ? [el("p", "The VM is shut down for it and started again, unless your inventory sets snapshot_poweroff: false."),
+        ends(inside), el("p", TOKENS, "soft")] : []),
+      el("p", "Older snapshots are merged away as your inventory says: by default all but the baseline and the new one."),
+      el("label", ["Name (optional)", name,
+        el("span", "Letters, digits and . _ - only. Without one, it is named after the time.", "soft")])]));
+  } else {
+    const off = busy || !host || !["running", "poweroff", "aborted"].includes(state);
+    parts.push(el("div", button("do-snapshot", "Take snapshot", off, () => ask("snapshot")), "actions"));
+  }
+  parts.push(...mine);
+  if (!where) parts.push(el("p", "Looking for the VM in your inventory", "soft"));
+  else if (!host) parts.push(el("p", "Not from here: " + where.error + ", in " + where.directory
+    + ". Start agentbox-web in your Ansible working directory, or name it with AGENTBOX_DIR.", "warn"));
+  if (!list.length) return [...parts, el("p", "No snapshots yet. The first one is the baseline.", "soft")];
+  const once = (s) => PLAIN.test(s.name) && list.filter((o) => o.name === s.name).length === 1;
+  parts.push(table(["Snapshot", "To go back to it"], list.map((s) => {
+    const notes = [s.baseline && "baseline", s.current && "current"].filter(Boolean).join(", ");
+    return el("tr", [el("td", [s.name, notes ? el("div", notes, "soft") : ""]),
+      el("td", !host ? el("span", "not known without the inventory", "soft")
+        : !once(s) ? el("span", "no command: its name is not unique, or has special characters", "soft")
+          : command("ansible-playbook tutner.agent_sandbox.snapshot --limit " + host
+            + " -e snapshot_action=restore -e snapshot_name=" + s.name))]);
+  })));
+  if (host) parts.push(el("p", "To run in " + where.directory + ". It turns the VM off hard and throws away everything "
+    + "since that snapshot, in every project.", "soft"));
+  return parts;
 }
 
 const WHY = {
@@ -1458,7 +1702,7 @@ function show(s) {
   const control = s.control, doing = control && control.state === "running" ? control.action : null;
   const up = box && box.since ? s.now - Date.parse(box.since + "Z") / 1000 : Infinity;
   let line, tone = "soft";
-  if (["start", "stop", "restart"].includes(doing)) { line = DOING[doing]; tone = "warn"; }
+  if (["start", "stop", "restart", "snapshot"].includes(doing)) { line = DOING[doing]; tone = "warn"; }
   else if (off) line = "The VM is off";
   else if (s.probe.error && up < 120) { line = "The VM is booting"; tone = "warn"; }
   else if (s.probe.error) { line = "No connection to the VM: " + s.probe.error; tone = "bad"; }
@@ -1478,11 +1722,13 @@ function show(s) {
 
   const u = r && r.updates, updating = Boolean(u && u.run && u.run.state === "running");
   const busy = Boolean(doing) || updating;
-  if (!box || box.state !== "running" || busy) asking = null;
+  if (!box || busy || (box.state !== "running" && asking !== "snapshot")) asking = null;
   const inside = r && !old && r.projects ? r.projects.filter((p) => p.containers.length)
     .map((p) => p.name + " (" + p.containers.map((c) => c.kind).join(", ") + ")") : null;
   panel("power", { vm: s.vm, state: box && box.state, error: box && box.error, control, no: refused, busy, updating,
-    ask: asking, inside }, power);
+    ask: asking === "snapshot" ? null : asking, inside }, power);
+  panel("snapshots", { vm: s.vm, state: box && box.state, error: box && box.error, list: box && box.snapshots,
+    where: s.ansible, control, no: refused, busy, ask: asking === "snapshot", inside }, snapshots);
   draw("updates", r && { u, stale: Boolean(u) && s.now - (u.lists || 0) > OLD_LISTS, control, no: refused, busy }, updates);
   draw("versions", r && { deployed: r.deployed, installed: s.installed }, versions);
 }
@@ -1573,8 +1819,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, "application/json", body)
 
     def do_POST(self):
-        """An action. The path names it, and nothing else in the request counts.
-        Or the one-time code, for the token."""
+        """An action. The path names it, and nothing else in the request counts
+        but a snapshot's name, the body. Or the one-time code, for the token."""
         if not self.named():
             return
         if self.path == "/api/open":
@@ -1584,22 +1830,27 @@ class Handler(BaseHTTPRequestHandler):
         name = self.path.removeprefix("/api/")
         if name not in ACTIONS or self.path != f"/api/{name}":
             return self.refuse()
-        if not self.allowed() or not self.own():
+        if not self.allowed() or not self.own(MAX_LABEL if name == "snapshot" else 0):
             return
+        # A byte that is not ASCII becomes a character that no name may have.
+        label = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("ascii", "replace")
         try:
-            self.server.collector.controls.begin(name)
+            self.server.collector.controls.begin(name, label or None)
         except Refused as err:
             return self.answer(409, "text/plain; charset=utf-8", f"{err}\n".encode())
         self.server.collector.look()
         self.answer(202, "text/plain", b"started\n")
 
-    def own(self):
-        """From this page itself, and with no body."""
+    def own(self, limit=0):
+        """From this page itself, and with no body, or one of up to limit bytes."""
         if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
             self.answer(403, "text/plain", b"wrong origin\n")
             return False
-        if self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers:
-            self.answer(400, "text/plain", b"no body expected\n")
+        lengths = self.headers.get_all("Content-Length") or ["0"]
+        if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,3}", lengths[0]) or int(lengths[0]) > limit \
+                or "Transfer-Encoding" in self.headers:
+            self.answer(400, "text/plain", f"a name of up to {limit} characters expected\n".encode()
+                        if limit else b"no body expected\n")
             return False
         return True
 
@@ -1734,7 +1985,10 @@ def main():
         die(f"not a VM name: {vm}")
     if not (port.isascii() and port.isdigit() and 0 < int(port) < 65536):
         die(f"not a port: {port}")
-    collector = Collector(host, user, vm)
+    directory = os.path.abspath(os.path.expanduser(os.environ.get("AGENTBOX_DIR") or "."))
+    if not os.path.isdir(directory):
+        die(f"AGENTBOX_DIR is not a directory: {directory}")
+    collector = Collector(host, user, vm, directory)
     try:
         server = Server(int(port), collector)
     except OSError as err:

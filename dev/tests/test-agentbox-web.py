@@ -4,7 +4,7 @@
     python3 dev/tests/test-agentbox-web.py
 
 Runs the server in this process, with stand-ins for ssh, VBoxManage,
-ansible-galaxy and xdg-open on PATH. See dev/linting.md, "The dashboard".
+the ansible commands and xdg-open on PATH. See dev/linting.md, "The dashboard".
 """
 import hashlib
 import http.client
@@ -44,6 +44,7 @@ exec sleep 600
 VBOX = """#!/bin/sh
 # VirtualBox locks the VM for every command: two at once are noted.
 if mkdir "$FAKE/busy" 2>/dev/null; then trap 'rmdir "$FAKE/busy"' EXIT; sleep 0.03; else echo "$*" >>"$FAKE/overlap"; fi
+echo "$*" >>"$FAKE/calls"
 case $1 in
   showvminfo) printf 'name="sandbox-vm"\\nmemory=4096\\ncpus=4\\nVMState="%s"\\nVMStateChangeTime="2026-12-21T21:33:02.000000000"\\n' "$(cat "$FAKE/state")" ;;
   startvm|controlvm)
@@ -60,6 +61,21 @@ GALAXY = """#!/bin/sh
 case $LC_ALL in *UTF-8) ;; *) exit 1 ;; esac
 echo '{"/x": {"tutner.agent_sandbox": {"version": "0.18.0"}}}'
 """
+
+INVENTORY = """#!/bin/sh
+cat inventory.json 2>/dev/null || echo '{"_meta": {"hostvars": {}}, "all": {"children": ["ungrouped"]}}'
+[ ! -e broken ]
+"""
+# Runs until $FAKE/hold is gone, as a playbook that takes its time.
+PLAYBOOK = """#!/bin/sh
+echo "$PWD: $*" >>"$FAKE/playbook.log"
+echo $$ >"$FAKE/playbook.pid"
+: >"$FAKE/calls"
+while [ -e "$FAKE/hold" ]; do sleep 0.05; done
+[ -s "$FAKE/calls" ] && cp "$FAKE/calls" "$FAKE/meanwhile"
+echo; cat "$FAKE/output"; exit "$(cat "$FAKE/playbook.code")"
+"""
+RECAP = "PLAY RECAP *****\nsandbox-vm : ok=20 changed=4 unreachable=0 failed=%d skipped=9\n"
 
 OPENER = """#!/bin/sh
 echo "$*" >"$FAKE/opened.new"; mv "$FAKE/opened.new" "$FAKE/opened"
@@ -119,14 +135,14 @@ def until(what, condition, seconds=10):
 class Site:
     """The server, and the stand-ins' directory."""
 
-    def __init__(self, web, base):
+    def __init__(self, web, base, vm="sandbox-vm"):
         self.web, self.base = web, base
-        self.collector = web.Collector("sandbox-vm", "agent", "sandbox-vm")
+        self.collector = web.Collector("sandbox-vm", "agent", vm, f"{base}/work")
         self.server = web.Server(0, self.collector)
         self.port = self.server.server_port
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def request(self, path, method="GET", token=None, host=None, headers=()):
+    def request(self, path, method="GET", token=None, host=None, headers=(), data=b""):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         connection.putrequest(method, path, skip_host=True)
         connection.putheader("Host", host or f"127.0.0.1:{self.port}")
@@ -134,16 +150,17 @@ class Site:
             connection.putheader("Authorization", f"Bearer {token}")
         for name, value in headers:
             connection.putheader(name, value)
-        connection.endheaders()
+        connection.endheaders(data or None)
         answer = connection.getresponse()
         body = answer.read()
         connection.close()
         return answer, body
 
-    def act(self, name, origin=None, headers=(), token=None):
+    def act(self, name, origin=None, headers=(), token=None, data=b""):
         own = f"http://127.0.0.1:{self.port}"
         answer, body = self.request(f"/api/{name}", "POST", token=token or self.server.token,
-                                    headers=[("Origin", origin or own), *headers])
+                                    headers=[("Origin", origin or own), *headers,
+                                             *([("Content-Length", str(len(data)))] if data else [])], data=data)
         return answer.status, body.decode()
 
     def ended(self):
@@ -235,7 +252,11 @@ def test_refused_actions(site):
         assert site.request(path, "POST", token=site.server.token)[0].status == 403, "without an origin"
         for origin in ("null", "http://evil.example", "http://127.0.0.1:1", f"http://localhost:{site.port}"):
             assert site.act(name, origin)[0] == 403, origin
-        assert site.act(name, headers=[("Content-Length", "2")])[0] == 400
+        for length in ("64", "-1", "+1", "x", "9999999"):
+            assert site.act(name, headers=[("Content-Length", length)])[0] == 400, length
+        assert site.act(name, headers=[("Content-Length", "0"), ("Content-Length", "2")])[0] == 400
+        if name != "snapshot":
+            assert site.act(name, data=b"x") == (400, "no body expected\n"), name
         assert site.act(name, headers=[("Transfer-Encoding", "chunked")])[0] == 400
         for method in ("GET", "PUT", "DELETE", "HEAD", "OPTIONS"):
             assert site.request(path, method, token=site.server.token, headers=[own])[0].status == 405, method
@@ -630,13 +651,171 @@ def test_probe(web, base):
     assert probe["Squid"](f"{base}/none").read() is None
 
 
+def test_find_host(web, base):
+    work = f"{base}/inventories"
+    os.mkdir(work)
+
+    def find(vm="sandbox-vm", **groups):
+        meta = groups.pop("meta", {})
+        put(work, "inventory.json", json.dumps({"_meta": {"hostvars": meta}, **groups}))
+        return web.find_host(work, vm)
+
+    assert "no host" in web.find_host(work, "sandbox-vm")[1]
+    assert find(agent_sandbox={"hosts": ["sandbox-vm", "b"]}) == ("sandbox-vm", None)
+    assert find(agent_sandbox={"children": ["x", "agent_sandbox"]}, x={"hosts": ["sandbox-vm"]})[0] == "sandbox-vm"
+    assert "no host" in find(all={"hosts": ["sandbox-vm"]})[1]
+    named = {"a": {"vm_name": "sandbox-vm"}, "sandbox-vm": {"vm_name": "other"}, "c": {"vm_name": "{{ x }}"}}
+    assert find(meta=named, agent_sandbox={"hosts": ["a", "sandbox-vm", "c"]}) == ("a", None)
+    named["b"] = {"vm_name": "sandbox-vm"}
+    assert "more than one" in find(meta=named, agent_sandbox={"hosts": ["a", "b"]})[1]
+    assert "pattern" in find("a:b", agent_sandbox={"hosts": ["a:b"]})[1]
+    for broken in ({"agent_sandbox": []}, {"agent_sandbox": {"hosts": 7}}):
+        assert "gave no inventory" in find(**broken)[1]
+    put(work, "inventory.json", "nonsense")
+    assert "gave no inventory" in web.find_host(work, "sandbox-vm")[1]
+    put(work, "broken", "")
+    assert "could not read" in web.find_host(work, "sandbox-vm")[1]
+
+
+def test_playbook_failure(web):
+    why = web.playbook_failure
+    assert why("x\n" + RECAP % 0) is None
+    assert why("x\n") == why("") == "the playbook did not run to its end"
+    assert why('\nfatal: [a]: FAILED! => {"msg": "did not power off"}\n\n' + RECAP % 1) == "did not power off"
+    assert why('\nfatal: [a]: FAILED! => {"msg": "non-zero return code", "stderr": "0%\\nVBoxManage: error: no"}\n') \
+        == "VBoxManage: error: no"
+    assert why('\nfatal: [a]: FAILED! => broken\n') == "a task failed"
+    assert why("\nERROR! the playbook: x could not be found\n") == "the playbook: x could not be found"
+
+
+def test_snapshot(web, base):
+    work, log = f"{base}/work", f"{base}/work/{web.SNAPSHOT_LOG}"
+    command = f"{work}: tutner.agent_sandbox.snapshot --limit sandbox-vm -e snapshot_action=take"
+    put(base, "state", "running")
+    put(base, "output", RECAP % 0)
+    put(base, "playbook.code", "0")
+    put(work, web.SNAPSHOT_LOG, "the run before\n")
+
+    def played():
+        try:
+            with open(f"{base}/playbook.log", encoding="utf-8") as handle:
+                return handle.read().splitlines()
+        except FileNotFoundError:
+            return []
+
+    # Without the VM in the inventory, only the snapshot is refused.
+    site = Site(web, base)
+    until("the inventory", lambda: site.status()["ansible"])
+    assert site.status()["ansible"]["host"] is None
+    code, message = site.act("snapshot")
+    assert code == 409 and "no host for the VM sandbox-vm" in message and work in message, message
+    put(work, "inventory.json", json.dumps({"_meta": {"hostvars": {}}, "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
+
+    for name in (b"a b", b"a'b", b'a"b', b"{{x}}", b"-x", b".x", b"a\n", b"a=b", b"a/b", "\xe4".encode(), b"\xff", b"\0",
+                 b"123e4567-e89b-12d3-a456-426614174000", b"base", b"pre"):
+        code, message = site.act("snapshot", data=name)
+        assert code == 409, (name, message)
+    assert site.act("snapshot", data=b"x" * 64) == (400, "a name of up to 63 characters expected\n")
+    assert not played() and site.collector.controls.last is None
+
+    assert site.act("snapshot")[0] == 202
+    assert site.ended()["state"] == "done", site.collector.controls.last
+    assert site.status()["ansible"] == {"directory": work, "host": "sandbox-vm", "error": None}
+    assert os.stat(log).st_mode & 0o777 == 0o600
+    with open(log, encoding="utf-8") as handle:
+        assert "the run before" not in handle.read()
+    for name in (b"x" * 63, b"pre-session.2_A"):
+        assert site.act("snapshot", data=name)[0] == 202
+        assert site.ended()["state"] == "done"
+    assert played() == [command, f"{command} -e snapshot_name={'x' * 63}", f"{command} -e snapshot_name=pre-session.2_A"]
+
+    # While it runs: nothing else, and no question to VirtualBox.
+    put(base, "hold", "")
+    assert site.act("snapshot")[0] == 202
+    until("the playbook", lambda: len(played()) == 4)
+    assert site.act("stop") == (409, "another action is running\n")
+    time.sleep(0.5)
+    assert site.status()["control"]["state"] == "running"
+    os.unlink(f"{base}/hold")
+    assert site.ended()["state"] == "done"
+    assert not os.path.exists(f"{base}/meanwhile"), "VBoxManage while the playbook ran"
+
+    # It failed, and left the VM off.
+    put(base, "hold", "")
+    put(base, "output", '\nfatal: [sandbox-vm]: FAILED! => {"msg": "no <b>space</b>"}\n' + RECAP % 1)
+    put(base, "playbook.code", "2")
+    assert site.act("snapshot")[0] == 202
+    until("the playbook", lambda: len(played()) == 5)
+    put(base, "state", "poweroff")
+    os.unlink(f"{base}/hold")
+    last = site.ended()
+    assert last["state"] == "failed" and last["hint"] == f"less {log}", last
+    assert last["message"] == "no <b>space</b>. The VM is off now: Start starts it.", last
+    assert site.act("snapshot")[0] == 202, "the VM is off, which fits too"
+    assert site.ended()["message"] == "no <b>space</b>.", site.collector.controls.last
+
+    # An update on the VM, and states that do not fit.
+    put(base, "state", "saved")
+    assert site.act("snapshot") == (409, "the VM is saved\n")
+    put(base, "state", "running")
+    reading = json.loads(json.dumps(READING))
+    reading["updates"]["run"]["state"] = "running"
+    put(base, "lines", json.dumps(reading) + "\n")
+    site.collector.drop()
+    until("the update", lambda: (r := site.status()["reading"]) and r["updates"]["run"]["state"] == "running")
+    assert site.act("snapshot") == (409, "an update is running on the VM\n")
+    put(base, "lines", json.dumps(READING) + "\n")
+    site.close()
+
+    # The script ended in the middle: the playbook goes on, the next one finds it.
+    put(base, "hold", "")
+    put(base, "output", RECAP % 0)
+    put(base, "playbook.code", "0")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    said = f"{base}/snapshot-web.log"
+    with open(said, "w", encoding="utf-8") as handle:
+        script = subprocess.Popen([sys.executable, SOURCE, "--no-open"], stderr=handle, start_new_session=True, env={
+            **os.environ, "AGENTBOX_WEB_PORT": str(port), "AGENTBOX_DIR": work})
+
+    def told():
+        with open(said, encoding="utf-8") as handle:
+            return handle.read()
+
+    until("the URL", lambda: "Ctrl-C ends it" in told())
+    before = len(played())
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    connection.request("POST", "/api/snapshot", headers={
+        "Origin": f"http://127.0.0.1:{port}", "Authorization": "Bearer " + re.search(r"/#(\S+)", told()).group(1)})
+    assert connection.getresponse().status == 202
+    connection.close()
+    until("the playbook", lambda: len(played()) == before + 1)
+    os.killpg(script.pid, signal.SIGINT)        # as Ctrl-C does, to all in the terminal
+    assert script.wait(10) == 0
+    assert f"goes on without this; its output is in {log}" in told(), told()
+    with open(f"{base}/playbook.pid", encoding="utf-8") as handle:
+        assert alive(int(handle.read()))
+    site = Site(web, base)
+    assert site.act("stop") == (409, "another action is running\n")
+    control = site.status()["control"]
+    assert control["action"] == "snapshot" and time.time() - control["at"] < 20, control
+    time.sleep(0.5)
+    os.unlink(f"{base}/hold")
+    assert site.ended()["state"] == "done", site.collector.controls.last
+    assert not os.path.exists(f"{base}/meanwhile"), "VBoxManage while the playbook ran"
+    until("a reading", lambda: site.status()["reading"])
+    site.close()
+
+
 def main():
     web = load()
     web.INTERVAL, web.RETRY = 0.1, 0.2
     with tempfile.TemporaryDirectory() as base:
         os.mkdir(f"{base}/bin")
+        os.mkdir(f"{base}/work")
         for name, content in (("ssh", SSH), ("VBoxManage", VBOX), ("ansible-galaxy", GALAXY),
-                              ("xdg-open", OPENER)):
+                              ("xdg-open", OPENER), ("ansible-inventory", INVENTORY), ("ansible-playbook", PLAYBOOK)):
             put(base, f"bin/{name}", content, 0o755)
         os.environ["PATH"] = f"{base}/bin:{os.environ['PATH']}"
         os.environ["FAKE"] = base
@@ -647,6 +826,8 @@ def main():
         test_probe(web, base)
         test_updates(web)
         test_script(web, base)
+        test_find_host(web, base)
+        test_playbook_failure(web)
         site = Site(web, base)
         test_http(site)
         test_off(site)
@@ -658,6 +839,7 @@ def main():
         test_bad_lines(web, base)
         put(base, "lines", json.dumps(READING) + "\n")
         test_actions(web, base)
+        test_snapshot(web, base)
     print("ok")
 
 

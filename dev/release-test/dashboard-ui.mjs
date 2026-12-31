@@ -150,6 +150,51 @@ async function actions() {
   ok("restarted", await until('document.getElementById("power").innerText.includes("was restarted")'));
 }
 
+async function snapshots() {
+  const asked = () => fs.existsSync(`${fake}/playbook.log`)
+    ? fs.readFileSync(`${fake}/playbook.log`, "utf8").trim().split("\n") : [];
+  const type = (value) => call("Input.insertText", { text: value });
+  ok("restore command", (await text("snapshots")).includes(
+    "snapshot --limit sandbox-vm -e snapshot_action=restore -e snapshot_name=base"));
+  await focus("do-snapshot");
+  await press("Enter");
+  await wait(200);
+  ok("snapshot asks, name focused", await focused() === "ask-name");
+  await press("Enter");
+  await wait(300);
+  ok("Enter in the name takes nothing", asked().length === 0 && await focused() === "ask-name");
+  await type("base");
+  await js('document.getElementById("ask-name").setSelectionRange(1, 2)');
+  fs.writeFileSync(`${fake}/lines`, fs.readFileSync(`${fake}/lines`, "utf8").replace('"docs", ', ""));
+  await js('delete drawn.snapshots; show(shown)');
+  await wait(2500);
+  ok("name, cursor and focus survive a redraw", await js(
+    '(() => { const n = document.activeElement; return n.id === "ask-name" && n.value === "base" && n.selectionStart === 1 && n.selectionEnd === 2; })()'));
+  await picture("ask-snapshot");
+  await resize(500);
+  ok("no sideways scroll at 500, asking", await js("document.documentElement.scrollWidth <= 500"));
+  await picture("ask-snapshot-500");
+  await resize(1240);
+  await click("ask-yes");
+  ok("a name in use is refused", await until(
+    'document.getElementById("snapshots").innerText.includes("there is a snapshot base already")'));
+  ok("and stays in the field", await js('document.getElementById("ask-name").value === "base"') && asked().length === 0);
+  await picture("refused");
+  ok("the refusal alone is in the console", messages.length === 1 && messages[0].includes("409"));
+  messages.length = 0;
+  await click("ask-no");
+  ok("cancel focuses its button", await focused() === "do-snapshot");
+  await click("do-snapshot");
+  ok("the name is empty again", await js('document.getElementById("ask-name").value === ""'));
+  await focus("ask-name");
+  await type("pre-session");
+  await click("ask-yes");
+  ok("snapshot running", await connection("Taking a snapshot"));
+  await picture("taking");
+  ok("snapshot taken", await until('document.getElementById("snapshots").innerText.includes("The snapshot was taken")'));
+  ok("with the name", asked().length === 1 && asked()[0].endsWith("-e snapshot_action=take -e snapshot_name=pre-session"));
+}
+
 async function access(once) {
   ok("console empty", messages.length === 0);
   messages.forEach((m) => console.log(m));
@@ -178,6 +223,7 @@ try {
   const once = fs.readFileSync(`${fake}/onetime`, "utf8");
   await tabs(once);
   await actions();
+  await snapshots();
   await access(once);
 } finally {
   chromium.kill();

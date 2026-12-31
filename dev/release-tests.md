@@ -305,6 +305,13 @@ opens nothing. In the tab "Manage & Control":
 - A package whose update brings another version of a configuration file changed
   on the VM shows as held back after *Install*, and its file is as before.
 - A reboot that is due shows, and is gone after *Restart*.
+- *Take snapshot*, beside `VBoxManage snapshot <vm> list`: with a name and
+  without; a name in use is refused and the VM runs on; of three in a row, the
+  baseline and the newest are left. `agentbox-web` ended in the middle: the
+  playbook finishes, and the next start shows it running and refuses *Stop*.
+  With the VM off, it stays off. The page's restore command brings the VM back.
+  Started in a directory without the inventory, the button is off with its
+  reason.
 
 ### A smaller run
 
@@ -343,6 +350,10 @@ that ran earlier counts only if nothing it tests has changed since.
   part `a`, without a try by hand, reports "stopped at the old tag" and "names
   the image"; and after `$S/try` without `upgrade-undo.sh`, it stops at once. So
   far tested without a VM only, with the logs of the release test of `v0.27.0`.
+- The dashboard's snapshots (issue #63): the checks of
+  [the dashboard](#the-steps), with `dev/release-test/dashboard-control.sh` and
+  `dashboard-ui.sh`. Both ran without a failure on 2026-12-31, from the
+  uncommitted tree.
 
 ## Not covered yet
 
