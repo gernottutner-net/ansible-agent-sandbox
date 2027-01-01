@@ -100,6 +100,7 @@ def main():
     tests = load_tests()
     web = tests.load()
     web.INTERVAL = web.RETRY = 1
+    web.INVENTORY_AGE = 3600    # so that only the page can ask for it
     base = tempfile.mkdtemp(dir=os.environ["S"])
     os.mkdir(base + "/bin")
     stand_ins = {
@@ -109,8 +110,6 @@ def main():
                      ('cat "$FAKE/errors"', 'sleep 2; cat "$FAKE/errors"')),
         "VBoxManage": adapt(tests.VBOX,
                             ("memory=4096", "memory=6144"),
-                            ('SnapshotName-1="pre"\\nSnapshotUUID-1="b"\\n', ""),
-                            ('CurrentSnapshotUUID="b"', 'CurrentSnapshotUUID="a"'),
                             ("2026-12-21T21:33:02",
                              time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(NOW - 9000)))),
         "ansible-inventory": tests.INVENTORY,
@@ -122,7 +121,13 @@ def main():
         tests.put(base, "bin/" + name, script, 0o755)
     os.mkdir(base + "/work")
     tests.put(base, "work/inventory.json",
-              json.dumps({"_meta": {"hostvars": {}}, "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
+              json.dumps({"_meta": {"hostvars": {"sandbox-vm": {"snapshot_pinned": ["before-upgrade"]}}},
+                          "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
+    # As after a restore of base and another take: the pinned one on a branch of its own.
+    tests.put(base, "snapshots", "".join(
+        f'SnapshotName{key}="{name}"\nSnapshotUUID{key}="{name}"\n'
+        for key, name in (("", "base"), ("-1", "before-upgrade"), ("-2", "new-cart")))
+        + 'CurrentSnapshotUUID="new-cart"\n')
     os.environ["PATH"] = base + "/bin:" + os.environ["PATH"]
     os.environ["FAKE"] = base
     for name, content in (("lines", json.dumps(READING) + "\n"), ("state", "running"), ("boot", "a"), ("code", "0"),

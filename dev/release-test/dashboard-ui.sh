@@ -9,9 +9,9 @@ CONF=${RT_CONF:-$REPO/local/release-test.conf}
 export S CHROMIUM=${CHROMIUM:-chromium} CHROMIUM_DIR=${CHROMIUM_DIR:-$HOME/.cache}
 mkdir -p "$S/shots"; rm -f "$S/ui.url"
 
-python3 "$RT/dashboard-ui-server.py" 70 > "$S/ui.url" 2> "$S/ui.err" & server=$!
+python3 "$RT/dashboard-ui-server.py" 110 > "$S/ui.url" 2> "$S/ui.err" & server=$!
 for i in $(seq 40); do [ -s "$S/ui.url" ] && break; sleep .1; done
 read -r url fake < "$S/ui.url"
-timeout 60 node "$RT/dashboard-ui.mjs" "$url" "$fake" "$S/shots"; rc=$?
+timeout 100 node "$RT/dashboard-ui.mjs" "$url" "$fake" "$S/shots"; rc=$?
 kill $server; head -c 600 "$S/ui.err"
 exit $rc

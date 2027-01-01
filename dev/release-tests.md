@@ -307,7 +307,9 @@ opens nothing. In the tab "Manage & Control":
 - A reboot that is due shows, and is gone after *Restart*.
 - *Take snapshot*, beside `VBoxManage snapshot <vm> list`: with a name and
   without; a name in use is refused and the VM runs on; of three in a row, the
-  baseline and the newest are left. `agentbox-web` ended in the middle: the
+  baseline and the newest are left. With a name in `snapshot_pinned` and the
+  baseline restored before the next take, the pinned one is left too, and the page
+  has the branch and the pin. `agentbox-web` ended in the middle: the
   playbook finishes, and the next start shows it running and refuses *Stop*.
   With the VM off, it stays off. The page's restore command brings the VM back.
   Started in a directory without the inventory, the button is off with its
@@ -354,7 +356,12 @@ that ran earlier counts only if nothing it tests has changed since.
   [the dashboard](#the-steps), with `dev/release-test/dashboard-control.sh` and
   `dashboard-ui.sh`. Both ran without a failure on 2026-12-31, from the
   uncommitted tree.
-
+- The pins and the tree on the dashboard (issue #64): the same two scripts, both
+  changed since. On 2027-01-01, from the uncommitted tree, `dashboard-ui.sh`
+  passed, and of `dashboard-control.sh` the new part, `check_pins`, alone.
+- A pin that YAML does not read as text, such as `2027-01-01` without quotes:
+  `take` keeps the snapshot. Passed on `rt-vm` on 2027-01-01, from the
+  uncommitted tree.
 - The pruning and the failures of the playbook `snapshot` (issue #64): a pinned
   branch and another one, `snapshot_keep: 2` with two children, `restore` with
   an unknown name, a failed take and a failed merge, `snapshot_poweroff: false`.

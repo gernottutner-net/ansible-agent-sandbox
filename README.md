@@ -706,7 +706,8 @@ snapshot_pinned:          # these for good, whatever take does
 ```
 
 A pin goes by name, so you can set it before or after you take the snapshot,
-but before the next `take`. What it means:
+but before the next `take`. [The dashboard](#the-dashboard) shows which
+snapshots are pinned. What a pin means:
 
 - **It protects from `take` only.** `snapshot_action=delete` deletes a pinned
   snapshot too, and `destroy` all of them.
@@ -1276,7 +1277,7 @@ agentbox-web: sandbox-vm at http://127.0.0.1:8770/#<token>  (Ctrl-C ends it)
 
 ![The tab Monitor in a browser, amber on black. VM: sandbox-vm running, with its memory, disk and load. Projects: api and webshop with a session and an editor each, webshop also with a shell, with memory, CPUs and processes against their limits; docs is not running. Below: the hosts the egress rules refused, three messages between webshop and api, and the versions.](docs/images/dashboard.png)
 
-![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Snapshots: the button Take snapshot, and the snapshot base, baseline and current, with the command to go back to it. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
+![The tab Manage & Control. VM: sandbox-vm running, with the buttons Start, which is off, Stop and Restart. Snapshots: the button Take snapshot, and a tree of three snapshots, each with the command to go back to it: base, the baseline, and two that build on it, before-upgrade, pinned, and new-cart, the current one. Debian's updates on the VM: two pending, sudo and tzdata, with their old and new versions; a reboot due for a new kernel; the buttons Check now and Install 2 updates; squid held back because its configuration file was changed on the VM.](docs/images/dashboard-manage.png)
 
 The projects, hosts, messages and updates in the pictures are made up.
 
@@ -1303,7 +1304,7 @@ The tab **Manage & Control**:
 | Panel | What it does |
 |---|---|
 | VM | *Start*, headless; *Stop*, a clean shutdown; *Restart*. *Stop* and *Restart* first name what they end, and ask |
-| Snapshots | the snapshots, each with the command to go back to it; *Take snapshot* runs the playbook [`snapshot`](#snapshots-and-teardown), after it has named what that ends, and asked |
+| Snapshots | the snapshots as VirtualBox's tree, with the baseline, the current and the pinned ones marked, each with the command to go back to it; *Take snapshot* runs the playbook [`snapshot`](#snapshots-and-teardown), after it has named what that ends, and asked |
 | Debian's updates on the VM | the pending updates, those held back and why, whether a reboot is due; *Check now* fetches the package lists, *Install* installs what [the daily run](#keeping-the-vm-up-to-date) would |
 
 - **One action at a time.** While an update runs, *Stop* and *Restart* wait.
@@ -1314,6 +1315,15 @@ The tab **Manage & Control**:
   A VM that is off stays off. Its name is optional: up to 63 letters, digits and
   `.` `_` `-`, beginning with a letter or digit, and not in use yet. Without one
   it is `auto-<date>-<time>`.
+- **The tree** shows which snapshot builds on which. Below the sixth level the
+  names are not indented further, and the line begins with "…".
+- **Pinned snapshots** are those in
+  [`snapshot_pinned`](#snapshots-and-teardown), and the question before *Take
+  snapshot* names them too. A pin without a snapshot is listed as "Pinned, but
+  not there". After a change in `50-mine.yml`, reload the page; left
+  open, it reads the inventory once a minute. *Take snapshot* always uses the
+  current one. If the list is a template (`{{ … }}`), the page says that it
+  can't read the pins; `take` still follows them.
 - **Where the snapshot's playbook runs:** in the directory you started
   `agentbox-web` in, or the one `AGENTBOX_DIR` names. If the inventory there has
   no host for the VM, the button is off and the page says why; the rest works.

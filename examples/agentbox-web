@@ -55,6 +55,7 @@ INTERVAL = 5            # seconds between two readings
 IDLE = 60               # seconds without a request until the probe stops
 STALE = 90              # seconds without a line until the probe is restarted
 RETRY = 10              # seconds between two attempts to reach the VM
+INVENTORY_AGE = 60      # seconds until the inventory is read again, for its pins
 MAX_LINE = 1024 * 1024  # bytes in one line of the probe
 MAX_ITEMS = 200         # entries of any list from the VM
 STOP_TIMEOUT = 120      # seconds for a clean shutdown
@@ -626,15 +627,25 @@ def ask_virtualbox(vm):
     current = re.search(r'^CurrentSnapshotUUID="([^"\n]*)"$', out, re.M)
     names = re.findall(r'^SnapshotName([-0-9]*)="(.*)"$', out, re.M)
     uuids = dict(re.findall(r'^SnapshotUUID([-0-9]*)="([^"\n]*)"$', out, re.M))
+    keys = {key for key, _ in names}
     return {
         "state": info.get("VMState", "unknown"),
         "since": info.get("VMStateChangeTime", "")[:19],    # UTC
         "memory_mb": int(info["memory"]) if info.get("memory", "").isdigit() else None,
         "cpus": int(info["cpus"]) if info.get("cpus", "").isdigit() else None,
         "snapshots": [{"name": text(name), "baseline": key == "",
-                       "current": bool(current) and uuids.get(key) == current.group(1)}
+                       "current": bool(current) and uuids.get(key) == current.group(1),
+                       "more": more(key, keys)}
                       for key, name in names],
     }
+
+
+def more(key, keys):
+    """A snapshot's place in the tree, for the lines before its name: for it
+    and each one it builds on, from the root's child down, whether a sibling
+    follows. VirtualBox's key -1-2 is the second child of the root's first."""
+    steps = key.split("-")[1:]
+    return ["-".join(["", *steps[:i], str(int(step) + 1)]) in keys for i, step in enumerate(steps)]
 
 
 def installed_version(directory):
@@ -647,13 +658,25 @@ def installed_version(directory):
         return None
 
 
+def pins(value):
+    """The names in snapshot_pinned, as strings like the role has them, or None:
+    a template is not resolved here, and what is no list makes the role fail."""
+    if not isinstance(value, list) or not all(isinstance(v, (str, int, float)) for v in value):
+        return None
+    names = [str(v) for v in value]
+    if any("{{" in name or "{%" in name for name in names):
+        return None
+    return [text(name) for name in dict.fromkeys(names) if name]
+
+
 def find_host(directory, vm):
-    """(the VM's host in the inventory of that directory, None), or (None, why not)."""
+    """(the VM's host in the inventory of that directory, None, its pins), or
+    (None, why not, None)."""
     code, out = command(["ansible-inventory", "--list"], directory)
     if code is None:
-        return None, "ansible-inventory did not run"
+        return None, "ansible-inventory did not run", None
     if code != 0:
-        return None, "ansible-inventory could not read the inventory"
+        return None, "ansible-inventory could not read the inventory", None
     try:
         inventory = json.loads(out)
         hosts, groups, seen = set(), ["agent_sandbox"], set()
@@ -666,12 +689,12 @@ def find_host(directory, vm):
         known = inventory["_meta"]["hostvars"]
         found = [h for h in hosts if known.get(h, {}).get("vm_name", h) == vm]
     except (ValueError, KeyError, TypeError, AttributeError):
-        return None, "ansible-inventory gave no inventory"
+        return None, "ansible-inventory gave no inventory", None
     if len(found) != 1:
-        return None, f"{'more than one' if found else 'no'} host for the VM {vm} in the group agent_sandbox"
+        return None, f"{'more than one' if found else 'no'} host for the VM {vm} in the group agent_sandbox", None
     if not PROJECT.match(found[0]):     # it goes into --limit, which takes patterns
-        return None, "the host's name has characters that --limit reads as a pattern"
-    return found[0], None
+        return None, "the host's name has characters that --limit reads as a pattern", None
+    return found[0], None, pins(known.get(found[0], {}).get("snapshot_pinned", []))
 
 
 def snapshot_label(label, taken):
@@ -816,7 +839,8 @@ class Controls:
     def __init__(self, host, vm, directory, reading, wake):
         self.host, self.vm, self.directory = host, vm, directory
         self.log = os.path.join(directory, SNAPSHOT_LOG)
-        self.where = None       # the working directory and the VM's host in its inventory
+        self.where = None       # the working directory, and the VM's host and pins in its inventory
+        self.locating = threading.Lock()
         self.reading, self.wake = reading, wake     # the probe's last one; look again now
         self.lock = threading.Lock()
         self.last = None
@@ -830,8 +854,10 @@ class Controls:
         return self.running() and self.last["action"] == "snapshot"
 
     def locate(self):
-        host, error = find_host(self.directory, self.vm)
-        self.where = {"directory": text(self.directory, 1000), "host": host, "error": error}
+        with self.locating:     # so that the last one to ask has the last word
+            host, error, pinned = find_host(self.directory, self.vm)
+            # Of the inventory, only this reaches the page.
+            self.where = {"directory": text(self.directory, 1000), "host": host, "error": error, "pinned": pinned}
         return host
 
     def begin(self, name, label=None):
@@ -1068,6 +1094,8 @@ class Collector:
         self.host_state = None
         self.host_at = None
         self.installed = None
+        self.again = False      # somebody asked for the inventory as it is now
+        self.finder = None      # the thread that reads it
         self.retry_at = -math.inf
         self.controls = Controls(host, vm, directory, lambda: self.probe.reading if self.probe else None,
                                  self.look)
@@ -1075,7 +1103,7 @@ class Collector:
         self.thread.start()
 
     def loop(self):
-        active = False
+        active, located = False, -math.inf
         while not self.closing:
             if time.monotonic() - self.wanted > IDLE:
                 active = False
@@ -1091,8 +1119,15 @@ class Collector:
                 continue
             if not active:
                 active = True
+                located = -math.inf
                 threading.Thread(target=self.read_version, daemon=True).start()
-                threading.Thread(target=self.controls.locate, daemon=True).start()
+            # One at a time. Asked for while one runs, which may have missed
+            # the change: another one after it.
+            if (self.again or time.monotonic() - located > INVENTORY_AGE) \
+                    and not (self.finder and self.finder.is_alive()):
+                located = time.monotonic()
+                self.finder = threading.Thread(target=self.find, daemon=True)
+                self.finder.start()
             self.controls.adopt()
             if self.controls.snapshotting():    # VirtualBox is the playbook's now
                 self.wake.wait(INTERVAL)
@@ -1115,6 +1150,11 @@ class Collector:
     def look(self):
         """Read now, not at the next interval."""
         self.wanted = time.monotonic()
+        self.wake.set()
+
+    def find(self):
+        self.again = False
+        self.controls.locate()
         self.wake.set()
 
     def read_version(self):
@@ -1148,9 +1188,12 @@ class Collector:
         if probe:
             probe.stop()
 
-    def status(self):
+    def status(self, again=False):
+        """What the page shows. again: and read the inventory now."""
         self.wanted = time.monotonic()
-        if self.asleep:
+        if again:
+            self.again = True
+        if self.asleep or again:
             self.wake.set()
         probe = self.probe
         return {
@@ -1165,6 +1208,7 @@ class Collector:
             "installed": self.installed,
             "control": self.controls.last,
             "ansible": self.controls.where,
+            "finding": self.again or bool(self.finder and self.finder.is_alive()),
         }
 
     def close(self):
@@ -1270,6 +1314,14 @@ tbody th { font-weight: 600; font-size: 12.5px; color: var(--ink); }
 tbody th .soft { font-weight: 400; }
 #projects table { min-width: 1080px; overflow-wrap: break-word; }
 #snapshots table { overflow-wrap: break-word; }
+#snapshots code { overflow-wrap: anywhere; min-width: 130px; }
+.node { position: relative; min-width: 200px; overflow-wrap: anywhere; }
+.node i { position: absolute; top: -1px; bottom: 0; width: 11px; font-style: normal; }
+.node i::before { content: ""; position: absolute; top: 0; height: 18px; border-left: 1px solid var(--dim); }
+.node i.on::before { height: 100%; }
+.node i.gap::before { border: 0; }
+.node i.turn::after { content: ""; position: absolute; top: 18px; width: 100%; border-top: 1px solid var(--dim); }
+.node i.deep { top: 7px; color: var(--dim); }
 .figure, .time, #projects code { white-space: nowrap; }
 .meter { height: 4px; min-width: 90px; background: var(--track); margin-top: 5px; }
 .meter div { height: 100%; background: var(--dim); }
@@ -1524,6 +1576,7 @@ function ask(name) {
   refused = null;
   label = "";
   show(shown);
+  if (name === "snapshot") { again = true; soon(); }    // the question names the pins
   document.getElementById(name === "snapshot" ? "ask-name" : name ? "ask-no" : "do-" + before)?.focus();
 }
 // The question before an action, in the panel it belongs to.
@@ -1583,12 +1636,29 @@ function power({ vm, state, error, control, no, busy, updating, ask: wanted, ins
   return [...parts, ...mine];
 }
 
+// A snapshot's name, indented by its place in the tree, with lines to the one
+// it builds on. Further in than DEEPEST, it starts with "…" and has the last
+// levels only, so that the names fit in a narrow window.
+const DEEPEST = 6, STEP = 16;
+function node(s, notes) {
+  const deep = s.more.length > DEEPEST, levels = s.more.slice(deep ? 1 - DEEPEST : 0);
+  const lines = levels.map((more, i) =>
+    el("i", "", i < levels.length - 1 ? more ? "on" : "gap" : more ? "on turn" : "turn"));
+  if (deep) lines.unshift(el("i", "…", "deep gap"));
+  lines.forEach((line, i) => { line.style.left = i * STEP + 3 + "px"; });
+  const cell = el("td", [...lines, s.name, notes ? el("div", notes, "soft") : ""], "node");
+  cell.style.paddingLeft = lines.length * STEP + "px";
+  return cell;
+}
+
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 function snapshots({ vm, state, error, list, where, control, no, busy, ask: wanted, inside }) {
   const mine = outcome(control, no, ["snapshot"]);
   if (error) return [el("p", error, "warn"), ...mine];
   if (!state) return mine.length ? mine : el("p", "Reading", "soft");
   const parts = [], on = state === "running", host = where && where.host;
+  const there = list.map((s) => s.name), pinned = host && where.pinned || [];
+  const kept = pinned.filter((name) => there.includes(name)), missing = pinned.filter((name) => !there.includes(name));
   if (wanted && !busy) {
     const name = el("input");
     name.id = "ask-name";
@@ -1601,7 +1671,8 @@ function snapshots({ vm, state, error, list, where, control, no, busy, ask: want
       el("p", "Take a snapshot of " + vm + "?"),
       ...(on ? [el("p", "The VM is shut down for it and started again, unless your inventory sets snapshot_poweroff: false."),
         ends(inside), el("p", TOKENS, "soft")] : []),
-      el("p", "Older snapshots are merged away as your inventory says: by default all but the baseline and the new one."),
+      el("p", "Older snapshots are merged away as your inventory says: by default all but the baseline and the new one."
+        + (kept.length ? " Pinned, so they stay: " + kept.join(", ") + "." : "")),
       el("label", ["Name (optional)", name,
         el("span", "Letters, digits and . _ - only. Without one, it is named after the time.", "soft")])]));
   } else {
@@ -1612,16 +1683,21 @@ function snapshots({ vm, state, error, list, where, control, no, busy, ask: want
   if (!where) parts.push(el("p", "Looking for the VM in your inventory", "soft"));
   else if (!host) parts.push(el("p", "Not from here: " + where.error + ", in " + where.directory
     + ". Start agentbox-web in your Ansible working directory, or name it with AGENTBOX_DIR.", "warn"));
-  if (!list.length) return [...parts, el("p", "No snapshots yet. The first one is the baseline.", "soft")];
+  const notes = [];
+  if (missing.length) notes.push(el("p", "Pinned, but not there: " + missing.join(", "), "warn"));
+  if (host && !where.pinned) notes.push(el("p", "The pins can't be read: in your inventory, snapshot_pinned is a template, "
+    + "or not a list of names.", "warn"));
+  if (!list.length) return [...parts, el("p", "No snapshots yet. The first one is the baseline.", "soft"), ...notes];
   const once = (s) => PLAIN.test(s.name) && list.filter((o) => o.name === s.name).length === 1;
   parts.push(table(["Snapshot", "To go back to it"], list.map((s) => {
-    const notes = [s.baseline && "baseline", s.current && "current"].filter(Boolean).join(", ");
-    return el("tr", [el("td", [s.name, notes ? el("div", notes, "soft") : ""]),
+    const marks = [s.baseline && "baseline", s.current && "current", pinned.includes(s.name) && "pinned"];
+    return el("tr", [node(s, marks.filter(Boolean).join(", ")),
       el("td", !host ? el("span", "not known without the inventory", "soft")
         : !once(s) ? el("span", "no command: its name is not unique, or has special characters", "soft")
           : command("ansible-playbook tutner.agent_sandbox.snapshot --limit " + host
             + " -e snapshot_action=restore -e snapshot_name=" + s.name))]);
   })));
+  parts.push(...notes);
   if (host) parts.push(el("p", "To run in " + where.directory + ". It turns the VM off hard and throws away everything "
     + "since that snapshot, in every project.", "soft"));
   return parts;
@@ -1741,13 +1817,16 @@ function dim() {
   for (const section of document.querySelectorAll("section")) section.classList.add("stale");
 }
 
+let again = true;    // have the inventory read now: on a reload, and before a snapshot
 async function poll() {
   timer = null;     // none waits while this one asks
   let next = POLL;
   // A page nobody sees does not keep the probe running.
   if (!document.hidden) {
+    const inventory = again;
+    again = false;
     try {
-      const answer = await fetch("/api/status", { headers: { Authorization: "Bearer " + token } });
+      const answer = await fetch("/api/status" + (inventory ? "?inventory" : ""), { headers: { Authorization: "Bearer " + token } });
       if (answer.status === 401) {
         dim();
         return say("This page is not valid any more. Open the URL that agentbox-web printed last, or see what its terminal says.", "bad");
@@ -1755,11 +1834,13 @@ async function poll() {
       if (!answer.ok) throw new Error();
       const status = await answer.json();
       show(status);
-      if (!status.reading || (status.control && status.control.state === "running")) next = 1000;
+      if (!status.reading || status.finding || (status.control && status.control.state === "running")) next = 1000;
     } catch {
+      again = again || inventory;
       dim();
       say("agentbox-web does not answer. Is it still running?", "bad");
     }
+    if (again) next = Math.min(next, 1000);    // asked for while this one was under way
   }
   timer = setTimeout(poll, next);
 }
@@ -1812,10 +1893,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, *self.files[self.path])
         if self.path == "/api/open" or self.path.removeprefix("/api/") in ACTIONS:
             return self.refuse()
-        if self.path != "/api/status":
+        if self.path not in ("/api/status", "/api/status?inventory"):
             return self.answer(404, "text/plain", b"not found\n")
         if self.allowed():
-            body = json.dumps(self.server.collector.status()).encode()
+            body = json.dumps(self.server.collector.status(self.path.endswith("?inventory"))).encode()
             self.answer(200, "application/json", body)
 
     def do_POST(self):

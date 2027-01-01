@@ -2511,7 +2511,8 @@ tried with LibreOffice 7.3 under `bubblewrap`.
 the VM, the projects and their containers, what the egress rules refused,
 the [Agent Intercom](#agent-intercom) and the versions. A second tab starts,
 stops, restarts and updates the VM, and takes snapshots. On the controller,
-optional ([Decisions](#decisions) 28, 36 and 37). Issues #52, #60 and #63.
+optional ([Decisions](#decisions) 28, 36 and 37). Issues #52, #60, #63
+and #64.
 Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) and
 [v0.26.0](../dev/release-test-runs.md#the-dashboard-in-v0260).
 
@@ -2567,6 +2568,16 @@ Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) a
 - **The snapshot's host** is the one in the inventory's group `agent_sandbox`
   whose `vm_name`, or else its own name, is `AGENTBOX_VM`, from
   `ansible-inventory --list`. A `vm_name` written as a template is not resolved.
+- **The pins** come from the same output, `snapshot_pinned` of that host. Of the
+  inventory, only the host's name and the pinned names reach the page. A list
+  that is or holds a template is not resolved, and the page says so. The inventory is
+  read when the page is loaded or reloaded, when the question before a snapshot
+  opens, before the snapshot itself, and else once a minute, one read at a time;
+  not with every reading, since `ansible-inventory` takes about
+  0.4 seconds of CPU time.
+- **The snapshots' tree** comes from VirtualBox's keys: `SnapshotName-1-2` is the
+  second child of the root's first child. It is always drawn, also without a
+  branch. At most six levels are indented, so that names fit in a narrow window.
 - **What is pending** comes from `apt-get -s --with-new-pkgs upgrade`, which
   only simulates. Not from `unattended-upgrade --dry-run`: on Debian 13 it
   downloads the packages first. apt names each package's source, so what
@@ -2703,6 +2714,17 @@ uncommitted tree:
 | `snapshot_poweroff_timeout: 5`, too short for the guest | failed, with the role's reason on the page; no snapshot |
 | Started in a directory without the inventory; in the one with it, without `AGENTBOX_DIR` | the reason shown and the action refused; the host found |
 | Chromium, 1240 and 500 px wide, with stand-in data: the question, a name typed while readings come in, a refused name, *Cancel* | works, nothing in the console but the refusal |
+
+Pins and the tree, on another new VM with 2 GB, off, on 2027-01-01, the script
+run from the uncommitted tree:
+
+| Test | Result |
+|---|---|
+| A pinned snapshot, then the baseline restored and two more taken | the baseline, the pinned one and the newest left; the page's tree as `VBoxManage snapshot list` shows it |
+| A pin written as `2027-01-01`, without quotes | kept; with the role before this change, merged away |
+| `snapshot_pinned` changed while the page is asked for | the new pin there after 42 s |
+| Chromium, with stand-in data: a changed pin, without the read once a minute | there after a reload, and in the question before *Take snapshot*, which keeps a name typed meanwhile |
+| Chromium, 1240 and 500 px wide, with stand-in data: a branch, nine levels, a name of 63 characters, a pin without a snapshot, a template | works, nothing in the console |
 
 Opening the browser, on 2026-12-27:
 

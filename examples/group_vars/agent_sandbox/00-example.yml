@@ -6,6 +6,27 @@
 # A variable set to [] or {} is empty, with an example in the comment below
 # it. To use one, write it into 50-mine.yml with its name and its items.
 
+# ---- snapshots ----------------------------------------------------------------
+# What the playbook snapshot keeps: each take merges the other snapshots away.
+# The baseline, the root of the tree, always stays. Read the README, "Snapshots
+# and teardown".
+
+# How many to keep beside the baseline, 1 or more: the one just taken, and with
+# 2 its parent too, and so on. Each one costs disk space on the host.
+snapshot_keep: 1
+
+# Snapshots to keep for good, by name. Protects them from take, not from
+# snapshot_action=delete. A pinned snapshot costs disk space, and keeps the
+# logins and permanent tokens that were on the VM when it was taken.
+snapshot_pinned: []
+#   - before-upgrade
+
+# take shuts a running VM down and starts it again. false leaves it on, but
+# then the snapshot holds its RAM too: gigabytes more, and the session tokens.
+# snapshot_poweroff: true
+# snapshot_poweroff_timeout: 120   # seconds to wait for the shutdown
+
+# ---- the sandbox account, updates, egress ------------------------------------
 sandbox_user: agent
 
 # Must not overlap any other user's range on the host (the podman role asserts
@@ -143,26 +164,6 @@ agentbox_unix_socket_projects: []
 # agentbox_editor_accept_server_license: true
 # agentbox_editor: true          # start one with every session on a terminal
 # agentbox_editor_memory: 1g
-
-# ---- snapshots ----------------------------------------------------------------
-# What the playbook snapshot keeps: each take merges the other snapshots away.
-# The baseline, the root of the tree, always stays. Read the README, "Snapshots
-# and teardown".
-
-# How many to keep beside the baseline, 1 or more: the one just taken, and with
-# 2 its parent too, and so on. Each one costs disk space on the host.
-snapshot_keep: 1
-
-# Snapshots to keep for good, by name. Protects them from take, not from
-# snapshot_action=delete. A pinned snapshot costs disk space, and keeps the
-# logins and permanent tokens that were on the VM when it was taken.
-snapshot_pinned: []
-#   - before-upgrade
-
-# take shuts a running VM down and starts it again. false leaves it on, but
-# then the snapshot holds its RAM too: gigabytes more, and the session tokens.
-# snapshot_poweroff: true
-# snapshot_poweroff_timeout: 120   # seconds to wait for the shutdown
 
 # ---- update_check -------------------------------------------------------------
 # Where update_check -e install_scripts=true puts the controller scripts from

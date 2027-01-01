@@ -53,7 +53,7 @@ case $1 in
     [ "$1" = startvm ] && [ -s "$FAKE/locked" ] && { sed -i 1d "$FAKE/locked"; echo "VBoxManage: error: The machine 'sandbox-vm' is already locked by a session (or being locked or unlocked)" >&2; exit 1; }
     [ -e "$FAKE/stuck" ] && exit 0
     [ "$1" = startvm ] && echo running >"$FAKE/state" || echo poweroff >"$FAKE/state" ;;
-  snapshot) printf 'SnapshotName="base"\\nSnapshotUUID="a"\\nSnapshotName-1="pre"\\nSnapshotUUID-1="b"\\nCurrentSnapshotUUID="b"\\n' ;;
+  snapshot) cat "$FAKE/snapshots" 2>/dev/null || printf 'SnapshotName="base"\\nSnapshotUUID="a"\\nSnapshotName-1="pre"\\nSnapshotUUID-1="b"\\nCurrentSnapshotUUID="b"\\n' ;;
 esac
 """
 GALAXY = """#!/bin/sh
@@ -63,6 +63,8 @@ echo '{"/x": {"tutner.agent_sandbox": {"version": "0.18.0"}}}'
 """
 
 INVENTORY = """#!/bin/sh
+echo read >>"$FAKE/inventory.log"
+[ -e "$FAKE/slow" ] && trap 'sleep 0.6' EXIT     # what it read is old by then
 cat inventory.json 2>/dev/null || echo '{"_meta": {"hostvars": {}}, "all": {"children": ["ungrouped"]}}'
 [ ! -e broken ]
 """
@@ -527,8 +529,18 @@ def test_off(site):
     status = until("VirtualBox", lambda: (s := site.status())["virtualbox"] and s)
     assert status["virtualbox"]["state"] == "poweroff"
     assert status["virtualbox"]["snapshots"] == [
-        {"name": "base", "baseline": True, "current": False},
-        {"name": "pre", "baseline": False, "current": True}]
+        {"name": "base", "baseline": True, "current": False, "more": []},
+        {"name": "pre", "baseline": False, "current": True, "more": [False]}]
+    # VirtualBox's list of a tree: the root with three children, the first with two.
+    put(site.base, "snapshots", "".join(
+        f'SnapshotName{key}="{name}"\nSnapshotUUID{key}="{name}"\n' for key, name in (
+            ("", "root"), ("-1", "a"), ("-1-1", "a1"), ("-1-1-1", "a11"), ("-1-2", "a2"), ("-2", "b"), ("-3", "c")))
+        + 'CurrentSnapshotUUID="a2"\n')
+    found = until("the tree", lambda: (s := site.status()["virtualbox"]["snapshots"]) and len(s) == 7 and s)
+    tree = {s["name"]: s["more"] for s in found}
+    assert tree == {"root": [], "a": [True], "a1": [True, True], "a11": [True, True, False], "a2": [True, False],
+                    "b": [True], "c": [False]}, tree
+    os.unlink(f"{site.base}/snapshots")
     time.sleep(0.5)
     assert not site.calls(), "ssh although the VM is off"
     assert status["reading"] is None
@@ -661,14 +673,19 @@ def test_find_host(web, base):
         return web.find_host(work, vm)
 
     assert "no host" in web.find_host(work, "sandbox-vm")[1]
-    assert find(agent_sandbox={"hosts": ["sandbox-vm", "b"]}) == ("sandbox-vm", None)
+    assert find(agent_sandbox={"hosts": ["sandbox-vm", "b"]}) == ("sandbox-vm", None, [])
     assert find(agent_sandbox={"children": ["x", "agent_sandbox"]}, x={"hosts": ["sandbox-vm"]})[0] == "sandbox-vm"
     assert "no host" in find(all={"hosts": ["sandbox-vm"]})[1]
     named = {"a": {"vm_name": "sandbox-vm"}, "sandbox-vm": {"vm_name": "other"}, "c": {"vm_name": "{{ x }}"}}
-    assert find(meta=named, agent_sandbox={"hosts": ["a", "sandbox-vm", "c"]}) == ("a", None)
+    assert find(meta=named, agent_sandbox={"hosts": ["a", "sandbox-vm", "c"]}) == ("a", None, [])
     named["b"] = {"vm_name": "sandbox-vm"}
     assert "more than one" in find(meta=named, agent_sandbox={"hosts": ["a", "b"]})[1]
     assert "pattern" in find("a:b", agent_sandbox={"hosts": ["a:b"]})[1]
+    for given, pinned in ((["a", "a", ""], ["a"]), ([2026, "b"], ["2026", "b"]), ([], []), (None, None), ("a", None),
+                          ("{{ x }}", None), (["a", "{{ x }}"], None), (["{% x %}"], None),
+                          ([{"__ansible_vault": "x"}], None), ([["a"]], None)):
+        found = find(meta={"a": {"vm_name": "sandbox-vm", "snapshot_pinned": given}}, agent_sandbox={"hosts": ["a"]})
+        assert found == ("a", None, pinned), (given, found)
     for broken in ({"agent_sandbox": []}, {"agent_sandbox": {"hosts": 7}}):
         assert "gave no inventory" in find(**broken)[1]
     put(work, "inventory.json", "nonsense")
@@ -706,7 +723,7 @@ def test_snapshot(web, base):
     # Without the VM in the inventory, only the snapshot is refused.
     site = Site(web, base)
     until("the inventory", lambda: site.status()["ansible"])
-    assert site.status()["ansible"]["host"] is None
+    assert site.status()["ansible"]["host"] is None and site.status()["ansible"]["pinned"] is None
     code, message = site.act("snapshot")
     assert code == 409 and "no host for the VM sandbox-vm" in message and work in message, message
     put(work, "inventory.json", json.dumps({"_meta": {"hostvars": {}}, "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
@@ -720,7 +737,7 @@ def test_snapshot(web, base):
 
     assert site.act("snapshot")[0] == 202
     assert site.ended()["state"] == "done", site.collector.controls.last
-    assert site.status()["ansible"] == {"directory": work, "host": "sandbox-vm", "error": None}
+    assert site.status()["ansible"] == {"directory": work, "host": "sandbox-vm", "error": None, "pinned": []}
     assert os.stat(log).st_mode & 0o777 == 0o600
     with open(log, encoding="utf-8") as handle:
         assert "the run before" not in handle.read()
@@ -728,6 +745,46 @@ def test_snapshot(web, base):
         assert site.act("snapshot", data=name)[0] == 202
         assert site.ended()["state"] == "done"
     assert played() == [command, f"{command} -e snapshot_name={'x' * 63}", f"{command} -e snapshot_name=pre-session.2_A"]
+
+    # A changed pin shows without an action; nothing else of the inventory does.
+    put(work, "inventory.json", json.dumps({
+        "_meta": {"hostvars": {"sandbox-vm": {"snapshot_pinned": ["base", "gone"], "token": "a secret"}}},
+        "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
+    web.INVENTORY_AGE = 0.2
+    until("the pins", lambda: site.status()["ansible"]["pinned"] == ["base", "gone"])
+    web.INVENTORY_AGE = 60
+    assert "a secret" not in json.dumps(site.status())
+
+    # Nor does it wait for that when the page asks, as a reload does.
+    def reads():
+        with open(f"{base}/inventory.log", encoding="utf-8") as handle:
+            return len(handle.readlines())
+
+    def pin(name):
+        put(work, "inventory.json", json.dumps({"_meta": {"hostvars": {"sandbox-vm": {"snapshot_pinned": [name]}}},
+                                                "agent_sandbox": {"hosts": ["sandbox-vm"]}}))
+
+    def reload():
+        answer, body = site.request("/api/status?inventory", token=site.server.token)
+        assert answer.status == 200 and json.loads(body)["finding"], body
+
+    assert site.request("/api/status?inventory")[0].status == 401
+    until("the last read", lambda: not site.status()["finding"])
+    before = reads()
+    pin("one")
+    time.sleep(0.5)
+    assert site.status()["ansible"]["pinned"] == ["base", "gone"] and reads() == before, "read without being asked"
+    put(base, "slow", "")
+    reload()
+    until("a read", lambda: reads() == before + 1)
+    time.sleep(0.2)
+    pin("two")          # the read under way has missed it
+    for _ in range(5):
+        reload()
+    until("the new pin", lambda: site.status()["ansible"]["pinned"] == ["two"])
+    until("the end", lambda: not site.status()["finding"])
+    assert reads() == before + 2, "five reloads, one more read"
+    os.unlink(f"{base}/slow")
 
     # While it runs: nothing else, and no question to VirtualBox.
     put(base, "hold", "")

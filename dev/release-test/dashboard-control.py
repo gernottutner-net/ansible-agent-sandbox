@@ -256,6 +256,29 @@ def playbook(*args):
     return done.returncode == 0
 
 
+def check_pins(web):
+    """On a VM that is off, with the baseline dash-base and dash-off after it,
+    which it pins; leaves dash-branch beside them."""
+    print("== a pin, and a branch")
+    mine = S + "/run/group_vars/agent_sandbox/50-mine.yml"
+    with open(mine) as f:
+        before = f.read()
+    try:
+        with open(mine, "a") as f:
+            f.write("\nsnapshot_pinned: [dash-off, 2027-01-01]\n")
+        ok("restored the baseline", playbook("-e", "snapshot_action=restore", "-e", "snapshot_name=dash-base"))
+        web.act("snapshot", 900, "dash-branch")
+        ok("the pinned one is left too", snapshots() == ["dash-base", "dash-off", "dash-branch"], snapshots())
+        status = web.wait(lambda s: s["virtualbox"] and len(s["virtualbox"]["snapshots"]) == 3, 30)
+        ok("the page has the tree", bool(status) and [s["more"] for s in status["virtualbox"]["snapshots"]]
+           == [[], [True], [False]])
+        ok("and the pins", bool(status) and status["ansible"]["pinned"] == ["dash-off", "2027-01-01"],
+           status and status["ansible"])
+    finally:
+        with open(mine, "w") as f:
+            f.write(before)
+
+
 def check_snapshots(web):
     """On a VM without snapshots, which it is again afterwards."""
     print("== Take snapshot")
@@ -307,6 +330,7 @@ def check_snapshots(web):
     web.act("snapshot", 900, "dash-off")
     ok("still off", vm_state() == "poweroff")
     ok("taken", snapshots() == ["dash-base", "dash-off"], snapshots())
+    check_pins(web)
     web.act("start", 160)
     boot_id_when_up()
 
@@ -321,7 +345,7 @@ def check_snapshots(web):
     os.environ["AGENTBOX_DIR"] = inventory
     web.start()
 
-    for name in ("dash-off", "dash-base"):
+    for name in ("dash-branch", "dash-off", "dash-base"):
         ok("deleted " + name, playbook("-e", "snapshot_action=delete", "-e", "snapshot_name=" + name))
     ok("no snapshots left", not snapshots())
     os.unlink(state)

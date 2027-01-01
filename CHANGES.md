@@ -9,12 +9,18 @@ level.
 
 #### Added
 
+- `agentbox-web`, panel "Snapshots": "pinned" under the snapshots that `snapshot_pinned` names, a line for a pin without a snapshot, and the pinned ones in the question before *Take snapshot*. The inventory is read for it on a reload of the page, when that question opens, and once a minute. Issue #64.
+- `agentbox-web`, panel "Snapshots": the snapshots as a tree, which shows what builds on what. This goes beyond issue #64.
+- `dev/release-test/dashboard-control.sh` and `dashboard-ui.sh`: checks of the pins and the tree.
 - `examples/group_vars/agent_sandbox/00-example.yml`: `snapshot_keep` and `snapshot_pinned`, and commented out `snapshot_poweroff` and `snapshot_poweroff_timeout`, with the role's defaults, to copy into `50-mine.yml`. README, "Snapshots and teardown", says what a pin means. Issue #64.
 - The playbook `snapshot` with `restore` or `delete` stops before anything changes if there is no such snapshot. Until now, `restore` with a mistyped name left a running VM off. Issue #64.
 - `docs/images/snapshot.svg`, in `docs/virtualbox.md`, "Snapshots": a flowchart of the playbook `snapshot`, with how `take` decides which snapshots it keeps. `dev/diagrams.md` lists it. Issue #64.
 
 #### Changed
 
+- `examples/group_vars/agent_sandbox/00-example.yml`: the snapshot variables are at the top; no value changes.
+- README, "The dashboard": both pictures are new, with a tree of snapshots.
+- `snapshot_pinned` also protects a name that YAML does not read as text, such as `2026` or `2027-01-01` without quotes. Until now, `take` merged such a snapshot away. Issue #64.
 - The playbook `snapshot` with `take` always keeps the snapshot it just took. Until now it kept the last one in VirtualBox's list, which follows the tree: with a pinned snapshot and another branch, it could merge away the one just taken. Issue #64.
 - `snapshot_keep` above 1 keeps the one just taken and those it builds on, on its branch. Less than 1 is refused; until now, 0 pruned nothing. Issue #64.
 - `take` leaves a snapshot with two or more children until one is left, as VirtualBox refuses to delete it. If the take or a merge fails, the VM is started again, and the run ends as failed; until now it left the VM off. Issue #64.

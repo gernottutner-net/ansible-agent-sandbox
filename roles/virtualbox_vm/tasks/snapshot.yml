@@ -271,7 +271,10 @@
           {{ _tree | regex_findall('^SnapshotUUID[-0-9]*="(.*)"$', multiline=True) }}
         _current: >-
           {{ _tree | regex_findall('^CurrentSnapshotNode="SnapshotName(.*)"$', multiline=True) | first }}
-        _pinned: "{{ snapshot_pinned | default([]) + [snapshot_baseline | default('')] }}"
+        # As strings: YAML reads an unquoted 2026 or 2027-01-01 as something else.
+        # "+ []" fails on a value that is no list, which map would take apart.
+        _pinned: >-
+          {{ (snapshot_pinned | default([]) + []) | map('string') | list + [snapshot_baseline | default('')] }}
       when: snapshot_prune | default(false) | bool
 
     - name: "[{{ vm_name }}] Report the retention decision"

@@ -195,6 +195,73 @@ async function snapshots() {
   ok("with the name", asked().length === 1 && asked()[0].endsWith("-e snapshot_action=take -e snapshot_name=pre-session"));
 }
 
+async function tree() {
+  const list = (snapshots, current) => fs.writeFileSync(`${fake}/snapshots`, snapshots.map(([key, name]) =>
+    `SnapshotName${key}="${name}"\nSnapshotUUID${key}="${name}"\n`).join("") + `CurrentSnapshotUUID="${current}"\n`);
+  const pin = (pinned) => fs.writeFileSync(`${fake}/work/inventory.json`, JSON.stringify({
+    _meta: { hostvars: { "sandbox-vm": { snapshot_pinned: pinned } } }, agent_sandbox: { hosts: ["sandbox-vm"] } }));
+  // each row's name with its notes, and the classes of its lines
+  const rows = () => js(`[...document.querySelectorAll("#snapshots .node")].map((n) =>
+    [...n.querySelectorAll("i")].map((i) => i.className).join("|") + ": " + n.innerText.replace(/\\s+/g, " ")).join("; ")`);
+  const type = (value) => call("Input.insertText", { text: value });
+  const says = (words) => until(`document.getElementById("snapshots").innerText.includes(${JSON.stringify(words)})`);
+
+  ok("the tree, with its pin", await rows()
+    === ": base baseline; on turn: before-upgrade pinned; turn: new-cart current");
+  await click("do-snapshot");
+  ok("the question names the pinned one", await says("Pinned, so they stay: before-upgrade."));
+  await click("ask-no");
+
+  const reload = async () => {
+    await call("Page.reload");
+    await until('document.querySelector("#snapshots .body p, #snapshots .node")');
+  };
+  await wait(1500);     // the question's own read of the inventory
+  pin(["before-upgrade", "gone", "<b>x</b>"]);
+  await wait(2500);
+  ok("a changed pin waits", !(await text("snapshots")).includes("gone"));
+  const start = Date.now();
+  await reload();
+  ok("a reload shows it; one without a snapshot too", await says("Pinned, but not there: gone, <b>x</b>"));
+  console.log("     after", Date.now() - start, "ms");
+  await click("do-snapshot");
+  ok("the question names only those there", await says("Pinned, so they stay: before-upgrade."));
+  await click("ask-no");
+  pin(["before-upgrade", "gone", "<b>x</b>", "new-cart"]);
+  await click("do-snapshot");
+  await type("half-a-na");
+  ok("the question reads the pins anew", await says("Pinned, so they stay: before-upgrade, new-cart."));
+  ok("and keeps the name typed meanwhile", await js(
+    'document.activeElement.id === "ask-name" && document.activeElement.value === "half-a-na"'));
+  await click("ask-no");
+  await picture("pins");
+  pin("{{ mine }}");
+  await reload();
+  ok("a template says so", await says("The pins can't be read") && !(await text("snapshots")).includes("pinned\n"));
+
+  const long = "a-name-as-long-as-one-can-be-".padEnd(63, "x"), chain = [["", "base"], ["-1", "left"], ["-1-1", "left-1"]];
+  for (let i = 1; i <= 8; i++) chain.push(["-2" + "-1".repeat(i - 1), i === 8 ? long : "step-" + i]);
+  pin(["step-3"]);
+  list(chain, long);
+  await reload();
+  ok("deep down", await says(long));
+  ok("lines go on beside a branch", (await rows()).includes("; on turn: left; on|turn: left-1; turn: step-1; gap|turn: step-2"));
+  ok("no more than six levels of lines", await js(
+    'Math.max(...[...document.querySelectorAll("#snapshots .node")].map((n) => n.querySelectorAll("i").length)) === 6')
+    && await js('document.querySelectorAll("#snapshots .deep").length === 2'));
+  await js("document.activeElement.blur()");
+  await picture("tree");
+  await resize(500);
+  await wait(300);
+  ok("no sideways scroll at 500, the page", await js("document.documentElement.scrollWidth <= 500"));
+  ok("no sideways scroll at 500, the table", await js(
+    '(() => { const t = document.querySelector("#snapshots .scroll"); return t.scrollWidth <= t.clientWidth; })()'));
+  await picture("tree-500");
+  await resize(1240);
+  fs.writeFileSync(`${fake}/snapshots`, "");
+  ok("no snapshots, and a pin", await says("The first one is the baseline") && await says("Pinned, but not there: step-3"));
+}
+
 async function access(once) {
   ok("console empty", messages.length === 0);
   messages.forEach((m) => console.log(m));
@@ -224,6 +291,7 @@ try {
   await tabs(once);
   await actions();
   await snapshots();
+  await tree();
   await access(once);
 } finally {
   chromium.kill();
