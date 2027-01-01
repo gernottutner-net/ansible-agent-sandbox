@@ -159,6 +159,12 @@ led to.
   - [The other checks of v0.27.0](#the-other-checks-of-v0270)
   - [Upgrade from v0.26.0 to v0.27.0](#upgrade-from-v0260-to-v0270)
   - [Observations of v0.27.0](#observations-of-v0270)
+- [The release test of v0.28.0](#the-release-test-of-v0280)
+  - [Steps 1 to 9 for v0.28.0](#steps-1-to-9-for-v0280)
+  - [The snapshots in v0.28.0](#the-snapshots-in-v0280)
+  - [The other checks of v0.28.0](#the-other-checks-of-v0280)
+  - [Upgrade from v0.27.0 to v0.28.0](#upgrade-from-v0270-to-v0280)
+  - [Observations of v0.28.0](#observations-of-v0280)
 
 ---
 
@@ -3092,3 +3098,97 @@ those of the last, complete run.
    hand:** part `a` already sets the project's new tag for the try. The first run
    left it out, so its package list was never refused under the old tag, and
    nothing said so.
+
+## The release test of v0.28.0
+
+On 2027-01-01, on `e177bd1`, before `v0.28.0` was tagged. Claude Code 2.1.336,
+as in `v0.27.0`. In the roles, only the snapshots changed: their tasks in
+`virtualbox_vm`, and a comment in its defaults. The playbook `snapshot` has a new
+last task, which reports a failed take or merge. Of the controller scripts, only
+`agentbox-web` changed.
+
+Left out, by the maintainer's decision, since nothing they test changed: the
+checks of `vm_updates`, of refused inventories and addresses, the
+known-unknowns session, the linked sessions' table, and the checks of sessions
+under tmux, the shell, the editor, the managed `CLAUDE.md`, YOLO projects, Unix
+sockets, packages from contrib and software for one project, beyond what the
+scripts touch of them.
+
+The five tests in `dev/tests/` ended with `ok`, `dashboard-ui.sh` with no
+failures, `ansible-lint` and `yamllint` passed, and every playbook passed
+`--syntax-check`. The commit's tree was installed with `galaxy.yml` at 0.28.0 in
+that copy only: roles, playbooks, `meta` and `examples` identical, and nothing at
+its top level that is not on the list. `rt-vm` had 4 GB; the maintainer's VM was
+off.
+
+### Steps 1 to 9 for v0.28.0
+
+On a new `rt-vm`, set up with `init`: `diff -r` against `examples/` showed only
+the three scripts missing, and the name, the address and the memory given. The
+checks of [the snapshots](#the-snapshots-in-v0280) and
+[the others](#the-other-checks-of-v0280) ran between steps 4 and 6, so from
+step 5 on, the inventory had the dashboard check's settings.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=15`, in 2 min 13 s |
+| 2 | `sandbox`, first run | `changed=36`, in 3 min 39 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects; `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | no token prefix in the logs of `git_token`. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the token mounted read-only, in no file of `/work` or the state, gone after the session, and within 1 s of `kill -9` on the `ssh` client of a second one. **`permanent`, with Claude**, after the maintainer's login: clone, commit, push and deletion exit 0; the upstream not written ([observation 1](#observations-of-v0280)). The token's value in none of 1091 files under `~/projects` and `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. After `remove`, the three directories left empty, once the two projects' were deleted by the script |
+| 6 | `snapshot` take `base` | `changed=4`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays |
+
+### The snapshots in v0.28.0
+
+The playbook `snapshot` (issue #64), on the `rt-vm` of steps 1 to 4: which
+snapshots stay with the VM off, the failures with it running.
+
+| Check | Result |
+|---|---|
+| A pinned branch and another one | the baseline, the pinned snapshot and the one just taken stay; the other branch is merged away |
+| A name given twice | the older one merged away, the new one kept |
+| `snapshot_keep: 2` with two children | the parent stays while it has two children, and goes once one is left; with a pin on one branch, both branches stay until the pin is gone |
+| `snapshot_pinned: [2027-01-01]` in `50-mine.yml`, without quotes | kept by the next two takes; without the pin, the next take merges it away |
+| `snapshot_keep: 0`; `restore` and `delete` with an unknown name | refused, nothing changed; with the VM running, tried with `restore`, the same boot |
+| `restorecurrent`, and `delete` by ID | both run; the deleted one is gone, the baseline left |
+| A merge that fails, with a stand-in for `VBoxManage` | the new snapshot is there, the VM runs and answers, the run ends as failed; the next take merges the leftovers away |
+| A take that fails, with the same stand-in | no snapshot, the VM runs and answers, the run ends as failed |
+| `snapshot_poweroff: false` | the same boot |
+
+### The other checks of v0.28.0
+
+| Check | Result |
+|---|---|
+| The dashboard's tab "Monitor", with two linked YOLO projects, each with a session, an editor and a shell | as `agentbox --list` and `podman stats`; the refused host, the connection past Squid and a message each way, sent by a test client; 401 without the token; no probe left after `SIGINT`; the VM off: `poweroff`, no `ssh` |
+| *Take snapshot*, the whole of `dashboard-control.sh` (issue #63) | with a name and without; a name in use, and one with a space, refused while the VM runs on; the page's restore command brings the VM back; of three in a row, the baseline and the newest are left; with `agentbox-web` ended in the middle, the playbook finishes, and the next start shows it running and refuses *Stop*; a VM that is off stays off; in a directory without the inventory, the action is refused and the page has the reason |
+| A pin and a branch on the page (issue #64) | the pinned snapshot stays, and the page has the tree and the pins |
+| The rest of "Manage & Control" | *Install*, an update that goes on without `agentbox-web`, Squid held back, a due reboot and *Restart*, *Stop* and *Start* four times: all as in [v0.26.0](#the-dashboard-in-v0260) |
+| The browser: Firefox running, and not running yet | the page opened with its data and said at the end that its access had ended, seen by the maintainer; the code used again: 409, the token dropped |
+| `provision` of the running `rt-vm` and a new `rt-vm2`; then `rt-vm2`, off, with no image server | the checksum list fetched once, `rt-vm` unchanged; `rt-vm2` starts without a download |
+| The VM's disk, 1 GB written and deleted | 6048 to 7072 MB, and 6048 MB within 10 s; on the differencing image of step 7, 34 to 1074 MB, and 50 MB; the base unchanged. `Port 0 reset` twice |
+
+### Upgrade from v0.27.0 to v0.28.0
+
+On another new `rt-vm`, built with `v0.27.0`, its image tag and a project's
+package set in `50-mine.yml`, the example edited.
+
+| Check | Result |
+|---|---|
+| `update_check` of `v0.28.0` | the entry for 0.28.0 alone, with the two variables, `agentbox-web` and the note; the line on what `examples/` sets and the inventory does not names both variables |
+| `sandbox --check --diff` | `changed=1`: the version stamp |
+| `agentbox-update`: no to the edited example; one policy file; a changed package list under the old tag; no to the last question | nothing installed, the first two; stopped at the check, the third, which names the image and the tag to change; the VM unchanged after all four, `50-mine.yml` too |
+| `agentbox-update`, applied with a session open | the summary names what `50-mine.yml` hides, and its list matches the log; the session ran on; "up to date", and `agentbox-web` named as differing; `sandbox` then `changed=0`, and another update finds nothing to apply |
+| The way back it prints, with the snapshot | the VM as before, `sandbox --check` of `v0.27.0` `changed=0` |
+| The `agentbox-update` of `v0.27.0`, to `v0.28.0`, with no change of one's own | only the version stamp changes; `changed=0` after |
+| `provision` of `v0.28.0` on this VM, running and off, the second without MACs in `host_vars` | its settings unchanged |
+| `upgrade.sh b` right after `a`, without a try by hand | "stopped at the old tag" and "names the image" |
+| `upgrade.sh b` after `$S/try`, without `upgrade-undo.sh` | stops at once, with exit code 1. In a copy of the run's directory, the try answered with no at its last question, so that `b` could still follow `a` directly |
+
+### Observations of v0.28.0
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.27.0](#observations-of-v0270) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.

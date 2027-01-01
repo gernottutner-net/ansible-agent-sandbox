@@ -28,6 +28,10 @@ level.
 - `snapshot_keep` above 1 keeps the one just taken and those it builds on, on its branch. Less than 1 is refused; until now, 0 pruned nothing. Issue #64.
 - `take` leaves a snapshot with two or more children until one is left, as VirtualBox refuses to delete it. If the take or a merge fails, the VM is started again, and the run ends as failed; until now it left the VM off. Issue #64.
 
+#### Notes
+
+- The release test of `v0.28.0` ran on `e177bd1`, without a finding: `dev/release-test-runs.md`. Nothing is owed before the release.
+
 ### 2026-12-31
 
 #### Added

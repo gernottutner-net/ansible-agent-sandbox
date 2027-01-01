@@ -348,25 +348,7 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-- `dev/release-test/upgrade.sh`, changed since its last run: part `b` right after
-  part `a`, without a try by hand, reports "stopped at the old tag" and "names
-  the image"; and after `$S/try` without `upgrade-undo.sh`, it stops at once. So
-  far tested without a VM only, with the logs of the release test of `v0.27.0`.
-- The dashboard's snapshots (issue #63): the checks of
-  [the dashboard](#the-steps), with `dev/release-test/dashboard-control.sh` and
-  `dashboard-ui.sh`. Both ran without a failure on 2026-12-31, from the
-  uncommitted tree.
-- The pins and the tree on the dashboard (issue #64): the same two scripts, both
-  changed since. On 2027-01-01, from the uncommitted tree, `dashboard-ui.sh`
-  passed, and of `dashboard-control.sh` the new part, `check_pins`, alone.
-- A pin that YAML does not read as text, such as `2027-01-01` without quotes:
-  `take` keeps the snapshot. Passed on `rt-vm` on 2027-01-01, from the
-  uncommitted tree.
-- The pruning and the failures of the playbook `snapshot` (issue #64): a pinned
-  branch and another one, `snapshot_keep: 2` with two children, `restore` with
-  an unknown name, a failed take and a failed merge, `snapshot_poweroff: false`.
-  All passed on `rt-vm` on 2027-01-01, from the uncommitted tree, the failures
-  with a stand-in for `VBoxManage`.
+Nothing at the moment.
 
 ## Not covered yet
 
@@ -454,7 +436,8 @@ that ran earlier counts only if nothing it tests has changed since.
   [v0.26.0](release-test-runs.md#observations-of-v0260) 2, where an old entry in the host's ARP
   table fits; not confirmed as the cause.
 - `update_check`'s line on the variables `examples/` sets, on a real
-  inventory: every inventory tested so far set them all. A VM without a
+  inventory: in the [release test of v0.28.0](release-test-runs.md#upgrade-from-v0270-to-v0280),
+  one made from the old example lacked two, and it named both. A VM without a
   stamp and an upgrade with a role change were tested in the
   [release test of v0.7.0](release-test-runs.md#upgrade-from-v060).
 - Linked sessions: a broker restart with sessions open, also by a `sandbox`
@@ -490,8 +473,9 @@ that ran earlier counts only if nothing it tests has changed since.
   [`v0.23.0`](release-test-runs.md#observations-of-v0230),
   [`v0.24.0`](release-test-runs.md#observations-of-v0240),
   [`v0.25.0`](release-test-runs.md#observations-of-v0250),
-  [`v0.26.0`](release-test-runs.md#observations-of-v0260) and
-  [`v0.27.0`](release-test-runs.md#observations-of-v0270):
+  [`v0.26.0`](release-test-runs.md#observations-of-v0260),
+  [`v0.27.0`](release-test-runs.md#observations-of-v0270) and
+  [`v0.28.0`](release-test-runs.md#observations-of-v0280):
   [observation 1](release-test-runs.md#observations) and [finding 1](release-test-runs.md#what-it-found) of
   `v0.4.0`, [finding 1](release-test-runs.md#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](release-test-runs.md#observations-of-v0110) of `v0.11.0`,
