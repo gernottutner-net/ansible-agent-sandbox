@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.28.0] - 2027-01-01 — Snapshots at a Click
+
 ### 2027-01-01
 
 #### Added
