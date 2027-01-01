@@ -178,7 +178,7 @@ Actions: `list` (the default), `take`, `restore`, `delete`,
 `restorecurrent`. [The dashboard](../README.md#the-dashboard) has a button that
 runs `take`.
 
-![Flowchart of the playbook snapshot. It checks the request and whether the VM exists, then does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, in the order of the tree, until there is no other; it keeps the last one, the root, the recorded baseline and the names in snapshot_pinned, and merges the rest away. Then it starts the VM again if it shut it down; if a merge fails, the VM stays off. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if there is no snapshot of that name, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.](images/snapshot.svg)
+![Flowchart of the playbook snapshot. It checks the request first: if there is no such VM, no such snapshot to restore or delete, or snapshot_keep is less than 1, it stops, nothing has changed, and a running VM keeps running. Then it does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, children first, until there is no other; it keeps the one just taken, with snapshot_keep: 2 its parent too, the root, the recorded baseline, the names in snapshot_pinned, and one with two or more branches until one is gone, and merges the rest away. If a merge fails, it goes on with the next snapshot, and the run ends as failed once the VM is up again. Then it starts the VM again if it shut it down, also after a failure. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if VirtualBox refuses, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.](images/snapshot.svg)
 
 `restorecurrent` does what `restore` does, with the current snapshot, and
 needs no name.
@@ -194,8 +194,12 @@ snapshot_pinned: []          # extra names to keep; normally empty
 snapshot_pin_root: true
 ```
 
-After every `take`, the chain is pruned to the newest snapshot plus the
-**baseline**, the root of the snapshot tree. Pruning runs after the new
+After every `take`, the tree is pruned to the snapshot just taken plus the
+**baseline**, its root. With `snapshot_keep: 2`, the parent of the one just
+taken stays too, with 3 that one's parent, and so on; the value has to be 1
+or more. A snapshot on another branch, left from before a `restore`, goes
+unless its name is in `snapshot_pinned`. One with two or more children stays
+until one is left, because VirtualBox refuses to delete it. Pruning runs after the new
 snapshot exists, so there is never a moment without a restore point. The
 first snapshot you take is the baseline; take it right after the sandbox
 playbook has run on a fresh VM and the
@@ -256,7 +260,11 @@ For the original pristine state, don't re-baseline: `destroy`, then
 ### Behaviour notes
 
 - `take` without `snapshot_name` generates `auto-YYYYmmdd-HHMMSS`.
-- `restore` and `delete` need an explicit `snapshot_name`.
+- `restore` and `delete` need an explicit `snapshot_name`, a name or an ID. If
+  there is no such snapshot, they stop before anything changes.
+- If `take` fails, or a merge after it, a VM that was shut down for it is
+  started again, and the run ends as failed, with the reason last. After a
+  failed merge, the new snapshot is there, and the next `take` tries again.
 - `restore` powers a running VM off first and restarts it afterwards.
 - `restore` also brings back the VM's settings from when the snapshot was
   taken, its memory and CPUs among them: a `base` taken at 6 GB comes back

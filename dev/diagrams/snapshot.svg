@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1657" width="1290" height="1657" role="img" aria-label="Flowchart of the playbook snapshot. It checks the request and whether the VM exists, then does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, in the order of the tree, until there is no other; it keeps the last one, the root, the recorded baseline and the names in snapshot_pinned, and merges the rest away. Then it starts the VM again if it shut it down; if a merge fails, the VM stays off. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if there is no snapshot of that name, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1753" width="1290" height="1753" role="img" aria-label="Flowchart of the playbook snapshot. It checks the request first: if there is no such VM, no such snapshot to restore or delete, or snapshot_keep is less than 1, it stops, nothing has changed, and a running VM keeps running. Then it does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, children first, until there is no other; it keeps the one just taken, with snapshot_keep: 2 its parent too, the root, the recorded baseline, the names in snapshot_pinned, and one with two or more branches until one is gone, and merges the rest away. If a merge fails, it goes on with the next snapshot, and the run ends as failed once the VM is up again. Then it starts the VM again if it shut it down, also after a failure. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if VirtualBox refuses, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.">
 <style>
 svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
 @media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
@@ -30,7 +30,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no"/></marker>
 </defs>
 
-<rect class="bg" x="0" y="0" width="1290" height="1657"/>
+<rect class="bg" x="0" y="0" width="1290" height="1753"/>
 
 <text class="ti" x="20" y="38">What the playbook snapshot does</text>
 <text class="sub" x="20" y="58">tutner.agent_sandbox: on the VirtualBox host, for each targeted VM; a step that fails stops the run there</text>
@@ -44,13 +44,14 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <g data-part="check">
   <rect class="frame b-vm" x="450" y="138" width="390" height="82" rx="7"/>
   <text class="h" x="466" y="160">1 Check the request</text>
-  <text class="sub" x="466" y="179">restore and delete need a name; the VM has to exist;</text>
-  <text class="sub" x="466" y="196">reads whether it runs, and the recorded baseline</text>
+  <text class="sub" x="466" y="179">the VM has to exist, and so does the snapshot to restore</text>
+  <text class="sub" x="466" y="196">or delete; snapshot_keep has to be 1 or more</text>
 </g>
 <g data-part="stop-check">
-  <rect class="frame b-no" x="930" y="147" width="340" height="65" rx="7"/>
-  <text class="h" x="946" y="169">Stop</text>
-  <text class="sub" x="946" y="188">nothing has changed</text>
+  <rect class="frame b-no" x="930" y="138" width="340" height="82" rx="7"/>
+  <text class="h" x="946" y="160">Stop</text>
+  <text class="sub" x="946" y="179">no such VM or snapshot, for example: nothing has</text>
+  <text class="sub" x="946" y="196">changed, a running VM keeps running</text>
 </g>
 <path class="l-no" d="M840,180 L927,180" marker-end="url(#ah-no)"/>
 <text class="c-no" x="850" y="173">fails</text>
@@ -90,10 +91,11 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <path class="l-no" d="M230,674 L230,708" marker-end="url(#ah-no)"/>
 <text class="c-no" x="240" y="696">fails</text>
 <g data-part="stop-restore">
-  <rect class="frame b-no" x="110" y="710" width="200" height="82" rx="7"/>
+  <rect class="frame b-no" x="110" y="710" width="200" height="99" rx="7"/>
   <text class="h" x="126" y="732">Stop</text>
-  <text class="sub" x="126" y="751">no such snapshot: a VM</text>
-  <text class="sub" x="126" y="768">that was on is now off</text>
+  <text class="sub" x="126" y="751">the snapshot exists, but</text>
+  <text class="sub" x="126" y="768">VirtualBox refuses:</text>
+  <text class="sub" x="126" y="785">the VM stays off</text>
 </g>
 <path class="l-mu" d="M65,674 L65,828" marker-end="url(#ah-mu)"/>
 <g data-part="restore-start">
@@ -101,7 +103,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <text class="h" x="36" y="852">Start it again</text>
   <text class="sub" x="36" y="871">only if it was running</text>
 </g>
-<path class="l-mu" d="M165,895 L165,1384 L642,1384" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M165,895 L165,1480 L642,1480" marker-end="url(#ah-mu)"/>
 <g data-part="take-running">
   <path class="frame b-mu" d="M645,348 L785,388 L645,428 L505,388 z"/>
   <text class="mid bold" x="645" y="384">3 Is the VM</text>
@@ -133,13 +135,14 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 </g>
 <path class="l-mu" d="M645,640 L645,664" marker-end="url(#ah-mu)"/>
 <g data-part="prune">
-  <rect class="frame o-vm" x="340" y="666" width="590" height="602" rx="7"/>
+  <rect class="frame o-vm" x="340" y="666" width="590" height="698" rx="7"/>
   <text class="h" x="356" y="688">4 Prune: for each snapshot in VirtualBox's list</text>
-  <text class="sub" x="356" y="707">in the order of the tree, the root first; left out with snapshot_prune: false</text>
+  <text class="sub" x="356" y="707">in the order of the tree, children first; left out with snapshot_prune: false</text>
 </g>
 <path class="l-mu" d="M540,716 L540,746" marker-end="url(#ah-mu)"/>
+<path class="l-no" d="M1095,1249 L1095,1300 L840,1300" marker-end="url(#ah-no)"/>
 <g data-part="keep">
-  <rect class="frame b-ok" x="760" y="750" width="154" height="284" rx="7"/>
+  <rect class="frame b-ok" x="760" y="750" width="154" height="380" rx="7"/>
   <text class="h" x="776" y="772">Keep it</text>
 </g>
 <text class="m sub" x="776" y="796">snapshot_keep: 1</text>
@@ -151,10 +154,14 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <text class="m sub" x="776" y="988">snapshot_pinned</text>
 <path class="l-mu" d="M700,984 L757,984" marker-end="url(#ah-mu)"/>
 <text class="sub" x="706" y="977">yes</text>
+<text class="m sub" x="776" y="1084">until one is gone</text>
+<path class="l-mu" d="M700,1080 L757,1080" marker-end="url(#ah-mu)"/>
+<text class="sub" x="706" y="1073">yes</text>
+<text class="sub" x="776" y="810">2: its parent too</text>
 <g data-part="q-last">
   <path class="frame b-mu" d="M540,748 L700,792 L540,836 L380,792 z"/>
-  <text class="mid bold" x="540" y="788">Is it the last one</text>
-  <text class="mid bold" x="540" y="804">in the list?</text>
+  <text class="mid bold" x="540" y="788">Is it the one</text>
+  <text class="mid bold" x="540" y="804">just taken?</text>
 </g>
 <g data-part="q-root">
   <path class="frame b-mu" d="M540,844 L700,888 L540,932 L380,888 z"/>
@@ -170,37 +177,44 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <text class="sub" x="550" y="844">no</text>
 <path class="l-mu" d="M540,932 L540,940"/>
 <text class="sub" x="550" y="940">no</text>
-<path class="l-mu" d="M540,1028 L540,1052" marker-end="url(#ah-mu)"/>
-<text class="sub" x="550" y="1045">no</text>
+<path class="l-mu" d="M540,1028 L540,1036"/>
+<text class="sub" x="550" y="1036">no</text>
+<g data-part="q-fork">
+  <path class="frame b-mu" d="M540,1036 L700,1080 L540,1124 L380,1080 z"/>
+  <text class="mid bold" x="540" y="1076">Does it have two</text>
+  <text class="mid bold" x="540" y="1092">or more branches?</text>
+</g>
+<path class="l-mu" d="M540,1124 L540,1148" marker-end="url(#ah-mu)"/>
+<text class="sub" x="550" y="1141">no</text>
 <g data-part="merge">
-  <rect class="frame b-vm" x="380" y="1054" width="320" height="82" rx="7"/>
-  <text class="h" x="396" y="1076">Merge it away</text>
-  <text class="sub" x="396" y="1095">VirtualBox merges its disk image with its child;</text>
-  <text class="sub" x="396" y="1112">the restore point is gone, the VM stays as it is</text>
+  <rect class="frame b-vm" x="380" y="1150" width="320" height="82" rx="7"/>
+  <text class="h" x="396" y="1172">Merge it away</text>
+  <text class="sub" x="396" y="1191">VirtualBox merges its disk image with its child;</text>
+  <text class="sub" x="396" y="1208">the restore point is gone, the VM stays as it is</text>
 </g>
-<path class="l-no" d="M700,1095 L952,1095" marker-end="url(#ah-no)"/>
-<text class="c-no" x="710" y="1088">fails</text>
+<path class="l-no" d="M700,1191 L952,1191" marker-end="url(#ah-no)"/>
+<text class="c-no" x="710" y="1184">fails</text>
 <g data-part="stop-merge">
-  <rect class="frame b-no" x="955" y="1054" width="280" height="82" rx="7"/>
-  <text class="h" x="971" y="1076">Stop</text>
-  <text class="sub" x="971" y="1095">the new snapshot is there, but a VM</text>
-  <text class="sub" x="971" y="1112">that was shut down stays off</text>
+  <rect class="frame b-no" x="955" y="1150" width="280" height="99" rx="7"/>
+  <text class="h" x="971" y="1172">Note the failure</text>
+  <text class="sub" x="971" y="1191">go on with the next snapshot; the run</text>
+  <text class="sub" x="971" y="1208">ends as failed, once the VM is up again</text>
 </g>
-<path class="l-mu" d="M540,1136 L540,1162" marker-end="url(#ah-mu)"/>
-<path class="l-mu" d="M837,1034 L837,1204 L683,1204" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M540,1232 L540,1258" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M837,1130 L837,1300 L683,1300" marker-end="url(#ah-mu)"/>
 <g data-part="q-next">
-  <path class="frame b-mu" d="M540,1164 L680,1204 L540,1244 L400,1204 z"/>
-  <text class="mid bold" x="540" y="1200">Another snapshot</text>
-  <text class="mid bold" x="540" y="1216">in the list?</text>
+  <path class="frame b-mu" d="M540,1260 L680,1300 L540,1340 L400,1300 z"/>
+  <text class="mid bold" x="540" y="1296">Another snapshot</text>
+  <text class="mid bold" x="540" y="1312">in the list?</text>
 </g>
-<path class="l-mu" d="M400,1204 L360,1204 L360,728 L537,728" marker-end="url(#ah-mu)"/>
-<text class="sub" x="372" y="1197">yes</text>
-<path class="l-mu" d="M540,1244 L540,1256 L645,1256 L645,1291" marker-end="url(#ah-mu)"/>
-<text class="sub" x="550" y="1252">no</text>
+<path class="l-mu" d="M400,1300 L360,1300 L360,728 L537,728" marker-end="url(#ah-mu)"/>
+<text class="sub" x="372" y="1293">yes</text>
+<path class="l-mu" d="M540,1340 L540,1352 L645,1352 L645,1387" marker-end="url(#ah-mu)"/>
+<text class="sub" x="550" y="1348">no</text>
 <g data-part="take-start">
-  <rect class="frame b-vm" x="480" y="1293" width="330" height="65" rx="7"/>
-  <text class="h" x="496" y="1315">5 Start the VM again</text>
-  <text class="sub" x="496" y="1334">only if this run shut it down</text>
+  <rect class="frame b-vm" x="480" y="1389" width="330" height="65" rx="7"/>
+  <text class="h" x="496" y="1411">5 Start the VM again</text>
+  <text class="sub" x="496" y="1430">if this run shut it down, also after a failure</text>
 </g>
 <g data-part="delete">
   <rect class="frame b-vm" x="980" y="342" width="290" height="99" rx="7"/>
@@ -209,24 +223,24 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <text class="sub" x="996" y="400">stays on or off. Nothing is protected from it:</text>
   <text class="sub" x="996" y="417">not the baseline, not a pinned name</text>
 </g>
-<path class="l-mu" d="M1255,441 L1255,1384 L648,1384" marker-end="url(#ah-mu)"/>
-<path class="l-mu" d="M645,1358 L645,1408" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M1255,441 L1255,1480 L648,1480" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M645,1454 L645,1504" marker-end="url(#ah-mu)"/>
 <g data-part="record">
-  <rect class="frame b-vm" x="480" y="1410" width="330" height="82" rx="7"/>
-  <text class="h" x="496" y="1432">6 Record the baseline</text>
-  <text class="tag c-vm" x="796" y="1432">every action</text>
-  <text class="sub" x="496" y="1451">the name and ID of the root, for the next run, in</text>
-  <text class="m sub" x="496" y="1468">state/&lt;host&gt;-snapshot.yml</text>
+  <rect class="frame b-vm" x="480" y="1506" width="330" height="82" rx="7"/>
+  <text class="h" x="496" y="1528">6 Record the baseline</text>
+  <text class="tag c-vm" x="796" y="1528">every action</text>
+  <text class="sub" x="496" y="1547">the name and ID of the root, for the next run, in</text>
+  <text class="m sub" x="496" y="1564">state/&lt;host&gt;-snapshot.yml</text>
 </g>
-<path class="l-mu" d="M645,1492 L645,1514" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M645,1588 L645,1610" marker-end="url(#ah-mu)"/>
 <g data-part="wait">
-  <rect class="frame b-vm" x="480" y="1516" width="330" height="65" rx="7"/>
-  <text class="h" x="496" y="1538">7 Wait until the guest answers</text>
-  <text class="sub" x="496" y="1557">over SSH, only if this run started the VM</text>
+  <rect class="frame b-vm" x="480" y="1612" width="330" height="65" rx="7"/>
+  <text class="h" x="496" y="1634">7 Wait until the guest answers</text>
+  <text class="sub" x="496" y="1653">over SSH, only if this run started the VM</text>
 </g>
-<path class="l-mu" d="M645,1581 L645,1603" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M645,1677 L645,1699" marker-end="url(#ah-mu)"/>
 <g data-part="done">
-  <rect class="frame b-ok" x="505" y="1605" width="280" height="32" rx="16"/>
-  <text class="m mid" x="645" y="1625">done</text>
+  <rect class="frame b-ok" x="505" y="1701" width="280" height="32" rx="16"/>
+  <text class="m mid" x="645" y="1721">done</text>
 </g>
 </svg>

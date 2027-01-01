@@ -42,3 +42,9 @@
         timeout: "{{ vm_boot_timeout | default(300) }}"
         delay: 5
       when: _snapshot_started_vm | default(false) | bool
+
+    # Only now, so that a VM the run shut down is up again first.
+    - name: "[{{ inventory_hostname }}] Report a take or a merge that failed"
+      ansible.builtin.fail:
+        msg: "{{ _snapshot_failure }}"
+      when: _snapshot_failure is defined

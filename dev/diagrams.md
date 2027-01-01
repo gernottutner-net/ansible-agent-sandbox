@@ -227,20 +227,21 @@ playbook `wait` changes, this drawing changes too.
 
 ### snapshot.svg
 
-`viewBox="0 0 1290 1657"`. A flowchart like `provision.svg`, with the same
+`viewBox="0 0 1290 1753"`. A flowchart like `provision.svg`, with the same
 shapes and lines. The steps are numbered 1 to 7 along the action `take`:
 
 | Part | x | y |
 |---|---|---|
-| The main column: the request, `take` and the end, centred on x 645 | 450–840 | 80–1637 |
+| The main column: the request, `take` and the end, centred on x 645 | 450–840 | 80–1733 |
 | `restore`, with its stop | 20–325 | 348–895 |
-| The pruning, a frame without a fill, `o-vm` | 340–930 | 666–1268 |
+| The pruning, a frame without a fill, `o-vm` | 340–930 | 666–1364 |
 | `delete` | 980–1270 | 342–441 |
-| The other stops | 930–1270 | 147–1136 |
+| The other stops, and a failed merge | 930–1270 | 138–1249 |
 
-The questions in the frame are centred on x 540. Each of the first three
-has its variable at the same y in the box "Keep it"; the fourth, for the
-next snapshot, goes back up at x 360. The actions meet again at y 1384. When the playbook, the order of its tasks or what the pruning
+The questions in the frame are centred on x 540. Each of the first four
+has its variable or its reason at the same y in the box "Keep it"; the
+fifth, for the next snapshot, goes back up at x 360. The actions meet again
+at y 1480. When the playbook, the order of its tasks or what the pruning
 keeps changes, this drawing changes too.
 
 ### sandbox.svg

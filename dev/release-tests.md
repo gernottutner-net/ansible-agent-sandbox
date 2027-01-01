@@ -355,6 +355,12 @@ that ran earlier counts only if nothing it tests has changed since.
   `dashboard-ui.sh`. Both ran without a failure on 2026-12-31, from the
   uncommitted tree.
 
+- The pruning and the failures of the playbook `snapshot` (issue #64): a pinned
+  branch and another one, `snapshot_keep: 2` with two children, `restore` with
+  an unknown name, a failed take and a failed merge, `snapshot_poweroff: false`.
+  All passed on `rt-vm` on 2027-01-01, from the uncommitted tree, the failures
+  with a stand-in for `VBoxManage`.
+
 ## Not covered yet
 
 - Ctrl-C during a step of [`agentbox-update`](../README.md#with-one-command):

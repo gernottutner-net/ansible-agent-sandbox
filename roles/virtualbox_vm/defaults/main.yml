@@ -99,6 +99,8 @@ snapshot_state_dir: "{{ inventory_dir }}/state"
 # Policy: exactly one rolling snapshot, plus a pinned pristine baseline. A
 # `take` merges every other snapshot away, so the chain never grows past two.
 snapshot_prune: true
+# 1 or more: the one just taken, then its parent, and so on. Not the newest by
+# time: what is on another branch of the tree goes, unless it is pinned.
 snapshot_keep: 1
 
 # Extra snapshot names never to prune. Normally EMPTY.

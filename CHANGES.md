@@ -9,7 +9,14 @@ level.
 
 #### Added
 
+- The playbook `snapshot` with `restore` or `delete` stops before anything changes if there is no such snapshot. Until now, `restore` with a mistyped name left a running VM off. Issue #64.
 - `docs/images/snapshot.svg`, in `docs/virtualbox.md`, "Snapshots": a flowchart of the playbook `snapshot`, with how `take` decides which snapshots it keeps. `dev/diagrams.md` lists it. Issue #64.
+
+#### Changed
+
+- The playbook `snapshot` with `take` always keeps the snapshot it just took. Until now it kept the last one in VirtualBox's list, which follows the tree: with a pinned snapshot and another branch, it could merge away the one just taken. Issue #64.
+- `snapshot_keep` above 1 keeps the one just taken and those it builds on, on its branch. Less than 1 is refused; until now, 0 pruned nothing. Issue #64.
+- `take` leaves a snapshot with two or more children until one is left, as VirtualBox refuses to delete it. If the take or a merge fails, the VM is started again, and the run ends as failed; until now it left the VM off. Issue #64.
 
 ### 2026-12-31
 

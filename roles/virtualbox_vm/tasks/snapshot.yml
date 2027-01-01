@@ -7,11 +7,11 @@
 # Retention (see defaults/main.yml): with snapshot_keep: 1 and
 # snapshot_pin_root: true, `take` leaves exactly two snapshots behind: the
 # baseline at the root of the tree, and the one just taken. Everything else
-# is merged away.
+# is merged away, but what snapshot_pinned names.
 #
-# Deleting a snapshot is a DISK MERGE, not a metadata edit: VirtualBox folds
-# the doomed differencing image into its neighbour. It takes time
-# proportional to the diff and is not something to interrupt.
+# Deleting a snapshot is a DISK MERGE, not a metadata edit: VirtualBox
+# merges its disk image with its child. It takes time proportional to the
+# diff and is not something to interrupt.
 #
 # No saved RAM state: any snapshot of a RUNNING VM writes a .sav holding the
 # full guest working set, so snapshot_poweroff: true shuts the guest down
@@ -30,6 +30,13 @@
     fail_msg: "snapshot_action={{ snapshot_action }} requires -e snapshot_name=<name>"
   when: snapshot_action in ['restore', 'delete']
 
+- name: Require a snapshot_keep that keeps the snapshot just taken
+  ansible.builtin.assert:
+    that: "snapshot_keep | int >= 1"
+    fail_msg: "snapshot_keep has to be 1 or more (got '{{ snapshot_keep }}')."
+    quiet: true
+  when: snapshot_action == 'take'
+
 - name: "[{{ vm_name }}] Query VM state"
   ansible.builtin.command:
     argv: [VBoxManage, showvminfo, "{{ vm_name }}", --machinereadable]
@@ -46,6 +53,34 @@
 - name: "[{{ vm_name }}] Record whether the VM is running"
   ansible.builtin.set_fact:
     _vm_running: "{{ 'VMState=\"running\"' in _vminfo.stdout }}"
+
+# Before anything happens: restore powers the VM off, and a mistyped name
+# would leave it off.
+- name: "[{{ vm_name }}] Read the snapshot tree"
+  ansible.builtin.command:
+    argv: [VBoxManage, snapshot, "{{ vm_name }}", list, --machinereadable]
+  register: _snap_before
+  changed_when: false
+  failed_when: false
+  when: snapshot_action in ['restore', 'delete', 'restorecurrent']
+
+- name: "[{{ vm_name }}] Assert the snapshot exists"
+  ansible.builtin.assert:
+    that: snapshot_name in _known
+    fail_msg: "'{{ vm_name }}' has no snapshot '{{ snapshot_name }}'; nothing was changed."
+    quiet: true
+  vars:
+    _known: >-
+      {{ _snap_before.stdout
+         | regex_findall('^Snapshot(?:Name|UUID)[-0-9]*="(.*)"$', multiline=True) }}
+  when: snapshot_action in ['restore', 'delete']
+
+- name: "[{{ vm_name }}] Assert there is a current snapshot"
+  ansible.builtin.assert:
+    that: "'CurrentSnapshotName=' in _snap_before.stdout"
+    fail_msg: "'{{ vm_name }}' has no snapshots; nothing was changed."
+    quiet: true
+  when: snapshot_action == 'restorecurrent'
 
 # --- recorded baseline -------------------------------------------------
 # The baseline name is OBSERVED STATE, not configuration: it changes when
@@ -139,116 +174,143 @@
     quiet: true
   when: _snapshot_stopped_vm | default(false) | bool
 
-# Split into two tasks rather than conditionally appending to argv: --live
-# is only valid against a running VM, and VBoxManage rejects it on a
-# stopped one. The live path is reached only when snapshot_poweroff is off.
-- name: "[{{ vm_name }}] Take live snapshot '{{ snapshot_name }}' (VM left running)"
-  ansible.builtin.command:
-    argv:
-      - VBoxManage
-      - snapshot
-      - "{{ vm_name }}"
-      - take
-      - "{{ snapshot_name }}"
-      - "--description={{ snapshot_description }}"
-      - --live
-  when:
-    - snapshot_action == 'take'
-    - _vm_running | bool
-    - not (snapshot_poweroff | default(true) | bool)
-  changed_when: true
+# One block, so that a VM this run shut down is started again when the take
+# or a merge fails. The playbook reports the failure once the guest answers.
+- name: "[{{ vm_name }}] Take the snapshot and prune the others"
+  when: snapshot_action == 'take'
+  block:
+    # Split into two tasks rather than conditionally appending to argv: --live
+    # is only valid against a running VM, and VBoxManage rejects it on a
+    # stopped one. The live path is reached only when snapshot_poweroff is off.
+    - name: "[{{ vm_name }}] Take live snapshot '{{ snapshot_name }}' (VM left running)"
+      ansible.builtin.command:
+        argv:
+          - VBoxManage
+          - snapshot
+          - "{{ vm_name }}"
+          - take
+          - "{{ snapshot_name }}"
+          - "--description={{ snapshot_description }}"
+          - --live
+      when:
+        - _vm_running | bool
+        - not (snapshot_poweroff | default(true) | bool)
+      changed_when: true
 
-- name: "[{{ vm_name }}] Take snapshot '{{ snapshot_name }}' (VM stopped, no RAM state)"
-  ansible.builtin.command:
-    argv:
-      - VBoxManage
-      - snapshot
-      - "{{ vm_name }}"
-      - take
-      - "{{ snapshot_name }}"
-      - "--description={{ snapshot_description }}"
-  when:
-    - snapshot_action == 'take'
-    - not (_vm_running | bool) or (snapshot_poweroff | default(true) | bool)
-  changed_when: true
+    - name: "[{{ vm_name }}] Take snapshot '{{ snapshot_name }}' (VM stopped, no RAM state)"
+      ansible.builtin.command:
+        argv:
+          - VBoxManage
+          - snapshot
+          - "{{ vm_name }}"
+          - take
+          - "{{ snapshot_name }}"
+          - "--description={{ snapshot_description }}"
+      when: not (_vm_running | bool) or (snapshot_poweroff | default(true) | bool)
+      changed_when: true
 
-# --- prune -------------------------------------------------------------
-# Runs only after a successful take, so there is never a window with no
-# snapshot at all. Take first, then delete -- never the reverse.
-- name: "[{{ vm_name }}] Re-read the snapshot tree after taking one"
-  ansible.builtin.command:
-    argv: [VBoxManage, snapshot, "{{ vm_name }}", list, --machinereadable]
-  register: _snap_after
-  changed_when: false
-  when:
-    - snapshot_action == 'take'
-    - snapshot_prune | default(false) | bool
+    - name: "[{{ vm_name }}] Record that the snapshot was taken"
+      ansible.builtin.set_fact:
+        _snapshot_taken: true
 
-# The ROOT of the tree is the single key with no -N suffix: "SnapshotName="
-# rather than "SnapshotName-1=". For the linear chain this workflow
-# produces, the root IS the baseline -- whatever it happens to be called.
-#
-# Pinning it structurally rather than by name is what makes re-baselining
-# under a new name safe. Pinning by name alone has a nasty shape: a
-# re-baseline to an unlisted name survives its own run (it is the newest
-# snapshot) and is then silently merged away by the NEXT ordinary take,
-# one command later. Pinning the root cannot be forgotten.
-- name: "[{{ vm_name }}] Identify the root (baseline) snapshot"
-  ansible.builtin.set_fact:
-    _snapshot_root: >-
-      {{ _snap_after.stdout_lines
-         | select('match', '^SnapshotName=')
-         | map('regex_replace', '^SnapshotName="', '')
-         | map('regex_replace', '"$', '')
-         | list }}
-  when:
-    - snapshot_action == 'take'
-    - snapshot_prune | default(false) | bool
+    # --- prune ---------------------------------------------------------
+    # Runs only after a successful take, so there is never a window with no
+    # snapshot at all. Take first, then delete -- never the reverse.
+    - name: "[{{ vm_name }}] Re-read the snapshot tree after taking one"
+      ansible.builtin.command:
+        argv: [VBoxManage, snapshot, "{{ vm_name }}", list, --machinereadable]
+      register: _snap_after
+      changed_when: false
+      when: snapshot_prune | default(false) | bool
 
-# VBoxManage emits snapshots in tree order, root first, so for the linear
-# chain this workflow produces that order IS oldest-to-newest. Slicing off
-# the tail therefore leaves the oldest first, which is also the order they
-# must be deleted in: each deletion merges into its neighbour.
-- name: "[{{ vm_name }}] Work out which snapshots to prune"
-  ansible.builtin.set_fact:
-    _snapshot_prunable: >-
-      {{ (_snap_after.stdout_lines
-          | select('match', '^SnapshotName')
-          | map('regex_replace', '^SnapshotName[-0-9]*="', '')
-          | map('regex_replace', '"$', '')
-          | list)[:0 - (snapshot_keep | default(1) | int)]
-         | difference(snapshot_pinned | default([]))
-         | difference((snapshot_pin_root | default(true) | bool)
-                      | ternary(_snapshot_root | default([]), []))
-         | difference([snapshot_baseline | default('')] | select | list) }}
-  when:
-    - snapshot_action == 'take'
-    - snapshot_prune | default(false) | bool
+    # VBoxManage lists the tree, not a history: each snapshot, then its
+    # children. The place of one is in its key: SnapshotName is the root,
+    # SnapshotName-1-2 the second child of its first child. So the last in
+    # the list is not always the newest, but the one just taken is always
+    # the CURRENT one, and CurrentSnapshotNode names its key.
+    #
+    # Kept are:
+    # - the one just taken, and with snapshot_keep: 2 its parent, and so on;
+    # - the root, by position (snapshot_pin_root): it is the baseline by
+    #   construction, whatever it is called, so re-baselining under a new
+    #   name is safe;
+    # - the recorded baseline and snapshot_pinned, by name;
+    # - one with two or more children, which VirtualBox refuses to delete.
+    #
+    # From the end of the list, so children come before their parents: a
+    # parent is judged by the children it has left. By UUID, since names
+    # need not be unique.
+    - name: "[{{ vm_name }}] Work out which snapshots to prune"
+      ansible.builtin.set_fact:
+        _snapshot_prunable: >-
+          {%- set ns = namespace(ids=[], gone=[], kept=[], node=_current) -%}
+          {%- for _ in range(snapshot_keep | int) -%}
+          {%-   set ns.kept = ns.kept + [ns.node] -%}
+          {%-   set ns.node = ns.node | regex_replace('-[0-9]+$', '') -%}
+          {%- endfor -%}
+          {%- for node, name, id in _nodes | zip(_names, _ids) | reverse -%}
+          {%-   set children = _nodes | select('match', '^' ~ node ~ '-[0-9]+$') | list -%}
+          {%-   if not (node in ns.kept
+                        or (node == '' and snapshot_pin_root | default(true) | bool)
+                        or name in _pinned
+                        or children | difference(ns.gone) | length > 1) -%}
+          {%-     set ns.ids = ns.ids + [id] -%}
+          {%-     if children | difference(ns.gone) | length == 0 -%}
+          {%-       set ns.gone = ns.gone + [node] -%}
+          {%-     endif -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.ids | join(' ') }}
+        _snapshot_names: "{{ dict(_ids | zip(_names)) }}"
+      vars:
+        _tree: "{{ _snap_after.stdout }}"
+        _nodes: "{{ _tree | regex_findall('^SnapshotName([-0-9]*)=', multiline=True) }}"
+        _names: >-
+          {{ _tree | regex_findall('^SnapshotName[-0-9]*="(.*)"$', multiline=True) }}
+        _ids: >-
+          {{ _tree | regex_findall('^SnapshotUUID[-0-9]*="(.*)"$', multiline=True) }}
+        _current: >-
+          {{ _tree | regex_findall('^CurrentSnapshotNode="SnapshotName(.*)"$', multiline=True) | first }}
+        _pinned: "{{ snapshot_pinned | default([]) + [snapshot_baseline | default('')] }}"
+      when: snapshot_prune | default(false) | bool
 
-- name: "[{{ vm_name }}] Report the retention decision"
-  ansible.builtin.debug:
-    msg: >-
-      Keeping the newest {{ snapshot_keep | default(1) }};
-      recorded baseline {{ (snapshot_baseline | default('')) | ternary(snapshot_baseline | default(''), '(none)') }};
-      pinned by name {{ snapshot_pinned | default([]) }};
-      {{ (snapshot_pin_root | default(true) | bool)
-         | ternary('pinned as root ' ~ (_snapshot_root | default([]) | join(', ')),
-                   'root not pinned') }}.
-      {{ (_snapshot_prunable | length > 0)
-         | ternary('Merging away: ' ~ (_snapshot_prunable | join(', ')),
-                   'Nothing to prune.') }}
-  when:
-    - snapshot_action == 'take'
-    - snapshot_prune | default(false) | bool
+    - name: "[{{ vm_name }}] Report the retention decision"
+      ansible.builtin.debug:
+        msg: >-
+          Keeping '{{ snapshot_name }}', as one of {{ snapshot_keep }} on its branch;
+          recorded baseline {{ snapshot_baseline | default('(none)', true) }};
+          pinned by name {{ snapshot_pinned | default([]) }};
+          root {{ (snapshot_pin_root | default(true) | bool) | ternary('pinned', 'not pinned') }}.
+          {{ (_snapshot_prunable.split() | length > 0)
+             | ternary('Merging away: ' ~ (_snapshot_prunable.split() | map('extract', _snapshot_names) | join(', ')),
+                       'Nothing to prune.') }}
+      when: snapshot_prune | default(false) | bool
 
-- name: "[{{ vm_name }}] Prune snapshots beyond the keep limit"
-  ansible.builtin.command:
-    argv: [VBoxManage, snapshot, "{{ vm_name }}", delete, "{{ item }}"]
-  loop: "{{ _snapshot_prunable | default([]) }}"
-  changed_when: true
-  when:
-    - snapshot_action == 'take'
-    - snapshot_prune | default(false) | bool
+    # A merge that fails does not keep the loop from trying the others.
+    - name: "[{{ vm_name }}] Prune snapshots beyond the keep limit"
+      ansible.builtin.command:
+        argv: [VBoxManage, snapshot, "{{ vm_name }}", delete, "{{ item }}"]
+      loop: "{{ (_snapshot_prunable | default('')).split() }}"
+      loop_control:
+        label: "{{ _snapshot_names[item] }}"
+      changed_when: true
+      when: snapshot_prune | default(false) | bool
+
+  rescue:
+    - name: "[{{ vm_name }}] Record what failed"
+      ansible.builtin.set_fact:
+        _snapshot_failure: "{{ _what }}: {{ _why | trim }}"
+      vars:
+        _what: >-
+          {{ (_snapshot_taken | default(false))
+             | ternary("The snapshot '" ~ snapshot_name ~ "' was taken, but not all others were merged away",
+                       "No snapshot was taken") }}
+        # A loop's own message does not say why: its first failed item does.
+        _why: >-
+          {{ ((ansible_failed_result.results | default([ansible_failed_result]))
+              | selectattr('failed', 'defined') | selectattr('failed')
+              | map(attribute='stderr', default='') | select | first
+              | default(ansible_failed_result.msg, true) | default('unknown', true)).splitlines() | first }}
 
 - name: "[{{ vm_name }}] Restart the VM this play stopped"
   ansible.builtin.command:
