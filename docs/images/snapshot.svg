@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1753" width="1290" height="1753" role="img" aria-label="Flowchart of the playbook snapshot. It checks the request first: if there is no such VM, no such snapshot to restore or delete, or snapshot_keep is less than 1, it stops, nothing has changed, and a running VM keeps running. Then it does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, children first, until there is no other; it keeps the one just taken, with snapshot_keep: 2 its parent too, the root, the recorded baseline, the names in snapshot_pinned, and one with two or more branches until one is gone, and merges the rest away. If a merge fails, it goes on with the next snapshot, and the run ends as failed once the VM is up again. Then it starts the VM again if it shut it down, also after a failure. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if VirtualBox refuses, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1753" width="1290" height="1753" role="img" aria-label="Flowchart of the playbook snapshot. It checks the request first: if there is no such VM, no such snapshot to restore or delete, or snapshot_keep is less than 1, it stops, nothing has changed, and a running VM keeps running. Then it does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot; if that fails, it skips the pruning, and the run ends as failed once the VM is up again. Then it prunes: it goes through the snapshots in VirtualBox's list one by one, children first, until there is no other; it keeps the one just taken, with snapshot_keep: 2 its parent too, the root, the recorded baseline, the names in snapshot_pinned, and one with two or more branches until one is gone, and merges the rest away. If a merge fails, it goes on with the next snapshot, and the run ends as failed once the VM is up again. Then it starts the VM again if it shut it down, also after a failure. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if VirtualBox refuses, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.">
 <style>
 @media (prefers-color-scheme: dark){
 text{fill:#e3e8ef}
@@ -26,7 +26,7 @@ text{fill:#e3e8ef}
 <rect class="bg" x="0" y="0" width="1290" height="1753" fill="#f4f6f9"/>
 
 <text class="ti" x="20" y="38" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="20px" fill="#18212c" font-weight="700">What the playbook snapshot does</text>
-<text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">tutner.agent_sandbox: on the VirtualBox host, for each targeted VM; a step that fails stops the run there</text>
+<text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">tutner.agent_sandbox: on the VirtualBox host, for each targeted VM; a step that fails stops the run there, unless its failure is only noted</text>
 <g data-part="start">
   <rect class="frame b-mu" x="450" y="80" width="390" height="32" rx="16" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
   <text class="m mid" x="645" y="100" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c" text-anchor="middle">ansible-playbook tutner.agent_sandbox.snapshot</text>
@@ -125,6 +125,14 @@ text{fill:#e3e8ef}
   <rect class="frame b-vm" x="480" y="575" width="330" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
   <text class="h" x="496" y="597" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Take the snapshot</text>
   <text class="sub" x="496" y="616" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">with your name, or auto-&lt;date&gt;-&lt;time&gt;</text>
+</g>
+<path class="l-no" d="M810,607 L927,607" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="820" y="600" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<g data-part="stop-take">
+  <rect class="frame b-no" x="930" y="558" width="295" height="82" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
+  <text class="h" x="946" y="580" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Note the failure</text>
+  <text class="sub" x="946" y="599" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no snapshot, no pruning: go on with step 5;</text>
+  <text class="sub" x="946" y="616" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the run ends as failed, once the VM is up</text>
 </g>
 <path class="l-mu" d="M645,640 L645,664" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <g data-part="prune">

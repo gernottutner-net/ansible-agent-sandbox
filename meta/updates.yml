@@ -14,6 +14,28 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.28.0"
+    run: []
+    image: false
+    variables:
+      - name: snapshot_keep
+        about: >-
+          how many snapshots take keeps beside the baseline, 1 by default; not
+          new in the role, only in 00-example.yml. Less than 1 is now refused
+      - name: snapshot_pinned
+        about: >-
+          snapshots that take never merges away, by name; not new in the role,
+          only in 00-example.yml
+    scripts: [agentbox-web]
+    note: >-
+      Nothing to run on the VM. agentbox-web takes snapshots and shows them as
+      a tree; update_check -e install_scripts=true replaces the script. If your
+      working directory is a Git repository, add agentbox-web-snapshot.log to
+      its .gitignore: the log can hold values of your inventory. The playbook
+      snapshot now always keeps the snapshot it just took, and restore with an
+      unknown name changes nothing. This entry stays listed until the next
+      sandbox run, which changes only the stamp.
+
   - version: "0.27.0"
     run: []
     image: false

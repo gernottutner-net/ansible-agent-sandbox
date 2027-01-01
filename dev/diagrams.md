@@ -236,7 +236,7 @@ shapes and lines. The steps are numbered 1 to 7 along the action `take`:
 | `restore`, with its stop | 20–325 | 348–895 |
 | The pruning, a frame without a fill, `o-vm` | 340–930 | 666–1364 |
 | `delete` | 980–1270 | 342–441 |
-| The other stops, and a failed merge | 930–1270 | 138–1249 |
+| The other stops, and a failed take or merge | 930–1270 | 138–1249 |
 
 The questions in the frame are centred on x 540. Each of the first four
 has its variable or its reason at the same y in the box "Keep it"; the
@@ -362,6 +362,12 @@ git diff --name-only "$(git describe --tags --abbrev=0)" -- roles playbooks exam
 
 - Read every statement in the diagram against those files, words such as
   "only", "never" and "all" first: they go wrong when something is added.
+- A commit that changes a file in the table does this at once, for the whole
+  diagram and not only for the parts it redraws: the line under the title and
+  the boxes it leaves alone can have become wrong too.
+- Follow each step that can fail to the end of the run: what still runs after
+  it, whether the VM is on or off then, and how the run ends. A `rescue` or an
+  `ignore_errors` added to a role changes that.
 - The text alternative, in the doc that shows the diagram, says the same as
   the diagram and is checked with it.
 - A file that a diagram turns out to depend on and that is missing here is

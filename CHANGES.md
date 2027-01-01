@@ -9,6 +9,8 @@ level.
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.28.0, with no run, `snapshot_keep` and `snapshot_pinned`, which are new only in `00-example.yml`, and the changed controller script `agentbox-web`. **Action needed on an existing install:** `update_check -e install_scripts=true` for the new `agentbox-web`; a `snapshot_keep` below 1 in your inventory has to become 1 or more.
+- `dev/diagrams.md`, "Checking it against the code": a commit that changes what a diagram depends on checks the whole diagram at once, and follows each step that can fail to the end of the run.
 - `agentbox-web`, panel "Snapshots": "pinned" under the snapshots that `snapshot_pinned` names, a line for a pin without a snapshot, and the pinned ones in the question before *Take snapshot*. The inventory is read for it on a reload of the page, when that question opens, and once a minute. Issue #64.
 - `agentbox-web`, panel "Snapshots": the snapshots as a tree, which shows what builds on what. This goes beyond issue #64.
 - `dev/release-test/dashboard-control.sh` and `dashboard-ui.sh`: checks of the pins and the tree.
@@ -18,6 +20,7 @@ level.
 
 #### Changed
 
+- `docs/images/snapshot.svg` and its text alternative: a failed take does not stop the run there. It skips the pruning, and the run ends as failed once the VM is up again.
 - `examples/group_vars/agent_sandbox/00-example.yml`: the snapshot variables are at the top; no value changes.
 - README, "The dashboard": both pictures are new, with a tree of snapshots.
 - `snapshot_pinned` also protects a name that YAML does not read as text, such as `2026` or `2027-01-01` without quotes. Until now, `take` merged such a snapshot away. Issue #64.
