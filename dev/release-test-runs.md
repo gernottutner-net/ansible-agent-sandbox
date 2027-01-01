@@ -165,6 +165,7 @@ led to.
   - [The other checks of v0.28.0](#the-other-checks-of-v0280)
   - [Upgrade from v0.27.0 to v0.28.0](#upgrade-from-v0270-to-v0280)
   - [Observations of v0.28.0](#observations-of-v0280)
+- [The release test of v0.28.1](#the-release-test-of-v0281)
 
 ---
 
@@ -3192,3 +3193,27 @@ package set in `50-mine.yml`, the example edited.
 1. **Claude could not write `.git/config`**, as in
    [v0.27.0](#observations-of-v0270) 1: `Device or resource busy`. See "Not
    covered yet". Issue #48.
+
+## The release test of v0.28.1
+
+On 2027-01-01, on `92d13eb`, before `v0.28.1` was tagged. `v0.28.0` was pushed
+with its tag on `1f2e170`, the commit before its release commit: the collection
+installed from it reports 0.27.0. `v0.28.1` replaces it. Its roles, playbooks and
+`examples/` are those of the [release test of v0.28.0](#the-release-test-of-v0280),
+so steps 1 to 9 and that run's other checks were not repeated; `meta/updates.yml`
+has one more entry.
+
+The five tests in `dev/tests/` ended with `ok`, `ansible-lint` and `yamllint`
+passed, and every playbook passed `--syntax-check`. The upgrade ran on a new
+`rt-vm` with 4 GB, built with `v0.27.0`:
+
+| Check | Result |
+|---|---|
+| `agentbox-update v0.28.0`, the pushed tag, from GitHub | stops after the install: "Ansible finds version 0.27.0 …, not v0.28.0" |
+| `update_check` of `v0.28.1` | the entries for 0.28.0 and 0.28.1, and no other |
+| The upgrade from `v0.27.0` to `v0.28.1`, with all checks of `upgrade.sh b` | "up to date with v0.28.1", with the script of `v0.28.1` and with that of `v0.27.0`; every check and every `changed=` count as in the [upgrade to v0.28.0](#upgrade-from-v0270-to-v0280) |
+
+The scripts raise the version in a copy of their own, so a tag on the wrong commit
+does not show in them. The check before the push does show it
+([dev/releasing.md, "How to release"](releasing.md#how-to-release)): tried on
+`v0.28.0`, its install named 0.27.0, and the push was refused.

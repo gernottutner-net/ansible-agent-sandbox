@@ -19,6 +19,7 @@ level.
 #### Notes
 
 - **Do not install `v0.28.0`.** Its tag is on the commit before the release commit: the code is that of the release, but the collection reports 0.27.0, and `agentbox-update v0.28.0` stops after the install. A pushed tag is never moved, so `v0.28.1` replaces it, with the same roles, playbooks and examples.
+- The release test of `v0.28.1` ran on `92d13eb`, without a finding: `dev/release-test-runs.md`. Nothing is owed before the release.
 
 ## [0.28.0] - 2027-01-01 — Snapshots at a Click
 
