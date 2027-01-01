@@ -178,6 +178,11 @@ Actions: `list` (the default), `take`, `restore`, `delete`,
 `restorecurrent`. [The dashboard](../README.md#the-dashboard) has a button that
 runs `take`.
 
+![Flowchart of the playbook snapshot. It checks the request and whether the VM exists, then does one action. Take shuts a running VM down cleanly, and stops without a snapshot if it does not go off in time; with snapshot_poweroff: false the VM stays on. It takes the snapshot, then prunes: it goes through the snapshots in VirtualBox's list one by one, in the order of the tree, until there is no other; it keeps the last one, the root, the recorded baseline and the names in snapshot_pinned, and merges the rest away. Then it starts the VM again if it shut it down; if a merge fails, the VM stays off. Restore powers a running VM off at once, goes back to the snapshot, and starts the VM again if it was running; if there is no snapshot of that name, the VM stays off. Delete merges the named snapshot away, the baseline and pinned names too, and leaves the VM on or off. At the end, every action records the root as the baseline, and the playbook waits for a VM it started.](images/snapshot.svg)
+
+`restorecurrent` does what `restore` does, with the current snapshot, and
+needs no name.
+
 ### Retention: one rolling snapshot plus the baseline
 
 `take` does not accumulate. The defaults:
@@ -207,7 +212,8 @@ The baseline is protected twice:
   it regenerates itself if deleted.
 
 Deleting a snapshot is a **disk merge**, not a metadata edit: VirtualBox
-folds the differencing image into its neighbour. Don't interrupt it.
+merges the snapshot's disk image with its child, the differencing image that
+holds what changed after the snapshot. Don't interrupt it.
 
 ### No saved RAM state
 

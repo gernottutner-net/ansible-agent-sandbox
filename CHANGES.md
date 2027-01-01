@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2027-01-01
+
+#### Added
+
+- `docs/images/snapshot.svg`, in `docs/virtualbox.md`, "Snapshots": a flowchart of the playbook `snapshot`, with how `take` decides which snapshots it keeps. `dev/diagrams.md` lists it. Issue #64.
+
 ### 2026-12-31
 
 #### Added

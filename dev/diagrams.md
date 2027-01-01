@@ -1,8 +1,9 @@
 # Diagrams
 
 How the diagrams in `docs/images/` are made and how to change them
-without breaking them in some viewers. There are eight, all shown in
-`docs/design.md` except `provision.svg`, which is in `docs/virtualbox.md`:
+without breaking them in some viewers. There are nine, all shown in
+`docs/design.md` except `provision.svg` and `snapshot.svg`, which are in
+`docs/virtualbox.md`:
 
 - `docs/images/architecture.svg`, under "Why this stack": how a session is
   contained.
@@ -14,6 +15,8 @@ without breaking them in some viewers. There are eight, all shown in
   wrote in a sandbox of its own.
 - `docs/images/provision.svg`, under "Provisioning": a flowchart of the
   playbook `provision`.
+- `docs/images/snapshot.svg`, under "Snapshots": a flowchart of the
+  playbook `snapshot`, with what `take` keeps and what it merges away.
 - `docs/images/sandbox.svg`, under "The playbook `sandbox`": a flowchart of
   the playbook `sandbox`.
 - `docs/images/podman.svg`, under "`podman`: runtime and identity": the
@@ -37,6 +40,7 @@ without breaking them in some viewers. There are eight, all shown in
   - [claude-code-image.svg](#claude-code-imagesvg)
   - [agent-tools.svg](#agent-toolssvg)
   - [provision.svg](#provisionsvg)
+  - [snapshot.svg](#snapshotsvg)
   - [sandbox.svg](#sandboxsvg)
   - [podman.svg](#podmansvg)
   - [podman-ids.svg](#podman-idssvg)
@@ -221,6 +225,24 @@ all targeted VMs or for each. The branches meet again at y 627, 960 and
 1080. When the order of the tasks in the role `virtualbox_vm` or in the
 playbook `wait` changes, this drawing changes too.
 
+### snapshot.svg
+
+`viewBox="0 0 1290 1657"`. A flowchart like `provision.svg`, with the same
+shapes and lines. The steps are numbered 1 to 7 along the action `take`:
+
+| Part | x | y |
+|---|---|---|
+| The main column: the request, `take` and the end, centred on x 645 | 450–840 | 80–1637 |
+| `restore`, with its stop | 20–325 | 348–895 |
+| The pruning, a frame without a fill, `o-vm` | 340–930 | 666–1268 |
+| `delete` | 980–1270 | 342–441 |
+| The other stops | 930–1270 | 147–1136 |
+
+The questions in the frame are centred on x 540. Each of the first three
+has its variable at the same y in the box "Keep it"; the fourth, for the
+next snapshot, goes back up at x 360. The actions meet again at y 1384. When the playbook, the order of its tasks or what the pruning
+keeps changes, this drawing changes too.
+
 ### sandbox.svg
 
 `viewBox="0 0 1290 1653"`. A flowchart like `provision.svg`, with the same
@@ -331,6 +353,7 @@ git diff --name-only "$(git describe --tags --abbrev=0)" -- roles playbooks exam
 | `claude-code-image.svg` | in `roles/agentbox/`: `templates/Containerfile.j2`, `tasks/image.yml`, `tasks/main.yml`, `templates/agentbox.j2`, `defaults/main.yml`; the versions and the allowlist in `examples/group_vars/` |
 | `agent-tools.svg` | `docs/design.md`, "Tools the agent writes for itself", as long as it is only planned; `roles/agentbox/templates/managed-settings.json.j2`, for what happens today |
 | `provision.svg` | `playbooks/provision.yml`, `playbooks/wait.yml`, `roles/virtualbox_vm/tasks/` but `snapshot.yml` and `destroy.yml` |
+| `snapshot.svg` | `playbooks/snapshot.yml`; in `roles/virtualbox_vm/`: `tasks/snapshot.yml`, and the snapshot variables in `defaults/main.yml` |
 | `sandbox.svg` | `playbooks/sandbox.yml`; `tasks/` in the roles `vm_updates`, `podman`, `egress_proxy` and `agentbox`, but `git_token.yml` |
 | `podman.svg` | `roles/podman/`, `roles/agentbox/templates/agentbox.j2`, `roles/egress_proxy/templates/containers.conf.j2` |
 | `podman-ids.svg` | `roles/podman/tasks/main.yml` and `defaults/main.yml`; in `roles/agentbox/`: `templates/agentbox.j2`, `tasks/image.yml`, `defaults/main.yml` |
