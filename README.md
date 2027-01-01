@@ -451,8 +451,9 @@ is in it:
   ([Software in the image](#software-in-the-image)),
   environment for Claude Code, which every command Claude runs can read: no
   credentials there, optionally a [status line](#a-status-line),
-  [YOLO projects](#yolo-projects), and projects with
-  [Unix sockets](#unix-sockets).
+  [YOLO projects](#yolo-projects), projects with
+  [Unix sockets](#unix-sockets), and which
+  [snapshots](#snapshots-and-teardown) are kept.
 - `ansible.cfg`: pipelining, so Ansible can become the sandbox user, and
   only the VM's own key offered. A commented-out `log_path` turns on a log
   file; Ansible writes none by default.
@@ -468,8 +469,9 @@ session that is running keeps what it started with:
 | You changed | Run | Then |
 |---|---|---|
 | `agentbox_git_tokens`, or a token in your credential helper | `git_token -e project=<project>` | a `session` token: start the project's session again; a `permanent` one reaches a running session at its next git command, if the project had a `permanent` token when the session started |
-| anything else in `group_vars/agent_sandbox/` but `vm_updates_enabled`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
+| anything else in `group_vars/agent_sandbox/` but `vm_updates_enabled` and `snapshot_*`: allowlist, limits, image, `agentbox_*`, `agentbox_peer_links`, `agentbox_yolo_projects`, `agentbox_unix_socket_projects`, `agentbox_editor_*` | `sandbox` | start the sessions again |
 | `vm_updates_enabled` | `sandbox` | nothing: it is about the VM, not the sessions |
+| `snapshot_*` | nothing | the next `snapshot` run reads them |
 | `vm_memory_mb`, `vm_cpus` | `provision`, with the VM off | see [Tuning the VM](#tuning-the-vm) |
 
 A link or a token that is in the inventory but missing from the VM shows as
@@ -680,8 +682,8 @@ ansible-playbook tutner.agent_sandbox.snapshot -e snapshot_action=restore -e sna
 ansible-playbook tutner.agent_sandbox.destroy                                    # asks first
 ```
 
-`take` keeps the newest snapshot and the baseline, the root of the tree,
-and merges the rest away; the guest is shut down for it, so no RAM state is
+`take` keeps the snapshot it just took and the baseline, the root of the
+tree, and merges the rest away; the guest is shut down for it, so no RAM state is
 saved. `restore` works on a running VM: it powers the VM off hard, which
 costs nothing since the restore discards that state, restores the
 snapshot and starts the VM again. A VM that is off stays off; start it as
@@ -693,6 +695,30 @@ over SSH again. `destroy` deletes the VM with all its disks and
 snapshots. With more than one VM, add `--limit <vm>`.
 [The dashboard](#the-dashboard) has a button for `take`. Details in
 [docs/virtualbox.md](docs/virtualbox.md#snapshots).
+
+To keep more, copy one of these from `00-example.yml` into
+[`50-mine.yml`](#your-own-values-in-a-file-of-their-own):
+
+```yaml
+snapshot_keep: 2          # the one just taken, and its parent
+snapshot_pinned:          # these for good, whatever take does
+  - before-upgrade
+```
+
+A pin goes by name, so you can set it before or after you take the snapshot,
+but before the next `take`. What it means:
+
+- **It protects from `take` only.** `snapshot_action=delete` deletes a pinned
+  snapshot too, and `destroy` all of them.
+- **It costs disk space on the host:** what has changed on the VM's disk
+  around it cannot be merged.
+- **It keeps secrets of its time:** the Claude login and the `permanent`
+  repository tokens that were on the VM's disk when it was taken. Revoking a
+  token is what ends it, not deleting it on the VM.
+- **Taking a name off the list** lets the next `take` merge the snapshot away.
+
+With more than one VM, `50-mine.yml` applies to all of them. Pins for one VM
+go into its file in `host_vars/`, which wins, and replaces the list.
 
 ## Starting and stopping the VM
 

@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `examples/group_vars/agent_sandbox/00-example.yml`: `snapshot_keep` and `snapshot_pinned`, and commented out `snapshot_poweroff` and `snapshot_poweroff_timeout`, with the role's defaults, to copy into `50-mine.yml`. README, "Snapshots and teardown", says what a pin means. Issue #64.
 - The playbook `snapshot` with `restore` or `delete` stops before anything changes if there is no such snapshot. Until now, `restore` with a mistyped name left a running VM off. Issue #64.
 - `docs/images/snapshot.svg`, in `docs/virtualbox.md`, "Snapshots": a flowchart of the playbook `snapshot`, with how `take` decides which snapshots it keeps. `dev/diagrams.md` lists it. Issue #64.
 

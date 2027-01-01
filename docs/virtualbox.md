@@ -185,12 +185,14 @@ needs no name.
 
 ### Retention: one rolling snapshot plus the baseline
 
-`take` does not accumulate. The defaults:
+`take` does not accumulate. The defaults, the first two of which are also in
+`00-example.yml`, with what
+[a pin means](../README.md#snapshots-and-teardown) in the README:
 
 ```yaml
-snapshot_prune: true
 snapshot_keep: 1
 snapshot_pinned: []          # extra names to keep; normally empty
+snapshot_prune: true
 snapshot_pin_root: true
 ```
 
