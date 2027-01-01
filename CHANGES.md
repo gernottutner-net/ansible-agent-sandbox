@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.28.1] - 2027-01-02 — Snapshots at a Click => The Right Commit!
+
 ### 2027-01-01
 
 #### Added
