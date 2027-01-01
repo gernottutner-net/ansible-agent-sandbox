@@ -14,6 +14,16 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.28.1"
+    run: []
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      The same code as 0.28.0, whose tag is on the wrong commit: installed
+      from it, the collection reports 0.27.0, and agentbox-update stops. Skip
+      0.28.0; what its entry says applies to this release.
+
   - version: "0.28.0"
     run: []
     image: false

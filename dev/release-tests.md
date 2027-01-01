@@ -348,7 +348,9 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-Nothing at the moment.
+- `agentbox-update` from `v0.27.0` to `v0.28.1`, on a VM built with `v0.27.0`:
+  the update that `v0.28.0` broke. It reaches "up to date", and `update_check`
+  lists the entries of 0.28.0 and 0.28.1 before it.
 
 ## Not covered yet
 

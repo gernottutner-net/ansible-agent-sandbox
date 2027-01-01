@@ -5,6 +5,21 @@ level.
 
 ## [Unreleased]
 
+### 2027-01-01
+
+#### Added
+
+- `meta/updates.yml`: the entry for 0.28.1. **Action needed on an existing install:** that of 0.28.0, below; 0.28.1 adds nothing to it.
+- `dev/releasing.md`, "How to release": before the push, the tag is installed from the local clone, which shows the version it holds, and the push runs only if the tag is on the last commit of `main`.
+
+#### Changed
+
+- `dev/releasing.md`, "How to release": the tag is signed only once the release commit exists.
+
+#### Notes
+
+- **Do not install `v0.28.0`.** Its tag is on the commit before the release commit: the code is that of the release, but the collection reports 0.27.0, and `agentbox-update v0.28.0` stops after the install. A pushed tag is never moved, so `v0.28.1` replaces it, with the same roles, playbooks and examples.
+
 ## [0.28.0] - 2027-01-01 — Snapshots at a Click
 
 ### 2027-01-01

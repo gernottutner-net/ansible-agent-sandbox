@@ -100,7 +100,9 @@ fixes collected with one new feature make a minor release.
 7. One commit on `main`, subject `Release vX.Y.Z — <name>`. Without a
    name, the bare version in the heading, the subject and the tag message.
 8. The maintainer signs the tag, by hand in their own terminal, never
-   through an agent ([the key](#the-release-signing-key)).
+   through an agent ([the key](#the-release-signing-key)), and only once the
+   commit of step 7 exists: the tag goes on the commit checked out at that
+   moment. An agent gives the command only after that commit.
    `SSH_AUTH_SOCK=` leaves the ssh-agent out, so the passphrase is asked
    in the terminal, not in a window of the agent's:
    ```bash
@@ -112,7 +114,20 @@ fixes collected with one new feature make a minor release.
    A cancelled passphrase prompt still leaves the tag behind, unsigned,
    and a second `git tag -s` then fails with "already exists". Delete it
    with `git tag -d vX.Y.Z` and sign again; never push an unsigned tag.
-9. `main` and the tag pushed together: `git push origin main vX.Y.Z`.
+9. The tag checked, then `main` and the tag pushed together. The install has
+   to name `X.Y.Z`, and the push runs only if the tag is on the last commit of
+   `main`:
+   ```bash
+   ansible-galaxy collection install "git+file://$PWD,vX.Y.Z" -p "$(mktemp -d)"
+   ```
+   ```bash
+   if [ "$(git rev-parse 'vX.Y.Z^{commit}')" = "$(git rev-parse main)" ]
+   then git push origin main vX.Y.Z
+   else echo "NOT pushed: the tag is not on the last commit of main"
+   fi
+   ```
+   The release tests cannot see a wrong tag, since they raise the version in a
+   copy of their own. `v0.28.0` was pushed with its tag one commit too early.
 10. The GitHub release created from the tag the same day (below).
 11. If `docs/images/README_banner.png` changed, it is uploaded again under
     Settings → General → Social preview.
