@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `meta/updates.yml`: the entry for 0.28.2. **Action needed on an existing install:** `provision`, the VM off, then `provision` again, as under "Changed" below.
 - `dev/release-test/loopback.sh`: whether the guest reaches the host's `127.0.0.1`, on a new VM and on one made without the setting, for a release that changes the role `virtualbox_vm`.
 - `docs/design.md`, "The actions": when an action of the dashboard runs a playbook and when a direct command, and that *Install* and the role `vm_updates` hold the same logic twice, so a change to one is checked against the other.
 - `dev/release-test/snapshots.sh`: what the playbook `snapshot` keeps, merges away and refuses, for a release that changes it. It prints `ok` or `FAIL` for each check. `dev/release-tests.md`, "The steps", says what has to be true.

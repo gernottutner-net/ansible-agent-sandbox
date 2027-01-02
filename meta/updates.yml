@@ -14,6 +14,21 @@
 #   scripts:    controller scripts from examples/ that are new or changed
 #   note:       anything else, in one or two sentences
 releases:
+  - version: "0.28.2"
+    run:
+      - playbook: provision
+        note: >-
+          closes the VM's way to services that listen only on the VirtualBox
+          host's 127.0.0.1. On a running VM it takes effect only once the VM
+          has been off: shut it down after this run, then run provision again.
+          A reboot inside the VM is not enough
+    image: false
+    variables: []
+    scripts: []
+    note: >-
+      A security fix. This entry stays listed until the next sandbox run,
+      which changes only the stamp.
+
   - version: "0.28.1"
     run: []
     image: false
