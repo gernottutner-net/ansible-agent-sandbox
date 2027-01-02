@@ -5,6 +5,8 @@ level.
 
 ## [Unreleased]
 
+## [0.28.2] - 2027-01-02 — The Host's Loopback Is Closed
+
 ### 2027-01-02
 
 #### Added
