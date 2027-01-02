@@ -5,6 +5,12 @@ level.
 
 ## [Unreleased]
 
+### 2027-01-02
+
+#### Added
+
+- `dev/release-test/snapshots.sh`: what the playbook `snapshot` keeps, merges away and refuses, for a release that changes it. It prints `ok` or `FAIL` for each check. `dev/release-tests.md`, "The steps", says what has to be true.
+
 ## [0.28.1] - 2027-01-02 — Snapshots at a Click => The Right Commit!
 
 ### 2027-01-01

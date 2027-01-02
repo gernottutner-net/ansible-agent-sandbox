@@ -67,6 +67,7 @@ In this order, on one `rt-vm`:
 | `dashboard-setup.sh`, `dashboard.sh keep`, `dashboard-off.sh` | the page against the VM, and with the VM off | `agentbox-web`, or what it reads, changes |
 | `dashboard-control.sh` | "Manage & Control", after those; restarts the VM, and needs it without snapshots | the same |
 | `dashboard-open.sh running`, then `closed` | the page in the desktop's browser; someone looks at it | the same |
+| `snapshots.sh` | what `snapshot` keeps, merges away and refuses; deletes the VM's snapshots, turns it off and on | `playbooks/snapshot.yml`, or `tasks/snapshot.yml` in the role `virtualbox_vm`, changes |
 | `step5-session.sh`, `step5-cut.sh`, `step5-claude.sh` | repository tokens | always |
 | `disk.sh` | the VM's disk; then `DISK=1` for `steps6-9.sh` | the role `virtualbox_vm` changes |
 | `steps6-9.sh` | snapshots, `sandbox` after them, `destroy` | always |

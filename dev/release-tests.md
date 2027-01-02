@@ -281,6 +281,19 @@ nothing; the next run with it says that nothing was pending, `changed=0`.
 With another version of Squid's configuration file pending as well, the run
 installs the other package, names Squid as held back and does not fail.
 
+A release that changes the playbook `snapshot` or its tasks in the role
+`virtualbox_vm` also checks [what it keeps](../docs/virtualbox.md#snapshots),
+beside `VBoxManage snapshot <vm> list`. With the VM off: a pinned branch stays
+and another one goes; of a name given twice, the new one stays; with
+`snapshot_keep: 2`, a snapshot with two children stays until one is left; a pin
+that YAML reads as a date holds, and an empty `snapshot_pinned` in `host_vars`
+wins over the list in `50-mine.yml`; `restorecurrent` and `delete` by ID run;
+`snapshot_keep: 0` and an unknown name are refused, and nothing has changed.
+With the VM on: a refused `restore` and a take with `snapshot_poweroff: false`
+leave it running, with the same boot ID; when the take or a merge fails, tried
+with a stand-in for `VBoxManage`, the run ends as failed and the VM answers
+again.
+
 A release that changes [the dashboard](../README.md#the-dashboard), or
 what it reads (the launcher's `--list`, the containers' names, Squid's
 log, the nftables table, the broker's log), also checks `agentbox-web`,
