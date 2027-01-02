@@ -2590,6 +2590,18 @@ Release tests of [v0.25.0](../dev/release-test-runs.md#the-dashboard-in-v0250) a
   of the security updates and stable-updates. Nothing on the VM records when
   they were last fetched, and a failed fetch leaves traces too.
 
+**A command or a playbook.** What an action runs follows from what it needs:
+
+- **A playbook,** if it depends on settings in the inventory, or if a role
+  already holds logic for it that is more than a command or two: *Take snapshot*.
+- **A direct command,** if it is one or two fixed commands and needs nothing
+  from the inventory: *Start*, *Stop*, *Restart* and *Check now*.
+- **The exception is *Install*.** The role `vm_updates` does the same with
+  `vm_updates_now`, but the update has to go on without the controller, so it
+  runs in a unit on the VM. The logic therefore exists twice: the two commands,
+  and how held-back packages are found. A change to one is checked against the
+  other.
+
 ### What it keeps out
 
 The VM is the untrusted side, and what an agent can choose ends up on the

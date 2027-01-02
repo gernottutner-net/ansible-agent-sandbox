@@ -9,6 +9,7 @@ level.
 
 #### Added
 
+- `docs/design.md`, "The actions": when an action of the dashboard runs a playbook and when a direct command, and that *Install* and the role `vm_updates` hold the same logic twice, so a change to one is checked against the other.
 - `dev/release-test/snapshots.sh`: what the playbook `snapshot` keeps, merges away and refuses, for a release that changes it. It prints `ok` or `FAIL` for each check. `dev/release-tests.md`, "The steps", says what has to be true.
 
 ## [0.28.1] - 2027-01-02 — Snapshots at a Click => The Right Commit!
