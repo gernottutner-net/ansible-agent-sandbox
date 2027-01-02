@@ -70,6 +70,7 @@ In this order, on one `rt-vm`:
 | `snapshots.sh` | what `snapshot` keeps, merges away and refuses; deletes the VM's snapshots, turns it off and on | `playbooks/snapshot.yml`, or `tasks/snapshot.yml` in the role `virtualbox_vm`, changes |
 | `step5-session.sh`, `step5-cut.sh`, `step5-claude.sh` | repository tokens | always |
 | `disk.sh` | the VM's disk; then `DISK=1` for `steps6-9.sh` | the role `virtualbox_vm` changes |
+| `loopback.sh` | the guest does not reach the host's `127.0.0.1`; turns the VM off and on | the role `virtualbox_vm` changes |
 | `steps6-9.sh` | snapshots, `sandbox` after them, `destroy` | always |
 
 Then the upgrade, on a second new `rt-vm`, when a role, `agentbox-update` or

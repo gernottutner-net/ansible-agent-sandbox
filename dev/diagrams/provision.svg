@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1230" width="1290" height="1230" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1319" width="1290" height="1319" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then, once per VM, it closes the guest's way to the host's 127.0.0.1, with a warning if the VM is running, since it has to be off once for that. It starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
 <style>
 svg{--bg:#f4f6f9;--fg:#18212c;--mu:#5a6575;--vm:#2f6fae;--pod:#13806f;--box:#6648b8;--egr:#b8650f;--tok:#94750a;--ok:#1f7f45;--no:#c23a2f}
 @media (prefers-color-scheme: dark){svg{--bg:#0f141b;--fg:#e3e8ef;--mu:#95a2b4;--vm:#6aa8e0;--pod:#3cc4b3;--box:#a990ec;--egr:#f0a35a;--tok:#e0c048;--ok:#5cc77a;--no:#f07066}}
@@ -29,7 +29,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
   <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no"/></marker>
 </defs>
 
-<rect class="bg" x="0" y="0" width="1290" height="1230"/>
+<rect class="bg" x="0" y="0" width="1290" height="1319"/>
 
 <text class="ti" x="20" y="38">What the playbook provision does</text>
 <text class="sub" x="20" y="58">tutner.agent_sandbox: on the VirtualBox host; a second run repeats the checks and does only what is missing</text>
@@ -153,7 +153,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <g data-part="apply">
   <rect class="frame b-vm" x="20" y="870" width="180" height="65" rx="7"/>
   <text class="h" x="36" y="892">Apply them</text>
-  <text class="sub" x="36" y="911">nothing else changes</text>
+  <text class="sub" x="36" y="911">memory and CPUs only</text>
 </g>
 
 <g data-part="warn">
@@ -165,43 +165,51 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 <path class="l-mu" d="M325,935 L325,960"/>
 <path class="l-mu" d="M645,960 L645,982" marker-end="url(#ah-mu)"/>
 
-<g data-part="running">
-  <path class="frame b-mu" d="M645,984 L785,1024 L645,1064 L505,1024 z"/>
-  <text class="mid bold" x="645" y="1020">4 Is the VM</text>
-  <text class="mid bold" x="645" y="1036">running?</text>
+<g data-part="loopback">
+  <rect class="frame b-vm" x="480" y="984" width="330" height="65" rx="7"/>
+  <text class="h" x="496" y="1006">4 Close the way to the host's 127.0.0.1</text>
+  <text class="sub" x="496" y="1025">once per VM; a running one is warned about:</text>
+  <text class="sub" x="496" y="1040">it has to be off once</text>
 </g>
-<path class="l-mu" d="M785,1024 L927,1024" marker-end="url(#ah-mu)"/>
-<text class="sub" x="800" y="1017">no</text>
+<path class="l-mu" d="M645,1049 L645,1071" marker-end="url(#ah-mu)"/>
+
+<g data-part="running">
+  <path class="frame b-mu" d="M645,1073 L785,1113 L645,1153 L505,1113 z"/>
+  <text class="mid bold" x="645" y="1109">5 Is the VM</text>
+  <text class="mid bold" x="645" y="1125">running?</text>
+</g>
+<path class="l-mu" d="M785,1113 L927,1113" marker-end="url(#ah-mu)"/>
+<text class="sub" x="800" y="1106">no</text>
 
 <g data-part="start-vm">
-  <rect class="frame b-vm" x="930" y="991" width="340" height="65" rx="7"/>
-  <text class="h" x="946" y="1013">Start it</text>
-  <text class="tag c-vm" x="1256" y="1013">per VM</text>
-  <text class="sub" x="946" y="1032">headless, without a window</text>
+  <rect class="frame b-vm" x="930" y="1080" width="340" height="65" rx="7"/>
+  <text class="h" x="946" y="1102">Start it</text>
+  <text class="tag c-vm" x="1256" y="1102">per VM</text>
+  <text class="sub" x="946" y="1121">headless, without a window</text>
 </g>
-<path class="l-mu" d="M1100,1056 L1100,1080 L648,1080" marker-end="url(#ah-mu)"/>
-<path class="l-mu" d="M645,1064 L645,1100" marker-end="url(#ah-mu)"/>
-<text class="sub" x="617" y="1080">yes</text>
+<path class="l-mu" d="M1100,1145 L1100,1169 L648,1169" marker-end="url(#ah-mu)"/>
+<path class="l-mu" d="M645,1153 L645,1189" marker-end="url(#ah-mu)"/>
+<text class="sub" x="617" y="1169">yes</text>
 
 <g data-part="wait">
-  <rect class="frame b-vm" x="480" y="1102" width="330" height="65" rx="7"/>
-  <text class="h" x="496" y="1124">5 Wait until it is ready</text>
-  <text class="tag c-vm" x="796" y="1124">per VM</text>
-  <text class="sub" x="496" y="1143">SSH, then cloud-init, then the seed marker</text>
+  <rect class="frame b-vm" x="480" y="1191" width="330" height="65" rx="7"/>
+  <text class="h" x="496" y="1213">6 Wait until it is ready</text>
+  <text class="tag c-vm" x="796" y="1213">per VM</text>
+  <text class="sub" x="496" y="1232">SSH, then cloud-init, then the seed marker</text>
 </g>
 
 <g data-part="timeout">
-  <rect class="frame b-no" x="930" y="1102" width="340" height="82" rx="7"/>
-  <text class="h" x="946" y="1124">Stop</text>
-  <text class="sub" x="946" y="1143">also when it takes too long;</text>
-  <text class="sub" x="946" y="1160">the VM stays as it is, for you to look at</text>
+  <rect class="frame b-no" x="930" y="1191" width="340" height="82" rx="7"/>
+  <text class="h" x="946" y="1213">Stop</text>
+  <text class="sub" x="946" y="1232">also when it takes too long;</text>
+  <text class="sub" x="946" y="1249">the VM stays as it is, for you to look at</text>
 </g>
-<path class="l-no" d="M810,1134 L927,1134" marker-end="url(#ah-no)"/>
-<text class="c-no" x="820" y="1127">fails</text>
-<path class="l-mu" d="M645,1167 L645,1184" marker-end="url(#ah-mu)"/>
+<path class="l-no" d="M810,1223 L927,1223" marker-end="url(#ah-no)"/>
+<text class="c-no" x="820" y="1216">fails</text>
+<path class="l-mu" d="M645,1256 L645,1273" marker-end="url(#ah-mu)"/>
 
 <g data-part="ready">
-  <rect class="frame b-ok" x="505" y="1186" width="280" height="32" rx="16"/>
-  <text class="m mid" x="645" y="1206">ready for the playbook sandbox</text>
+  <rect class="frame b-ok" x="505" y="1275" width="280" height="32" rx="16"/>
+  <text class="m mid" x="645" y="1295">ready for the playbook sandbox</text>
 </g>
 </svg>

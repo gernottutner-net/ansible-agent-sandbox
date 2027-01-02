@@ -252,7 +252,10 @@ same holds for the differencing image, and the base does not change.
 VirtualBox's log, `VBox.log` in the machine folder, shows no
 `Port 0 reset` beyond the two of each boot. On the upgrade test's VM,
 built by the previous release, `provision` leaves its VMDK and its
-controller as they are.
+controller as they are. And it checks that the guest does not reach
+[the host's loopback](../docs/virtualbox.md#why-two-nics), not even as root:
+not on a new VM, and not on one made without the setting, once `provision`
+has run and the VM has been off. Without the setting it does reach it.
 
 A release that changes the role `vm_updates` also checks
 [the VM's updates](../README.md#keeping-the-vm-up-to-date), each with
@@ -361,7 +364,9 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-Nothing at the moment.
+- **The host's loopback:** `dev/release-test/loopback.sh`, on a new VM. And on
+  the upgrade test's VM: `provision`, the VM off, `provision` again; then the
+  guest does not reach it, and a further `provision` is `changed=0`.
 
 ## Not covered yet
 

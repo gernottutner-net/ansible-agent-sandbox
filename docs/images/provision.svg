@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1230" width="1290" height="1230" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 1319" width="1290" height="1319" role="img" aria-label="Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then, once per VM, it closes the guest's way to the host's 127.0.0.1, with a warning if the VM is running, since it has to be off once for that. It starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.">
 <style>
 @media (prefers-color-scheme: dark){
 text{fill:#e3e8ef}
@@ -22,7 +22,7 @@ text{fill:#e3e8ef}
   <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="c-no" fill="#c23a2f"/></marker>
 </defs>
 
-<rect class="bg" x="0" y="0" width="1290" height="1230" fill="#f4f6f9"/>
+<rect class="bg" x="0" y="0" width="1290" height="1319" fill="#f4f6f9"/>
 
 <text class="ti" x="20" y="38" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="20px" fill="#18212c" font-weight="700">What the playbook provision does</text>
 <text class="sub" x="20" y="58" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">tutner.agent_sandbox: on the VirtualBox host; a second run repeats the checks and does only what is missing</text>
@@ -146,7 +146,7 @@ text{fill:#e3e8ef}
 <g data-part="apply">
   <rect class="frame b-vm" x="20" y="870" width="180" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
   <text class="h" x="36" y="892" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Apply them</text>
-  <text class="sub" x="36" y="911" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">nothing else changes</text>
+  <text class="sub" x="36" y="911" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">memory and CPUs only</text>
 </g>
 
 <g data-part="warn">
@@ -158,43 +158,51 @@ text{fill:#e3e8ef}
 <path class="l-mu" d="M325,935 L325,960" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 <path class="l-mu" d="M645,960 L645,982" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 
-<g data-part="running">
-  <path class="frame b-mu" d="M645,984 L785,1024 L645,1064 L505,1024 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
-  <text class="mid bold" x="645" y="1020" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">4 Is the VM</text>
-  <text class="mid bold" x="645" y="1036" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">running?</text>
+<g data-part="loopback">
+  <rect class="frame b-vm" x="480" y="984" width="330" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
+  <text class="h" x="496" y="1006" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">4 Close the way to the host's 127.0.0.1</text>
+  <text class="sub" x="496" y="1025" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">once per VM; a running one is warned about:</text>
+  <text class="sub" x="496" y="1040" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">it has to be off once</text>
 </g>
-<path class="l-mu" d="M785,1024 L927,1024" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
-<text class="sub" x="800" y="1017" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no</text>
+<path class="l-mu" d="M645,1049 L645,1071" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+
+<g data-part="running">
+  <path class="frame b-mu" d="M645,1073 L785,1113 L645,1153 L505,1113 z" stroke-width="1.6" fill="#e8eaee" stroke="#5a6575"/>
+  <text class="mid bold" x="645" y="1109" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">5 Is the VM</text>
+  <text class="mid bold" x="645" y="1125" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#18212c" text-anchor="middle" font-weight="600">running?</text>
+</g>
+<path class="l-mu" d="M785,1113 L927,1113" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<text class="sub" x="800" y="1106" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">no</text>
 
 <g data-part="start-vm">
-  <rect class="frame b-vm" x="930" y="991" width="340" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
-  <text class="h" x="946" y="1013" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Start it</text>
-  <text class="tag c-vm" x="1256" y="1013" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#2f6fae" font-weight="600" text-anchor="end">per VM</text>
-  <text class="sub" x="946" y="1032" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">headless, without a window</text>
+  <rect class="frame b-vm" x="930" y="1080" width="340" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
+  <text class="h" x="946" y="1102" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Start it</text>
+  <text class="tag c-vm" x="1256" y="1102" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#2f6fae" font-weight="600" text-anchor="end">per VM</text>
+  <text class="sub" x="946" y="1121" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">headless, without a window</text>
 </g>
-<path class="l-mu" d="M1100,1056 L1100,1080 L648,1080" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
-<path class="l-mu" d="M645,1064 L645,1100" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
-<text class="sub" x="617" y="1080" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
+<path class="l-mu" d="M1100,1145 L1100,1169 L648,1169" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-mu" d="M645,1153 L645,1189" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<text class="sub" x="617" y="1169" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">yes</text>
 
 <g data-part="wait">
-  <rect class="frame b-vm" x="480" y="1102" width="330" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
-  <text class="h" x="496" y="1124" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">5 Wait until it is ready</text>
-  <text class="tag c-vm" x="796" y="1124" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#2f6fae" font-weight="600" text-anchor="end">per VM</text>
-  <text class="sub" x="496" y="1143" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">SSH, then cloud-init, then the seed marker</text>
+  <rect class="frame b-vm" x="480" y="1191" width="330" height="65" rx="7" stroke-width="1.6" fill="#e4ebf3" stroke="#2f6fae"/>
+  <text class="h" x="496" y="1213" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">6 Wait until it is ready</text>
+  <text class="tag c-vm" x="796" y="1213" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="10.5px" fill="#2f6fae" font-weight="600" text-anchor="end">per VM</text>
+  <text class="sub" x="496" y="1232" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">SSH, then cloud-init, then the seed marker</text>
 </g>
 
 <g data-part="timeout">
-  <rect class="frame b-no" x="930" y="1102" width="340" height="82" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
-  <text class="h" x="946" y="1124" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
-  <text class="sub" x="946" y="1143" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">also when it takes too long;</text>
-  <text class="sub" x="946" y="1160" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the VM stays as it is, for you to look at</text>
+  <rect class="frame b-no" x="930" y="1191" width="340" height="82" rx="7" stroke-width="1.6" fill="#f0e7e9" stroke="#c23a2f"/>
+  <text class="h" x="946" y="1213" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="14px" fill="#18212c" font-weight="600">Stop</text>
+  <text class="sub" x="946" y="1232" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">also when it takes too long;</text>
+  <text class="sub" x="946" y="1249" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#5a6575">the VM stays as it is, for you to look at</text>
 </g>
-<path class="l-no" d="M810,1134 L927,1134" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
-<text class="c-no" x="820" y="1127" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
-<path class="l-mu" d="M645,1167 L645,1184" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
+<path class="l-no" d="M810,1223 L927,1223" marker-end="url(#ah-no)" fill="none" stroke="#c23a2f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text class="c-no" x="820" y="1216" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12px" fill="#c23a2f">fails</text>
+<path class="l-mu" d="M645,1256 L645,1273" marker-end="url(#ah-mu)" fill="none" stroke="#5a6575" stroke-width="1.4"/>
 
 <g data-part="ready">
-  <rect class="frame b-ok" x="505" y="1186" width="280" height="32" rx="16" stroke-width="1.6" fill="#dce9e5" stroke="#1f7f45"/>
-  <text class="m mid" x="645" y="1206" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c" text-anchor="middle">ready for the playbook sandbox</text>
+  <rect class="frame b-ok" x="505" y="1275" width="280" height="32" rx="16" stroke-width="1.6" fill="#dce9e5" stroke="#1f7f45"/>
+  <text class="m mid" x="645" y="1295" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11px" fill="#18212c" text-anchor="middle">ready for the playbook sandbox</text>
 </g>
 </svg>

@@ -9,8 +9,18 @@ level.
 
 #### Added
 
+- `dev/release-test/loopback.sh`: whether the guest reaches the host's `127.0.0.1`, on a new VM and on one made without the setting, for a release that changes the role `virtualbox_vm`.
 - `docs/design.md`, "The actions": when an action of the dashboard runs a playbook and when a direct command, and that *Install* and the role `vm_updates` hold the same logic twice, so a change to one is checked against the other.
 - `dev/release-test/snapshots.sh`: what the playbook `snapshot` keeps, merges away and refuses, for a release that changes it. It prints `ok` or `FAIL` for each check. `dev/release-tests.md`, "The steps", says what has to be true.
+
+#### Changed
+
+- **Security:** the VM no longer reaches what listens only on the host's `127.0.0.1`. Through VirtualBox's NAT, as `10.0.2.2`, root and `ansible` on the VM could, and so could whoever became root there; the egress rules refused it to `agent`. `provision` now closes it, on a new VM before its first start. **Action needed on an existing install:** run `provision`, shut the VM down, and run `provision` again. `docs/virtualbox.md`, "Why two NICs", has the details and a check.
+- `docs/images/provision.svg` and its text alternative: the new step.
+
+#### Notes
+
+- VirtualBox's own option, `modifyvm --nat-localhostreachable1=off`, does not last: 7.2.24 reads the saved setting back as on once its service has ended. The role sets the VM's extra data instead. Tested on VirtualBox 7.2.24 with `dev/release-test/loopback.sh`, not on 7.0.26.
 
 ## [0.28.1] - 2027-01-02 — Snapshots at a Click => The Right Commit!
 

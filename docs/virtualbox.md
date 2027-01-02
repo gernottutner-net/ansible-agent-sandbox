@@ -66,7 +66,7 @@ there, and checked by the provision playbook before it touches anything:
 ansible-playbook tutner.agent_sandbox.provision --limit sandbox-vm
 ```
 
-![Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then it starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.](images/provision.svg)
+![Flowchart of the playbook provision. It checks the VirtualBox host and the VM's address, and stops before the VM is created or started if a check fails. If the VM does not exist, it fetches Debian's checksum list, downloads the image only if the cached one is not current, builds the disk and the seed ISO, and creates the VM; a failure there is rolled back. If the VM exists, nothing is downloaded; if its memory or CPUs differ from the variables, they are applied while it is off, and otherwise only a warning is shown. Then, once per VM, it closes the guest's way to the host's 127.0.0.1, with a warning if the VM is running, since it has to be off once for that. It starts the VM if it is not running, and waits for SSH, for cloud-init and for the seed marker. The VM is then ready for the playbook sandbox.](images/provision.svg)
 
 Per run, on the VirtualBox host:
 
@@ -97,9 +97,10 @@ Per run, on the VirtualBox host:
   creation skipped. An existing but powered-off VM gets `vm_memory_mb` and
   `vm_cpus` with `modifyvm` where they differ, and is started. A VM that
   is running, paused or saved keeps its values, with a message naming them;
-  the role never shuts a guest down for them. Everything else, the disk
-  size among it, stays as created. See
-  [Tuning the VM](../README.md#tuning-the-vm).
+  the role never shuts a guest down for them. A VM without the setting that
+  keeps it from the host's loopback gets it
+  ([Why two NICs](#why-two-nics)). Everything else, the disk size among it,
+  stays as created. See [Tuning the VM](../README.md#tuning-the-vm).
 - **Atomic:** the slow, fallible work (download, resize, convert, seed ISO)
   happens in a scratch directory before `createvm` runs, and the
   registration that follows is wrapped in `block`/`rescue`. A failure
@@ -422,6 +423,33 @@ VM's loopback either. The host-only address is the one left.
 
 `network-config` matches interfaces by MAC, never by kernel name, so the
 static address survives any interface renaming.
+
+**The host's own `127.0.0.1` is closed to the guest.** By default, a guest
+behind VirtualBox's NAT can reach it as `10.0.2.2`, and with it every service
+that listens only there, such as a mail server, CUPS or a development server.
+The egress rules refuse it to `agent`, but not to `ansible` or root.
+`provision` therefore sets, once per VM, on a new VM before its first start:
+
+```bash
+VBoxManage setextradata sandbox-vm 'VBoxInternal/Devices/e1000/0/LUN#0/Config/LocalhostReachable' 0
+```
+
+- `e1000` is the device of the default `vm_nic_type`; `provision` takes the one
+  that fits the VM's NIC1. Only the default was tried.
+- It is not `modifyvm --nat-localhostreachable1=off`, because that does not
+  last: once VirtualBox's service has ended, 7.2.24 reads the saved setting
+  back as on.
+- It applies when the VM is started, not when the guest reboots. On a running
+  VM, `provision` sets it and says that the VM has to be off once.
+- It stays when a snapshot is restored, an older one too.
+- Services that listen on the host's other addresses are not covered: the
+  host's firewall decides about those.
+
+To check, with the VM running; `0` is right:
+
+```bash
+grep LocalhostReachable "$HOME/VirtualBox VMs/sandbox-vm/Logs/VBox.log"
+```
 
 ## VirtualBox 7.0 specifics
 

@@ -790,7 +790,7 @@ ansible-playbook tutner.agent_sandbox.provision    # applies the values, starts 
 VBoxManage showvminfo sandbox-vm --machinereadable | grep -E '^(memory|cpus)='
 ```
 
-Run against a VM that is running, `provision` changes nothing and says
+Run against a VM that is running, `provision` applies neither and says
 which values wait for the VM to be off. A snapshot records the memory and
 CPUs the VM had when it was taken, and a `restore` brings them back;
 `provision` applies the variables again the next time it finds the VM off.

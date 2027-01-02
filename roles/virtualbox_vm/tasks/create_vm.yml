@@ -226,6 +226,45 @@
   register: _vmstate
   changed_when: false
 
+# VirtualBox's NAT hands a guest the host's own 127.0.0.1 as 10.0.2.2, with
+# every service that listens only there. `--nat-localhostreachable1=off` does
+# not last: VirtualBox writes "off" as an empty <NAT/>, and 7.2.24 reads that
+# back as "on"; 7.0.26 writes the same. This override of the NIC's
+# configuration does; it applies at each start of the VM, and a restored
+# snapshot keeps it. The path names the emulated device, so it follows the
+# type NIC1 was created with.
+- name: "[{{ vm_name }}] Read whether NAT keeps the guest from the host's loopback"
+  ansible.builtin.command:
+    argv: [VBoxManage, getextradata, "{{ vm_name }}", "{{ _vm_loopback_key }}"]
+  register: _vm_loopback
+  changed_when: false
+  vars: &loopback
+    _vm_nic1_type: "{{ _vmstate.stdout | regex_search('^nictype1=\"(.*)\"$', '\\1', multiline=True) | first }}"
+    _vm_nic1_device: >-
+      {{ 'virtio-net' if _vm_nic1_type == 'virtio'
+         else 'pcnet' if _vm_nic1_type is match('Am79') else 'e1000' }}
+    _vm_loopback_key: "VBoxInternal/Devices/{{ _vm_nic1_device }}/0/LUN#0/Config/LocalhostReachable"
+
+- name: "[{{ vm_name }}] Keep the guest from the host's loopback"
+  ansible.builtin.command:
+    argv: [VBoxManage, setextradata, "{{ vm_name }}", "{{ _vm_loopback_key }}", "0"]
+  when: "_vm_loopback.stdout | trim != 'Value: 0'"
+  changed_when: true
+  vars: *loopback
+
+- name: "[{{ vm_name }}] Warn that the running VM still reaches the host's loopback"
+  ansible.builtin.debug:
+    msg: >-
+      VM '{{ vm_name }}' can reach services that listen only on this host's
+      127.0.0.1, through 10.0.2.2, until it has been off once; a reboot inside
+      the guest is not enough. Shut it down
+      (VBoxManage controlvm {{ vm_name }} acpipowerbutton), wait until it is
+      off, and run the provision playbook again.
+  when:
+    - "_vm_loopback.stdout | trim != 'Value: 0'"
+    - "'VMState=\"poweroff\"' not in _vmstate.stdout"
+    - "'VMState=\"aborted\"' not in _vmstate.stdout"
+
 - name: "[{{ vm_name }}] Start the VM headless when it is not already running"
   ansible.builtin.command:
     argv: [VBoxManage, startvm, "{{ vm_name }}", --type, headless]
