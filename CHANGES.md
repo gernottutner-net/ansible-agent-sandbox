@@ -21,6 +21,8 @@ level.
 
 #### Notes
 
+- The release test of `v0.28.2` ran on `6075dfc`, the first on VirtualBox 7.2.24: `dev/release-test-runs.md`. Nothing is owed before the release.
+- **Known problem on VirtualBox 7.2.24:** a snapshot with `snapshot_poweroff: false` does not end. It is not new in this release, and the default, which shuts the VM down first, is not affected. Issue #50.
 - VirtualBox's own option, `modifyvm --nat-localhostreachable1=off`, does not last: 7.2.24 reads the saved setting back as on once its service has ended. The role sets the VM's extra data instead. Tested on VirtualBox 7.2.24 with `dev/release-test/loopback.sh`, not on 7.0.26.
 
 ## [0.28.1] - 2027-01-02 — Snapshots at a Click => The Right Commit!

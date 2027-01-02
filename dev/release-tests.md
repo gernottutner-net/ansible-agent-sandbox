@@ -364,9 +364,7 @@ A check that has run moves to that release's section in
 [dev/release-test-runs.md](release-test-runs.md), with its result. One
 that ran earlier counts only if nothing it tests has changed since.
 
-- **The host's loopback:** `dev/release-test/loopback.sh`, on a new VM. And on
-  the upgrade test's VM: `provision`, the VM off, `provision` again; then the
-  guest does not reach it, and a further `provision` is `changed=0`.
+Nothing at the moment.
 
 ## Not covered yet
 
@@ -445,9 +443,15 @@ that ran earlier counts only if nothing it tests has changed since.
   a browser other than Chromium: in Firefox, in the same run, "Show
   Local" opened a VSIX in a tab and an upload by dragging did not finish.
 - Why a VM's boot can hang after 4 to 5 s, with idle CPUs, no network and every
-  disk request done: seen twice, on the maintainer's working VM on 2026-12-23
-  and in the [release test of v0.27.0](release-test-runs.md#observations-of-v0270) 2.
-  Powered off and started again, both came up. Issue #62, after issue #50.
+  disk request done: seen three times, on the maintainer's working VM on
+  2026-12-23 and in the release tests of
+  [v0.27.0](release-test-runs.md#observations-of-v0270) 2 and
+  [v0.28.2](release-test-runs.md#observations-of-v0282) 4, where the network was up
+  and systemd no longer answered. Powered off and started again, all came up.
+  Issue #62, after issue #50.
+- A live snapshot, `snapshot_poweroff: false`, on VirtualBox 7.2: it does not end
+  on 7.2.24 ([release test of v0.28.2](release-test-runs.md#observations-of-v0282) 3).
+  Issue #50.
 - `provision` starting a VM right after another machine took over its
   address: the ping can go unanswered then, and the VM is started. Seen in the
   release tests of [v0.23.0](release-test-runs.md#observations-of-v0230) 1 and
@@ -492,8 +496,9 @@ that ran earlier counts only if nothing it tests has changed since.
   [`v0.24.0`](release-test-runs.md#observations-of-v0240),
   [`v0.25.0`](release-test-runs.md#observations-of-v0250),
   [`v0.26.0`](release-test-runs.md#observations-of-v0260),
-  [`v0.27.0`](release-test-runs.md#observations-of-v0270) and
-  [`v0.28.0`](release-test-runs.md#observations-of-v0280):
+  [`v0.27.0`](release-test-runs.md#observations-of-v0270),
+  [`v0.28.0`](release-test-runs.md#observations-of-v0280) and
+  [`v0.28.2`](release-test-runs.md#observations-of-v0282):
   [observation 1](release-test-runs.md#observations) and [finding 1](release-test-runs.md#what-it-found) of
   `v0.4.0`, [finding 1](release-test-runs.md#findings-and-observations-of-v080) of
   `v0.8.0`, and [observation 2](release-test-runs.md#observations-of-v0110) of `v0.11.0`,

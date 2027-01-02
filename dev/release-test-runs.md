@@ -166,6 +166,11 @@ led to.
   - [Upgrade from v0.27.0 to v0.28.0](#upgrade-from-v0270-to-v0280)
   - [Observations of v0.28.0](#observations-of-v0280)
 - [The release test of v0.28.1](#the-release-test-of-v0281)
+- [The release test of v0.28.2](#the-release-test-of-v0282)
+  - [Steps 1 to 9 for v0.28.2](#steps-1-to-9-for-v0282)
+  - [The other checks of v0.28.2](#the-other-checks-of-v0282)
+  - [Upgrade from v0.28.1 to v0.28.2](#upgrade-from-v0281-to-v0282)
+  - [Observations of v0.28.2](#observations-of-v0282)
 
 ---
 
@@ -3217,3 +3222,90 @@ The scripts raise the version in a copy of their own, so a tag on the wrong comm
 does not show in them. The check before the push does show it
 ([dev/releasing.md, "How to release"](releasing.md#how-to-release)): tried on
 `v0.28.0`, its install named 0.27.0, and the push was refused.
+
+## The release test of v0.28.2
+
+On 2027-01-02, on `6075dfc`, before `v0.28.2` was tagged, and the first on
+VirtualBox 7.2.24. Claude Code 2.1.336, as in `v0.28.0`. Since `v0.28.1`, only
+`create_vm.yml` in the role `virtualbox_vm` changed, which closes the host's
+loopback, and `meta/updates.yml` has one more entry.
+
+Left out, since nothing they test changed: the checks of `vm_updates`, of refused
+inventories and addresses, the dashboard, the known-unknowns session, the linked
+sessions' table, and the checks of sessions under tmux, the shell, the editor, the
+managed `CLAUDE.md`, YOLO projects, Unix sockets, packages from contrib and
+software for one project, beyond what the scripts touch of them.
+
+The five tests in `dev/tests/` ended with `ok`, `ansible-lint` and `yamllint`
+passed, and every playbook passed `--syntax-check`. The commit's tree was
+installed with `galaxy.yml` at 0.28.2 in that copy only: roles, playbooks, `meta`
+and `examples` identical, and nothing at its top level that is not on the list.
+`rt-vm` had 4 GB; the maintainer's VM was off.
+
+### Steps 1 to 9 for v0.28.2
+
+On a new `rt-vm`, set up with `init`: `diff -r` against `examples/` showed only
+the three scripts missing, and the name, the address and the memory given. The
+[other checks](#the-other-checks-of-v0282) ran between steps 4 and 6.
+
+| # | Step | Result |
+|---|---|---|
+| 1 | `provision` | `changed=16`, in 2 min 15 s |
+| 2 | `sandbox`, first run | `changed=36`, in 3 min 30 s |
+| 3 | `sandbox`, second run | `changed=0` |
+| 4 | Check the sandbox | every test as its comment expects; `~/projects` and `~/.agentbox` left empty |
+| 5 | Repository tokens | no token prefix in the logs of `git_token`. **`session`**, in `agentbox gh-s bash`: clone, commit, push and deletion of a branch; the token mounted read-only, in no file of `/work` or the state, gone after the session, and within 1 s of `kill -9` on the `ssh` client of a second one. **`permanent`, with Claude**, after the maintainer's login: clone, commit, push and deletion exit 0; the upstream not written ([observation 1](#observations-of-v0282)). The token's value in none of 83 files under `~/projects` and `~/.agentbox`; the same search found it in `~/.agentbox-tokens`. After `remove`, the three directories left empty, once the two projects' were deleted by the script |
+| 6 | `snapshot` take `base` | `changed=4`; the state file next to the inventory, none in the installed collection |
+| 7 | take `pre-session`, restore `pre-session`, restore `base` | `changed=3` each; `ssh` connected right after each; after `pre-session` only the earlier marker, after `base` neither |
+| 8 | `sandbox` afterwards | `changed=0` |
+| 9 | `destroy --limit rt-vm -e destroy_confirm=yes` | on the running VM with its two snapshots: `changed=5`, in 9 s. No VM, no registered disk or DVD, no machine folder, no build artefacts; the base image cache stays |
+
+### The other checks of v0.28.2
+
+| Check | Result |
+|---|---|
+| The host's loopback, `loopback.sh`, on the new VM | the setting is there, and root on the guest does not reach a server on the host's `127.0.0.1`; names resolve; `provision` again `changed=0` |
+| The same, with the setting taken away | reached; `provision` on the running VM sets it and warns, and it is still reached until the VM has been off; then not, with no warning. In a second run ([observation 2](#observations-of-v0282)) |
+| `provision` of the running `rt-vm` and a new `rt-vm2`; then `rt-vm2`, off, with no image server | the checksum list fetched once, `rt-vm` unchanged; `rt-vm2` starts without a download |
+| `snapshots.sh` | every check as in [v0.28.0](#the-snapshots-in-v0280), but for `snapshot_poweroff: false`: it does not end ([observation 3](#observations-of-v0282)) |
+| The VM's disk, 1 GB written and deleted | 3812 to 4836 MB, and 3812 MB within 10 s; on the differencing image of step 7, 36 to 1069 MB, and 45 MB; the base unchanged. `Port 0 reset` twice |
+
+### Upgrade from v0.28.1 to v0.28.2
+
+On another new `rt-vm`, built with `v0.28.1`, its image tag and a project's
+package set in `50-mine.yml`, the example edited.
+
+| Check | Result |
+|---|---|
+| The host's loopback, before `upgrade.sh b`, the VM started once after VirtualBox's service had ended | reached; after `provision`, which warns, the VM off and `provision` again, not reached; a further `provision` `changed=0`; the VM's other settings unchanged |
+| `update_check` of `v0.28.2` | the entry for 0.28.2 alone, with `provision` and its note |
+| `sandbox --check --diff` | `changed=1`: the version stamp |
+| `agentbox-update`: no to the edited example; one policy file; a changed package list under the old tag; no to the last question | nothing installed, the first two; stopped at the check, the third, which names the image and the tag to change; the VM unchanged after all four, `50-mine.yml` too. The summary names `provision` as needed first |
+| `agentbox-update`, applied with a session open | the summary names what `50-mine.yml` hides, and its list matches the log; the session ran on; "up to date"; `sandbox` then `changed=0`, and another update finds nothing to apply |
+| The way back it prints, with the snapshot | the VM as before, `sandbox --check` of `v0.28.1` `changed=0` |
+| The `agentbox-update` of `v0.28.1`, to `v0.28.2`, with no change of one's own | only the version stamp changes; `changed=0` after |
+| `provision` of `v0.28.2` on this VM, running and off, the second without MACs in `host_vars` | its settings unchanged |
+
+### Observations of v0.28.2
+
+1. **Claude could not write `.git/config`**, as in
+   [v0.28.0](#observations-of-v0280) 1: `Device or resource busy`. See "Not
+   covered yet". Issue #48.
+2. **`loopback.sh` needs VirtualBox's window closed.** In its first run the
+   window was open, so VirtualBox's service did not end and kept its own "off":
+   the control, a VM without the setting, did not reach the host. With the window
+   closed, the second run passed. The script does not say so yet.
+3. **A live snapshot does not end on VirtualBox 7.2.24.** With
+   `snapshot_poweroff: false`, `VBoxManage snapshot take --live` was still saving
+   the guest's memory when the script's limit of 15 minutes ended it. It did not
+   end within 75 s either in two tries on the idle VM and one on the VM built with
+   `v0.28.1`, so the release does not cause it. Without `--live`, the snapshot of
+   the running VM took 1 s. Each time the VM ran on, and no snapshot was left. On
+   7.0.26, in the release test of `v0.28.0`, it passed. The default, which
+   shuts the VM down first, is not affected. Issue #50.
+4. **A boot hung once**, in the first run of `loopback.sh`: no `ssh`, all four
+   CPUs idle, all 7430 disk requests succeeded, as in
+   [v0.27.0](#observations-of-v0270) 2. This time the network was up, and the
+   guest's journal goes on: services started for about 8 s, then `systemd-logind`
+   could not reach systemd any more, and `sshd` never started. Powered off and
+   started again, the VM came up. Issue #62.
